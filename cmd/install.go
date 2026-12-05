@@ -45,7 +45,7 @@ func install(lastVer string, db *sqlx.DB, fs stuffbin.FileSystem, prompt, idempo
 
 	// If idempotence is on, check if the DB is already setup.
 	if idempotent {
-		if _, err := db.Exec("SELECT count(*) FROM settings"); err != nil {
+		if _, err := db.Exec("SELECT count(*) FROM lm_settings"); err != nil {
 			// Treat missing "settings" table (42P01) as a fresh install.
 			// Abort on all other errors to not end up in a half-baked state.
 			if !isTableNotExistErr(err) {
@@ -119,25 +119,9 @@ func install(lastVer string, db *sqlx.DB, fs stuffbin.FileSystem, prompt, idempo
 	lo.Printf(`run the program and access the dashboard at %s`, ko.MustString("app.address"))
 }
 
-// installSchema executes the SQL schema and creates the necessary tables and types.
+// installSchema no longer loads a schema. The database is created by listmonk-deploy.
 func installSchema(curVer string, db *sqlx.DB, fs stuffbin.FileSystem) error {
-	q, err := fs.Read("/schema.sql")
-	if err != nil {
-		return err
-	}
-
-	if _, err := db.Exec(string(q)); err != nil {
-		return err
-	}
-
-	// Generate the installation's secret key.
-	if _, err := db.Exec(`UPDATE settings SET value = TO_JSONB(ENCODE(GEN_RANDOM_BYTES(32), 'hex'))
-		WHERE key = 'internal.secret_key'`); err != nil {
-		return err
-	}
-
-	// Insert the current migration version.
-	return recordMigrationVersion(curVer, db)
+	return fmt.Errorf("database schema is installed by listmonk-deploy, not by this program")
 }
 
 func installLists(q *models.Queries) (int, int) {
@@ -287,9 +271,9 @@ func installCampaign(campTplID, archiveTplID int, q *models.Queries) {
 // recordMigrationVersion inserts the given version (of DB migration) into the
 // `migrations` array in the settings table.
 func recordMigrationVersion(ver string, db *sqlx.DB) error {
-	_, err := db.Exec(`INSERT INTO settings (key, value)
+	_, err := db.Exec(`INSERT INTO lm_settings (key, value)
 					   VALUES('migrations', JSON_BUILD_ARRAY($1::TEXT))
-					   ON CONFLICT (key) DO UPDATE SET value = settings.value || EXCLUDED.value`, ver)
+					   ON CONFLICT (key) DO UPDATE SET value = lm_settings.value || EXCLUDED.value`, ver)
 	return err
 }
 
@@ -311,7 +295,7 @@ func newConfigFile(path string) error {
 
 // checkSchema checks if the DB schema is installed.
 func checkSchema(db *sqlx.DB) (bool, error) {
-	if _, err := db.Exec(`SELECT id FROM templates LIMIT 1`); err != nil {
+	if _, err := db.Exec(`SELECT id FROM listmonk.lm_templates LIMIT 1`); err != nil {
 		if isTableNotExistErr(err) {
 			return false, nil
 		}

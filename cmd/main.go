@@ -148,48 +148,18 @@ func initApp() {
 	// Initialize the embedded filesystem with static assets.
 	fs = initFS(appDir, ko.String("static-dir"), ko.String("i18n-dir"))
 
-	isNonFinal := isNonFinalBuild(versionString)
-
-	// Installer mode? This runs before the SQL queries are loaded and prepared
-	// as the installer needs to work on an empty DB.
-	if ko.Bool("install") {
-		// For non-final builds, record the last final version only in the DB
-		// so that ephemeral non-final builds (eg: vX-beta.1, beta.2 etc.) run
-		// everytime but don't get recorded.
-		last := len(migList) - 1
-		if isNonFinal {
-			last--
-		}
-
-		install(migList[last].version, db, fs, !ko.Bool("yes"), ko.Bool("idempotent"))
-		os.Exit(0)
+	if ko.Bool("install") || ko.Bool("upgrade") {
+		lo.Fatal("database installation and upgrades are done by listmonk-deploy, not by this program")
 	}
 
 	// Check if the DB schema is installed.
 	if ok, err := checkSchema(db); err != nil {
 		log.Fatalf("error checking schema in DB: %v", err)
 	} else if !ok {
-		lo.Fatal("the database does not appear to be setup. Run --install.")
+		lo.Fatal("the database does not appear to be setup. Use the listmonk-deploy installer.")
 	}
 
-	if ko.Bool("upgrade") {
-		// Even on explicit upgrade runs, for unstable builds, do not record the last
-		// migration version in the DB.
-		lo.Printf("running upgrade...")
-		upgrade(db, fs, !ko.Bool("yes"), !isNonFinal)
-		os.Exit(0)
-	}
-
-	// For nightly, beta, and RC builds, always auto-run pending migrations without
-	// recording the last version in the DB. Migrations are idempotent, and between
-	// non-final releases, they may change multiple times.
-	if isNonFinal {
-		lo.Printf("auto-running pending migrations for non-final build %s", versionString)
-		upgrade(db, fs, false, false)
-	} else {
-		// Before the queries are prepared, see if there are pending upgrades.
-		checkUpgrade(db)
-	}
+	// Schema changes are applied by listmonk-deploy before this process starts.
 
 	// Read the SQL queries from the queries file.
 	qMap := readQueries(queryFilePath, fs)

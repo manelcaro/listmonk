@@ -12,7 +12,7 @@ WITH tpl AS (
         (CASE WHEN type = 'campaign_visual' THEN body ELSE '' END) AS body,
         (CASE WHEN type = 'campaign_visual' THEN body_source ELSE NULL END) AS body_source,
         (CASE WHEN type = 'campaign_visual' THEN 'visual' ELSE 'richtext' END) AS content_type
-    FROM templates
+    FROM listmonk.lm_templates
     WHERE
         CASE
             -- If a template ID is present, use it. If not, use the default template only if
@@ -23,14 +23,14 @@ WITH tpl AS (
     LIMIT 1
 ),
 camp AS (
-    INSERT INTO campaigns (uuid, type, name, subject, from_email, body, altbody,
+    INSERT INTO listmonk.lm_campaigns (uuid, type, name, subject, from_email, body, altbody,
         content_type, send_at, headers, attribs, tags, messenger, template_id, to_send,
         max_subscriber_id, archive, archive_slug, archive_template_id, archive_meta, body_source)
         SELECT $1, $2, $3, $4, $5,
             -- body
             COALESCE(NULLIF($6, ''), (SELECT body FROM tpl), ''),
             $7,
-            $8::content_type,
+            $8::listmonk.lm_content_type,
             $9, $10, $11, $12, $13,
             (SELECT id FROM tpl),
             0,
@@ -44,12 +44,12 @@ camp AS (
         RETURNING id
 ),
 med AS (
-    INSERT INTO campaign_media (campaign_id, media_id, filename)
-        (SELECT (SELECT id FROM camp), id, filename FROM media WHERE id=ANY($20::INT[]))
+    INSERT INTO listmonk.lm_campaign_media (campaign_id, media_id, filename)
+        (SELECT (SELECT id FROM camp), id, filename FROM listmonk.lm_media WHERE id=ANY($20::INT[]))
 ),
 insLists AS (
-    INSERT INTO campaign_lists (campaign_id, list_id, list_name)
-        SELECT (SELECT id FROM camp), id, name FROM lists WHERE id=ANY($15::INT[])
+    INSERT INTO listmonk.lm_campaign_lists (campaign_id, list_id, list_name)
+        SELECT (SELECT id FROM camp), id, name FROM listmonk.lm_lists WHERE id=ANY($15::INT[])
 )
 SELECT id FROM camp;
 
@@ -64,84 +64,84 @@ SELECT  c.*,
         COUNT(*) OVER () AS total,
         (
             SELECT COALESCE(ARRAY_TO_JSON(ARRAY_AGG(l)), '[]') FROM (
-                SELECT COALESCE(campaign_lists.list_id, 0) AS id,
-                campaign_lists.list_name AS name
-                FROM campaign_lists WHERE campaign_lists.campaign_id = c.id
+                SELECT COALESCE(listmonk.lm_campaign_lists.list_id, 0) AS id,
+                listmonk.lm_campaign_lists.list_name AS name
+                FROM listmonk.lm_campaign_lists WHERE listmonk.lm_campaign_lists.campaign_id = c.id
         ) l
     ) AS lists
-FROM campaigns c
+FROM listmonk.lm_campaigns c
 WHERE ($1 = 0 OR id = $1)
-    AND (CARDINALITY($2::campaign_status[]) = 0 OR status = ANY($2))
+    AND (CARDINALITY($2::listmonk.lm_campaign_status[]) = 0 OR status = ANY($2))
     AND (CARDINALITY($3::VARCHAR(100)[]) = 0 OR $3 <@ tags)
     AND ($4 = '' OR TO_TSVECTOR(CONCAT(name, ' ', subject)) @@ PLAINTO_TSQUERY($4) OR CONCAT(c.name, ' ', c.subject) ILIKE ('%' || $4 || '%'))
-    AND ($5 = '' OR type = $5::campaign_type)
+    AND ($5 = '' OR type = $5::listmonk.lm_campaign_type)
     -- Get all campaigns or filter by list IDs.
     AND (
         $6 OR EXISTS (
-            SELECT 1 FROM campaign_lists WHERE campaign_id = c.id AND list_id = ANY($7::INT[])
+            SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = c.id AND list_id = ANY($7::INT[])
         )
     )
 ORDER BY %order% OFFSET $8 LIMIT (CASE WHEN $9 < 1 THEN NULL ELSE $9 END);
 
 -- name: get-campaign
-SELECT campaigns.*,
-    ARRAY(SELECT lists.uuid FROM campaign_lists JOIN lists ON lists.id = campaign_lists.list_id
-          WHERE campaign_lists.campaign_id = campaigns.id ORDER BY lists.id) AS list_uuids,
-    COALESCE(templates.body, (SELECT body FROM templates WHERE is_default = true LIMIT 1), '') AS template_body
-    FROM campaigns
-    LEFT JOIN templates ON (
-        CASE WHEN $4 = 'default' THEN templates.id = campaigns.template_id
-        ELSE templates.id = campaigns.archive_template_id END
+SELECT listmonk.lm_campaigns.*,
+    ARRAY(SELECT listmonk.lm_lists.uuid FROM listmonk.lm_campaign_lists JOIN listmonk.lm_lists ON listmonk.lm_lists.id = listmonk.lm_campaign_lists.list_id
+          WHERE listmonk.lm_campaign_lists.campaign_id = listmonk.lm_campaigns.id ORDER BY listmonk.lm_lists.id) AS list_uuids,
+    COALESCE(listmonk.lm_templates.body, (SELECT body FROM listmonk.lm_templates WHERE is_default = true LIMIT 1), '') AS template_body
+    FROM listmonk.lm_campaigns
+    LEFT JOIN listmonk.lm_templates ON (
+        CASE WHEN $4 = 'default' THEN listmonk.lm_templates.id = listmonk.lm_campaigns.template_id
+        ELSE listmonk.lm_templates.id = listmonk.lm_campaigns.archive_template_id END
     )
     WHERE CASE
-            WHEN $1 > 0 THEN campaigns.id = $1
-            WHEN $3 != '' THEN campaigns.archive_slug = $3
+            WHEN $1 > 0 THEN listmonk.lm_campaigns.id = $1
+            WHEN $3 != '' THEN listmonk.lm_campaigns.archive_slug = $3
             ELSE uuid = $2
           END;
 
 -- name: get-archived-campaigns
-SELECT COUNT(*) OVER () AS total, campaigns.*,
-    ARRAY(SELECT lists.uuid FROM campaign_lists JOIN lists ON lists.id = campaign_lists.list_id
-          WHERE campaign_lists.campaign_id = campaigns.id ORDER BY lists.id) AS list_uuids,
-    COALESCE(templates.body, (SELECT body FROM templates WHERE is_default = true LIMIT 1), '') AS template_body
-    FROM campaigns
-    LEFT JOIN templates ON (
-        CASE WHEN $3 = 'default' THEN templates.id = campaigns.template_id
-        ELSE templates.id = campaigns.archive_template_id END
+SELECT COUNT(*) OVER () AS total, listmonk.lm_campaigns.*,
+    ARRAY(SELECT listmonk.lm_lists.uuid FROM listmonk.lm_campaign_lists JOIN listmonk.lm_lists ON listmonk.lm_lists.id = listmonk.lm_campaign_lists.list_id
+          WHERE listmonk.lm_campaign_lists.campaign_id = listmonk.lm_campaigns.id ORDER BY listmonk.lm_lists.id) AS list_uuids,
+    COALESCE(listmonk.lm_templates.body, (SELECT body FROM listmonk.lm_templates WHERE is_default = true LIMIT 1), '') AS template_body
+    FROM listmonk.lm_campaigns
+    LEFT JOIN listmonk.lm_templates ON (
+        CASE WHEN $3 = 'default' THEN listmonk.lm_templates.id = listmonk.lm_campaigns.template_id
+        ELSE listmonk.lm_templates.id = listmonk.lm_campaigns.archive_template_id END
     )
-    WHERE campaigns.archive=true AND campaigns.type='regular' AND campaigns.status=ANY('{running, paused, finished}')
+    WHERE listmonk.lm_campaigns.archive=true AND listmonk.lm_campaigns.type='regular' AND listmonk.lm_campaigns.status=ANY('{running, paused, finished}')
     AND ($4 = '' OR EXISTS (
-        SELECT 1 FROM campaign_lists
-        JOIN lists ON lists.id = campaign_lists.list_id
-        WHERE campaign_lists.campaign_id = campaigns.id AND lists.uuid = NULLIF($4, '')::UUID AND lists.type = 'public'
+        SELECT 1 FROM listmonk.lm_campaign_lists
+        JOIN listmonk.lm_lists ON listmonk.lm_lists.id = listmonk.lm_campaign_lists.list_id
+        WHERE listmonk.lm_campaign_lists.campaign_id = listmonk.lm_campaigns.id AND listmonk.lm_lists.uuid = NULLIF($4, '')::UUID AND listmonk.lm_lists.type = 'public'
     ))
-    ORDER by campaigns.started_at DESC NULLS LAST, campaigns.id DESC OFFSET $1 LIMIT $2;
+    ORDER by listmonk.lm_campaigns.started_at DESC NULLS LAST, listmonk.lm_campaigns.id DESC OFFSET $1 LIMIT $2;
 
 -- name: get-campaign-stats
 -- This query is used to lazy load campaign stats (views, counts, list of lists) given a list of campaign IDs.
 -- The query returns results in the same order as the given campaign IDs, and for non-existent campaign IDs,
 -- the query still returns a row with 0 values. Thus, for lazy loading, the application simply iterate on the results in
 -- the same order as the list of campaigns it would've queried and attach the results.
-WITH lists AS (
-    SELECT campaign_id, JSON_AGG(JSON_BUILD_OBJECT('id', list_id, 'name', list_name)) AS lists FROM campaign_lists
+WITH listmonk.lm_lists AS (
+    SELECT campaign_id, JSON_AGG(JSON_BUILD_OBJECT('id', list_id, 'name', list_name)) AS lists FROM listmonk.lm_campaign_lists
     WHERE campaign_id = ANY($1) GROUP BY campaign_id
 ),
-media AS (
-    SELECT campaign_id, JSON_AGG(JSON_BUILD_OBJECT('id', media_id, 'filename', filename)) AS media FROM campaign_media
+listmonk.lm_media AS (
+    SELECT campaign_id, JSON_AGG(JSON_BUILD_OBJECT('id', media_id, 'filename', filename)) AS media FROM listmonk.lm_campaign_media
     WHERE campaign_id = ANY($1) GROUP BY campaign_id
 ),
 views AS (
-    SELECT campaign_id, COUNT(campaign_id) as num FROM campaign_views
+    SELECT campaign_id, COUNT(campaign_id) as num FROM listmonk.lm_campaign_views
     WHERE campaign_id = ANY($1)
     GROUP BY campaign_id
 ),
 clicks AS (
-    SELECT campaign_id, COUNT(campaign_id) as num FROM link_clicks
+    SELECT campaign_id, COUNT(campaign_id) as num FROM listmonk.lm_link_clicks
     WHERE campaign_id = ANY($1)
     GROUP BY campaign_id
 ),
-bounces AS (
-    SELECT campaign_id, COUNT(campaign_id) as num FROM bounces
+listmonk.lm_bounces AS (
+    SELECT campaign_id, COUNT(campaign_id) as num FROM listmonk.lm_bounces
     WHERE campaign_id = ANY($1)
     GROUP BY campaign_id
 )
@@ -149,46 +149,46 @@ SELECT id as campaign_id,
     COALESCE(v.num, 0) AS views,
     COALESCE(c.num, 0) AS clicks,
     COALESCE(b.num, 0) AS bounces,
-    COALESCE(l.lists, '[]') AS lists,
-    COALESCE(m.media, '[]') AS media
+    COALESCE(l.listmonk.lm_lists, '[]') AS lists,
+    COALESCE(m.listmonk.lm_media, '[]') AS media
 FROM (SELECT id FROM UNNEST($1) AS id) x
-LEFT JOIN lists AS l ON (l.campaign_id = id)
-LEFT JOIN media AS m ON (m.campaign_id = id)
+LEFT JOIN listmonk.lm_lists AS l ON (l.campaign_id = id)
+LEFT JOIN listmonk.lm_media AS m ON (m.campaign_id = id)
 LEFT JOIN views AS v ON (v.campaign_id = id)
 LEFT JOIN clicks AS c ON (c.campaign_id = id)
-LEFT JOIN bounces AS b ON (b.campaign_id = id)
+LEFT JOIN listmonk.lm_bounces AS b ON (b.campaign_id = id)
 ORDER BY ARRAY_POSITION($1, id);
 
 -- name: get-campaign-for-preview
-SELECT campaigns.*, COALESCE(templates.body, '') AS template_body,
-ARRAY(SELECT lists.uuid FROM campaign_lists JOIN lists ON lists.id = campaign_lists.list_id
-      WHERE campaign_lists.campaign_id = campaigns.id ORDER BY lists.id) AS list_uuids,
+SELECT listmonk.lm_campaigns.*, COALESCE(listmonk.lm_templates.body, '') AS template_body,
+ARRAY(SELECT listmonk.lm_lists.uuid FROM listmonk.lm_campaign_lists JOIN listmonk.lm_lists ON listmonk.lm_lists.id = listmonk.lm_campaign_lists.list_id
+      WHERE listmonk.lm_campaign_lists.campaign_id = listmonk.lm_campaigns.id ORDER BY listmonk.lm_lists.id) AS list_uuids,
 (
 	SELECT COALESCE(ARRAY_TO_JSON(ARRAY_AGG(l)), '[]') FROM (
-		SELECT COALESCE(campaign_lists.list_id, 0) AS id,
-        campaign_lists.list_name AS name
-        FROM campaign_lists WHERE campaign_lists.campaign_id = campaigns.id
+		SELECT COALESCE(listmonk.lm_campaign_lists.list_id, 0) AS id,
+        listmonk.lm_campaign_lists.list_name AS name
+        FROM listmonk.lm_campaign_lists WHERE listmonk.lm_campaign_lists.campaign_id = listmonk.lm_campaigns.id
 	) l
 ) AS lists
-FROM campaigns
-LEFT JOIN templates ON (templates.id = (CASE WHEN $2=0 THEN campaigns.template_id ELSE $2 END))
-WHERE campaigns.id = $1;
+FROM listmonk.lm_campaigns
+LEFT JOIN listmonk.lm_templates ON (listmonk.lm_templates.id = (CASE WHEN $2=0 THEN listmonk.lm_campaigns.template_id ELSE $2 END))
+WHERE listmonk.lm_campaigns.id = $1;
 
 -- name: get-campaign-status
-SELECT id, status, to_send, sent, started_at, updated_at FROM campaigns
+SELECT id, status, to_send, sent, started_at, updated_at FROM listmonk.lm_campaigns
 WHERE status=$1
     AND (
         $2 OR EXISTS (
-            SELECT 1 FROM campaign_lists WHERE campaign_id = campaigns.id AND list_id = ANY($3::INT[])
+            SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = listmonk.lm_campaigns.id AND list_id = ANY($3::INT[])
         )
     );
 
 -- name: campaign-has-lists
 -- Checks for a permitted list; $3 requires all remaining lists to be permitted.
 SELECT EXISTS (
-    SELECT TRUE FROM campaign_lists WHERE campaign_id = $1 AND list_id = ANY($2::INT[])
+    SELECT TRUE FROM listmonk.lm_campaign_lists WHERE campaign_id = $1 AND list_id = ANY($2::INT[])
 ) AND (NOT $3 OR NOT EXISTS (
-    SELECT 1 FROM campaign_lists WHERE campaign_id = $1 AND NOT (list_id = ANY($2::INT[]))
+    SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = $1 AND NOT (list_id = ANY($2::INT[]))
 ));
 
 -- name: next-campaigns
@@ -200,31 +200,31 @@ SELECT EXISTS (
 -- a campaign. This is used to fetch and slice subscribers for the campaign in next-campaign-subscribers.
 WITH invalid AS (
     -- Scheduled campaigns with no valid lists, force-switch to draft.
-    UPDATE campaigns SET status = 'draft', updated_at = NOW()
+    UPDATE listmonk.lm_campaigns SET status = 'draft', updated_at = NOW()
     WHERE status = 'scheduled' AND NOT(id = ANY($1::INT[]))
-        AND NOT EXISTS (SELECT 1 FROM campaign_lists WHERE campaign_id = campaigns.id AND list_id IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = listmonk.lm_campaigns.id AND list_id IS NOT NULL)
     RETURNING id
 ),
 camps AS (
     -- Get all running campaigns and their template bodies (if the template's deleted, the default template body instead)
-    SELECT campaigns.*, COALESCE(templates.body, (SELECT body FROM templates WHERE is_default = true LIMIT 1), '') AS template_body
-    FROM campaigns
-    LEFT JOIN templates ON (templates.id = campaigns.template_id)
+    SELECT listmonk.lm_campaigns.*, COALESCE(listmonk.lm_templates.body, (SELECT body FROM listmonk.lm_templates WHERE is_default = true LIMIT 1), '') AS template_body
+    FROM listmonk.lm_campaigns
+    LEFT JOIN listmonk.lm_templates ON (listmonk.lm_templates.id = listmonk.lm_campaigns.template_id)
     WHERE (status='running' OR (
-        status='scheduled' AND NOW() >= campaigns.send_at
-        AND NOT EXISTS (SELECT 1 FROM invalid WHERE invalid.id = campaigns.id)
+        status='scheduled' AND NOW() >= listmonk.lm_campaigns.send_at
+        AND NOT EXISTS (SELECT 1 FROM invalid WHERE invalid.id = listmonk.lm_campaigns.id)
     ))
-    AND NOT(campaigns.id = ANY($1::INT[]))
+    AND NOT(listmonk.lm_campaigns.id = ANY($1::INT[]))
 ),
 campLists AS (
     -- Get the list_ids and their optin statuses for the campaigns found in the previous step.
-    SELECT lists.id AS list_id, campaign_id, optin FROM lists
-    INNER JOIN campaign_lists ON (campaign_lists.list_id = lists.id)
-    WHERE campaign_lists.campaign_id = ANY(SELECT id FROM camps)
+    SELECT listmonk.lm_lists.id AS list_id, campaign_id, optin FROM listmonk.lm_lists
+    INNER JOIN listmonk.lm_campaign_lists ON (listmonk.lm_campaign_lists.list_id = listmonk.lm_lists.id)
+    WHERE listmonk.lm_campaign_lists.campaign_id = ANY(SELECT id FROM camps)
 ),
 campMedia AS (
     -- Get the list_ids and their optin statuses for the campaigns found in the previous step.
-    SELECT campaign_id, ARRAY_AGG(campaign_media.media_id)::INT[] AS media_id FROM campaign_media
+    SELECT campaign_id, ARRAY_AGG(listmonk.lm_campaign_media.media_id)::INT[] AS media_id FROM listmonk.lm_campaign_media
     WHERE campaign_id = ANY(SELECT id FROM camps) AND media_id IS NOT NULL
     GROUP BY campaign_id
 ),
@@ -232,7 +232,7 @@ counts AS (
     SELECT camps.id AS campaign_id, COUNT(DISTINCT sl.subscriber_id) AS to_send, COALESCE(MAX(sl.subscriber_id), 0) AS max_subscriber_id
     FROM camps
     JOIN campLists cl ON cl.campaign_id = camps.id
-    JOIN subscriber_lists sl ON sl.list_id = cl.list_id
+    JOIN listmonk.lm_subscriber_lists sl ON sl.list_id = cl.list_id
         AND (
             CASE
                 WHEN camps.type = 'optin' THEN sl.status = 'unconfirmed' AND cl.optin = 'double'
@@ -240,18 +240,18 @@ counts AS (
                 ELSE sl.status != 'unsubscribed'
             END
         )
-    JOIN subscribers s ON (s.id = sl.subscriber_id AND s.status != 'blocklisted')
+    JOIN listmonk.lm_subscribers s ON (s.id = sl.subscriber_id AND s.status != 'blocklisted')
     GROUP BY camps.id
 ),
 updateCounts AS (
     WITH uc (campaign_id, sent_count, last_sub_id) AS (SELECT * FROM unnest($1::INT[], $2::INT[], $3::INT[]))
-    UPDATE campaigns
-    SET sent = sent + uc.sent_count, last_subscriber_id = GREATEST(campaigns.last_subscriber_id, uc.last_sub_id)
-    FROM uc WHERE campaigns.id = uc.campaign_id
+    UPDATE listmonk.lm_campaigns
+    SET sent = sent + uc.sent_count, last_subscriber_id = GREATEST(listmonk.lm_campaigns.last_subscriber_id, uc.last_sub_id)
+    FROM uc WHERE listmonk.lm_campaigns.id = uc.campaign_id
 ),
 u AS (
     -- For each campaign, update the to_send count and set the max_subscriber_id.
-    UPDATE campaigns AS ca
+    UPDATE listmonk.lm_campaigns AS ca
     SET to_send = co.to_send,
         status = (CASE WHEN status != 'running' THEN 'running' ELSE status END),
         max_subscriber_id = co.max_subscriber_id,
@@ -260,8 +260,8 @@ u AS (
     WHERE ca.id = co.campaign_id
 )
 SELECT camps.*, campMedia.media_id,
-    ARRAY(SELECT lists.uuid FROM campaign_lists JOIN lists ON lists.id = campaign_lists.list_id
-          WHERE campaign_lists.campaign_id = camps.id ORDER BY lists.id) AS list_uuids
+    ARRAY(SELECT listmonk.lm_lists.uuid FROM listmonk.lm_campaign_lists JOIN listmonk.lm_lists ON listmonk.lm_lists.id = listmonk.lm_campaign_lists.list_id
+          WHERE listmonk.lm_campaign_lists.campaign_id = camps.id ORDER BY listmonk.lm_lists.id) AS list_uuids
 FROM camps LEFT JOIN campMedia ON (campMedia.campaign_id = camps.id);
 
 -- name: get-campaign-analytics-unique-counts
@@ -283,7 +283,7 @@ SELECT campaign_id, COUNT(*) AS "count", DATE_TRUNC($4::TEXT, created_at) AS "ti
 
 -- name: get-campaign-bounce-counts
 SELECT campaign_id, COUNT(*) AS "count", DATE_TRUNC($4::TEXT, created_at) AS "timestamp"
-    FROM bounces
+    FROM listmonk.lm_bounces
     WHERE campaign_id=ANY($1) AND created_at >= $2 AND created_at <= $3
     GROUP BY campaign_id, "timestamp" ORDER BY "timestamp" ASC;
 
@@ -291,50 +291,50 @@ SELECT campaign_id, COUNT(*) AS "count", DATE_TRUNC($4::TEXT, created_at) AS "ti
 -- raw: true
 -- %s = * or DISTINCT subscriber_id (prepared based on based on individual tracking=on/off). Prepared on boot.
 SELECT COUNT(%s) AS "count", url
-    FROM link_clicks
-    LEFT JOIN links ON (link_clicks.link_id = links.id)
-    WHERE campaign_id=ANY($1) AND link_clicks.created_at >= $2 AND link_clicks.created_at <= $3
-    GROUP BY links.url ORDER BY "count" DESC LIMIT 50;
+    FROM listmonk.lm_link_clicks
+    LEFT JOIN listmonk.lm_links ON (listmonk.lm_link_clicks.link_id = listmonk.lm_links.id)
+    WHERE campaign_id=ANY($1) AND listmonk.lm_link_clicks.created_at >= $2 AND listmonk.lm_link_clicks.created_at <= $3
+    GROUP BY listmonk.lm_links.url ORDER BY "count" DESC LIMIT 50;
 
 -- name: export-campaign-views
-SELECT campaign_views.campaign_id,
-       COALESCE(campaigns.uuid::TEXT, '') AS campaign_uuid,
-       COALESCE(campaigns.name, '') AS campaign_name,
-       COALESCE(campaign_views.subscriber_id, 0) AS subscriber_id,
-       COALESCE(subscribers.uuid::TEXT, '') AS subscriber_uuid,
-       COALESCE(subscribers.email, '') AS email,
-       COALESCE(subscribers.name, '') AS subscriber_name,
-       campaign_views.created_at
-    FROM campaign_views
-    LEFT JOIN campaigns ON (campaigns.id = campaign_views.campaign_id)
-    LEFT JOIN subscribers ON (subscribers.id = campaign_views.subscriber_id)
-    WHERE campaign_views.created_at >= $1
-    ORDER BY campaign_views.id ASC LIMIT $2 OFFSET $3;
+SELECT listmonk.lm_campaign_views.campaign_id,
+       COALESCE(listmonk.lm_campaigns.uuid::TEXT, '') AS campaign_uuid,
+       COALESCE(listmonk.lm_campaigns.name, '') AS campaign_name,
+       COALESCE(listmonk.lm_campaign_views.subscriber_id, 0) AS subscriber_id,
+       COALESCE(listmonk.lm_subscribers.uuid::TEXT, '') AS subscriber_uuid,
+       COALESCE(listmonk.lm_subscribers.email, '') AS email,
+       COALESCE(listmonk.lm_subscribers.name, '') AS subscriber_name,
+       listmonk.lm_campaign_views.created_at
+    FROM listmonk.lm_campaign_views
+    LEFT JOIN listmonk.lm_campaigns ON (listmonk.lm_campaigns.id = listmonk.lm_campaign_views.campaign_id)
+    LEFT JOIN listmonk.lm_subscribers ON (listmonk.lm_subscribers.id = listmonk.lm_campaign_views.subscriber_id)
+    WHERE listmonk.lm_campaign_views.created_at >= $1
+    ORDER BY listmonk.lm_campaign_views.id ASC LIMIT $2 OFFSET $3;
 
 -- name: export-campaign-link-clicks
-SELECT link_clicks.campaign_id,
-       COALESCE(campaigns.uuid::TEXT, '') AS campaign_uuid,
-       COALESCE(campaigns.name, '') AS campaign_name,
-       COALESCE(link_clicks.subscriber_id, 0) AS subscriber_id,
-       COALESCE(subscribers.uuid::TEXT, '') AS subscriber_uuid,
-       COALESCE(subscribers.email, '') AS email,
-       COALESCE(subscribers.name, '') AS subscriber_name,
-       links.url, link_clicks.created_at
-    FROM link_clicks
-    LEFT JOIN campaigns ON (campaigns.id = link_clicks.campaign_id)
-    LEFT JOIN links ON (links.id = link_clicks.link_id)
-    LEFT JOIN subscribers ON (subscribers.id = link_clicks.subscriber_id)
-    WHERE link_clicks.created_at >= $1
-    ORDER BY link_clicks.id ASC LIMIT $2 OFFSET $3;
+SELECT listmonk.lm_link_clicks.campaign_id,
+       COALESCE(listmonk.lm_campaigns.uuid::TEXT, '') AS campaign_uuid,
+       COALESCE(listmonk.lm_campaigns.name, '') AS campaign_name,
+       COALESCE(listmonk.lm_link_clicks.subscriber_id, 0) AS subscriber_id,
+       COALESCE(listmonk.lm_subscribers.uuid::TEXT, '') AS subscriber_uuid,
+       COALESCE(listmonk.lm_subscribers.email, '') AS email,
+       COALESCE(listmonk.lm_subscribers.name, '') AS subscriber_name,
+       listmonk.lm_links.url, listmonk.lm_link_clicks.created_at
+    FROM listmonk.lm_link_clicks
+    LEFT JOIN listmonk.lm_campaigns ON (listmonk.lm_campaigns.id = listmonk.lm_link_clicks.campaign_id)
+    LEFT JOIN listmonk.lm_links ON (listmonk.lm_links.id = listmonk.lm_link_clicks.link_id)
+    LEFT JOIN listmonk.lm_subscribers ON (listmonk.lm_subscribers.id = listmonk.lm_link_clicks.subscriber_id)
+    WHERE listmonk.lm_link_clicks.created_at >= $1
+    ORDER BY listmonk.lm_link_clicks.id ASC LIMIT $2 OFFSET $3;
 
 -- name: get-running-campaign
 -- Returns the metadata for a running campaign that is required by next-campaign-subscribers to retrieve
 -- a batch of campaign subscribers for processing.
-SELECT campaigns.id AS campaign_id, campaigns.type as campaign_type, max_subscriber_id, lists.id AS list_id
-    FROM campaigns
-    JOIN campaign_lists ON (campaign_lists.campaign_id = campaigns.id)
-    JOIN lists ON (lists.id = campaign_lists.list_id)
-    WHERE campaigns.id = $1 AND campaigns.status='running';
+SELECT listmonk.lm_campaigns.id AS campaign_id, listmonk.lm_campaigns.type as campaign_type, max_subscriber_id, listmonk.lm_lists.id AS list_id
+    FROM listmonk.lm_campaigns
+    JOIN listmonk.lm_campaign_lists ON (listmonk.lm_campaign_lists.campaign_id = listmonk.lm_campaigns.id)
+    JOIN listmonk.lm_lists ON (listmonk.lm_lists.id = listmonk.lm_campaign_lists.list_id)
+    WHERE listmonk.lm_campaigns.id = $1 AND listmonk.lm_campaigns.status='running';
 
 -- name: next-campaign-subscribers
 -- Returns a batch of subscribersafter the runtime cursor ($3). last_subscriber_id is updated
@@ -347,17 +347,17 @@ SELECT campaigns.id AS campaign_id, campaigns.type as campaign_type, max_subscri
 -- rows and a subscriber_lists table with 70 million rows when fetching subscribers for a campaign with a single list,
 -- vs. a few million seconds using this current approach.
 WITH campLists AS (
-    SELECT lists.id AS list_id, optin FROM lists
-    LEFT JOIN campaign_lists ON campaign_lists.list_id = lists.id
-    WHERE campaign_lists.campaign_id = $1
+    SELECT listmonk.lm_lists.id AS list_id, optin FROM listmonk.lm_lists
+    LEFT JOIN listmonk.lm_campaign_lists ON listmonk.lm_campaign_lists.list_id = listmonk.lm_lists.id
+    WHERE listmonk.lm_campaign_lists.campaign_id = $1
 ),
 subs AS (
     SELECT s.*
     FROM (
         SELECT DISTINCT s.id
-        FROM subscriber_lists sl
+        FROM listmonk.lm_subscriber_lists sl
         JOIN campLists ON sl.list_id = campLists.list_id
-        JOIN subscribers s ON s.id = sl.subscriber_id
+        JOIN listmonk.lm_subscribers s ON s.id = sl.subscriber_id
         WHERE
             sl.list_id = ANY($5::INT[])
             -- In-memory fetch cursor.
@@ -381,33 +381,33 @@ subs AS (
                 )
             )
         ORDER BY s.id LIMIT $6
-    ) subIDs JOIN subscribers s ON (s.id = subIDs.id) ORDER BY s.id
+    ) subIDs JOIN listmonk.lm_subscribers s ON (s.id = subIDs.id) ORDER BY s.id
 )
 SELECT * FROM subs;
 
 -- name: delete-campaign-views
-DELETE FROM campaign_views WHERE created_at < $1;
+DELETE FROM listmonk.lm_campaign_views WHERE created_at < $1;
 
 -- name: delete-campaign-link-clicks
-DELETE FROM link_clicks WHERE created_at < $1;
+DELETE FROM listmonk.lm_link_clicks WHERE created_at < $1;
 
 -- name: get-one-campaign-subscriber
-SELECT * FROM subscribers
-LEFT JOIN subscriber_lists ON (subscribers.id = subscriber_lists.subscriber_id AND subscriber_lists.status != 'unsubscribed')
-WHERE subscriber_lists.list_id=ANY(
-    SELECT list_id FROM campaign_lists where campaign_id=$1 AND list_id IS NOT NULL
+SELECT * FROM listmonk.lm_subscribers
+LEFT JOIN listmonk.lm_subscriber_lists ON (listmonk.lm_subscribers.id = listmonk.lm_subscriber_lists.subscriber_id AND listmonk.lm_subscriber_lists.status != 'unsubscribed')
+WHERE listmonk.lm_subscriber_lists.list_id=ANY(
+    SELECT list_id FROM listmonk.lm_campaign_lists where campaign_id=$1 AND list_id IS NOT NULL
 )
 ORDER BY RANDOM() LIMIT 1;
 
 -- name: update-campaign
 WITH camp AS (
-    UPDATE campaigns SET
+    UPDATE listmonk.lm_campaigns SET
         name=$2,
         subject=$3,
         from_email=$4,
         body=$5,
         altbody=(CASE WHEN $6 = '' THEN NULL ELSE $6 END),
-        content_type=$7::content_type,
+        content_type=$7::listmonk.lm_content_type,
         send_at=$8::TIMESTAMP WITH TIME ZONE,
         status=(
             CASE
@@ -420,10 +420,10 @@ WITH camp AS (
         tags=$11::VARCHAR(100)[],
         messenger=$12,
         -- template_id shouldn't be saved for visual campaigns.
-        template_id=(CASE WHEN $7::content_type = 'visual' THEN NULL ELSE $13::INT END),
+        template_id=(CASE WHEN $7::listmonk.lm_content_type = 'visual' THEN NULL ELSE $13::INT END),
         archive=$15,
         archive_slug=$16,
-        archive_template_id=(CASE WHEN $7::content_type = 'visual' THEN NULL ELSE $17::INT END),
+        archive_template_id=(CASE WHEN $7::listmonk.lm_content_type = 'visual' THEN NULL ELSE $17::INT END),
         archive_meta=$18,
         body_source=$20,
         updated_at=NOW()
@@ -431,23 +431,23 @@ WITH camp AS (
 ),
 clists AS (
     -- Reset list relationships
-    DELETE FROM campaign_lists WHERE campaign_id = $1 AND (list_id IS NULL OR NOT(list_id = ANY($14)))
+    DELETE FROM listmonk.lm_campaign_lists WHERE campaign_id = $1 AND (list_id IS NULL OR NOT(list_id = ANY($14)))
 ),
 med AS (
-    DELETE FROM campaign_media WHERE campaign_id = $1
+    DELETE FROM listmonk.lm_campaign_media WHERE campaign_id = $1
     AND ( media_id IS NULL or NOT(media_id = ANY($19))) RETURNING media_id
 ),
 medi AS (
-    INSERT INTO campaign_media (campaign_id, media_id, filename)
-        (SELECT $1 AS campaign_id, id, filename FROM media WHERE id=ANY($19::INT[]))
+    INSERT INTO listmonk.lm_campaign_media (campaign_id, media_id, filename)
+        (SELECT $1 AS campaign_id, id, filename FROM listmonk.lm_media WHERE id=ANY($19::INT[]))
         ON CONFLICT (campaign_id, media_id) DO NOTHING
 )
-INSERT INTO campaign_lists (campaign_id, list_id, list_name)
-    (SELECT $1 as campaign_id, id, name FROM lists WHERE id=ANY($14::INT[]))
+INSERT INTO listmonk.lm_campaign_lists (campaign_id, list_id, list_name)
+    (SELECT $1 as campaign_id, id, name FROM listmonk.lm_lists WHERE id=ANY($14::INT[]))
     ON CONFLICT (campaign_id, list_id) DO UPDATE SET list_name = EXCLUDED.list_name;
 
 -- name: update-campaign-counts
-UPDATE campaigns SET
+UPDATE listmonk.lm_campaigns SET
     to_send=(CASE WHEN $2 != 0 THEN $2 ELSE to_send END),
     sent=sent+$3,
     last_subscriber_id=GREATEST(last_subscriber_id, $4),
@@ -455,22 +455,22 @@ UPDATE campaigns SET
 WHERE id=$1;
 
 -- name: update-campaign-status
-UPDATE campaigns SET
+UPDATE listmonk.lm_campaigns SET
     status=(
         CASE
             WHEN send_at IS NOT NULL AND $2 = 'running' THEN 'scheduled'
-            ELSE $2::campaign_status
+            ELSE $2::listmonk.lm_campaign_status
         END
     ),
     updated_at=NOW()
 WHERE id = $1 AND (
     $2 NOT IN ('running', 'scheduled') OR EXISTS (
-        SELECT 1 FROM campaign_lists WHERE campaign_id = campaigns.id AND list_id IS NOT NULL
+        SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = listmonk.lm_campaigns.id AND list_id IS NOT NULL
     )
 );
 
 -- name: update-campaign-archive
-UPDATE campaigns SET
+UPDATE listmonk.lm_campaigns SET
     archive=$2,
     archive_slug=(CASE WHEN $3::TEXT = '' THEN NULL ELSE $3 END),
     archive_template_id=(CASE WHEN $4 > 0 THEN $4 ELSE archive_template_id END),
@@ -479,60 +479,60 @@ UPDATE campaigns SET
     WHERE id=$1;
 
 -- name: delete-campaign
-DELETE FROM campaigns WHERE id=$1;
+DELETE FROM listmonk.lm_campaigns WHERE id=$1;
 
 -- name: delete-campaigns
-DELETE FROM campaigns c
+DELETE FROM listmonk.lm_campaigns c
 WHERE (
     CASE
         WHEN CARDINALITY($1::INT[]) > 0 THEN id = ANY($1)
         ELSE ($2 = '' OR TO_TSVECTOR(CONCAT(name, ' ', subject)) @@ PLAINTO_TSQUERY($2) OR CONCAT(c.name, ' ', c.subject) ILIKE ('%' || $2 || '%'))
-            AND (COALESCE(CARDINALITY($5::campaign_status[]), 0) = 0 OR status = ANY($5))
+            AND (COALESCE(CARDINALITY($5::listmonk.lm_campaign_status[]), 0) = 0 OR status = ANY($5))
             AND (COALESCE(CARDINALITY($6::VARCHAR(100)[]), 0) = 0 OR $6 <@ tags)
-            AND ($7 = '' OR type = $7::campaign_type)
+            AND ($7 = '' OR type = $7::listmonk.lm_campaign_type)
     END
 )
 -- Get all campaigns or filter by permitted list IDs.
 AND (
     $3 OR (EXISTS (
-        SELECT 1 FROM campaign_lists WHERE campaign_id = c.id AND list_id = ANY($4::INT[])
+        SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = c.id AND list_id = ANY($4::INT[])
     ) AND NOT EXISTS (
-        SELECT 1 FROM campaign_lists WHERE campaign_id = c.id AND NOT (list_id = ANY($4::INT[]))
+        SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = c.id AND NOT (list_id = ANY($4::INT[]))
     ))
 );
 
 -- name: register-campaign-view
 WITH view AS (
-    SELECT campaigns.id as campaign_id, subscribers.id AS subscriber_id FROM campaigns
-    LEFT JOIN subscribers ON (CASE WHEN $2::TEXT != '' THEN subscribers.uuid = $2::UUID ELSE FALSE END)
-    WHERE campaigns.uuid = $1
+    SELECT listmonk.lm_campaigns.id as campaign_id, listmonk.lm_subscribers.id AS subscriber_id FROM listmonk.lm_campaigns
+    LEFT JOIN listmonk.lm_subscribers ON (CASE WHEN $2::TEXT != '' THEN listmonk.lm_subscribers.uuid = $2::UUID ELSE FALSE END)
+    WHERE listmonk.lm_campaigns.uuid = $1
 )
-INSERT INTO campaign_views (campaign_id, subscriber_id)
+INSERT INTO listmonk.lm_campaign_views (campaign_id, subscriber_id)
     VALUES((SELECT campaign_id FROM view), (SELECT subscriber_id FROM view));
 
 -- name: get-campaign-analytics-items
-SELECT id, name, sent FROM campaigns c
+SELECT id, name, sent FROM listmonk.lm_campaigns c
 WHERE id = ANY($1::INT[]) AND ($2 OR EXISTS (
-    SELECT 1 FROM campaign_lists WHERE campaign_id = c.id AND list_id = ANY($3::INT[])
+    SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = c.id AND list_id = ANY($3::INT[])
 ))
 ORDER BY ARRAY_POSITION($1::INT[], id);
 
 
 -- name: get-campaign-activity
 WITH events AS (
-    SELECT subscriber_id, 'views' AS type, created_at FROM campaign_views
+    SELECT subscriber_id, 'views' AS type, created_at FROM listmonk.lm_campaign_views
         WHERE campaign_id = ANY($1::INT[]) AND created_at BETWEEN $2 AND $3 AND subscriber_id IS NOT NULL
     UNION ALL
-    SELECT subscriber_id, 'clicks', created_at FROM link_clicks
+    SELECT subscriber_id, 'clicks', created_at FROM listmonk.lm_link_clicks
         WHERE campaign_id = ANY($1::INT[]) AND created_at BETWEEN $2 AND $3 AND subscriber_id IS NOT NULL
 )
 SELECT s.id, s.email, s.name,
     COUNT(*) FILTER (WHERE e.type = 'views') AS views,
     COUNT(*) FILTER (WHERE e.type = 'clicks') AS clicks,
     MAX(e.created_at) AS last_activity, COUNT(*) OVER() AS total
-FROM events e JOIN subscribers s ON s.id = e.subscriber_id
+FROM events e JOIN listmonk.lm_subscribers s ON s.id = e.subscriber_id
     WHERE ($4 OR EXISTS (
-        SELECT 1 FROM subscriber_lists WHERE subscriber_id = s.id AND list_id = ANY($5::INT[])
+        SELECT 1 FROM listmonk.lm_subscriber_lists WHERE subscriber_id = s.id AND list_id = ANY($5::INT[])
     ))
     GROUP BY s.id ORDER BY clicks DESC, views DESC, last_activity DESC, s.id
     OFFSET $6 LIMIT $7;
@@ -540,15 +540,15 @@ FROM events e JOIN subscribers s ON s.id = e.subscriber_id
 -- name: get-campaign-activity-events
 WITH events AS (
     SELECT id, campaign_id, 'views' AS type, '' AS url, created_at
-        FROM campaign_views
+        FROM listmonk.lm_campaign_views
         WHERE campaign_id = ANY($1::INT[]) AND created_at BETWEEN $2 AND $3 AND subscriber_id = $4
     UNION ALL
     SELECT lc.id, lc.campaign_id, 'clicks', l.url, lc.created_at
-        FROM link_clicks lc JOIN links l ON l.id = lc.link_id
+        FROM listmonk.lm_link_clicks lc JOIN listmonk.lm_links l ON l.id = lc.link_id
         WHERE lc.campaign_id = ANY($1::INT[]) AND lc.created_at BETWEEN $2 AND $3 AND lc.subscriber_id = $4
 )
 SELECT c.id AS campaign_id, c.name AS campaign, c.subject AS campaign_subject,
     e.type, e.url, e.created_at, COUNT(*) OVER() AS total
-    FROM events e JOIN campaigns c ON c.id = e.campaign_id
+    FROM events e JOIN listmonk.lm_campaigns c ON c.id = e.campaign_id
     ORDER BY e.created_at DESC, e.type, e.id DESC
     OFFSET $5 LIMIT $6;

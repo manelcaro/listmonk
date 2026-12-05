@@ -148,7 +148,7 @@ func getLastMigrationVersion(db *sqlx.DB) (string, error) {
 	var v string
 	if err := db.Get(&v, `
 		SELECT COALESCE(
-			(SELECT value->>-1 FROM settings WHERE key='migrations'),
+			(SELECT value->>-1 FROM lm_settings WHERE key='migrations'),
 		'v0.0.0')`); err != nil {
 		if isTableNotExistErr(err) {
 			return "v0.0.0", nil

@@ -235,7 +235,6 @@ func initFS(appDir, staticDir, i18nDir string) stuffbin.FileSystem {
 		appFiles = []string{
 			"./config.toml.sample:config.toml.sample",
 			"./queries:queries",
-			"./schema.sql:schema.sql",
 			"./permissions.json:permissions.json",
 		}
 

@@ -17,12 +17,13 @@ import (
 func defaultSettings(t *testing.T) models.Settings {
 	t.Helper()
 
-	b, err := os.ReadFile("../schema.sql")
+	// The only schema file lives with the installer, not in this repository.
+	b, err := os.ReadFile("../../listmonk-deploy/sql/schema.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Read the shipped defaults so a schema change also exercises validation.
-	b = b[strings.Index(string(b), "INSERT INTO settings (key, value) VALUES"):]
+	b = b[strings.Index(string(b), "INSERT INTO lm_settings (key, value) VALUES"):]
 	b = b[:strings.Index(string(b), ";")]
 	values := make(map[string]json.RawMessage)
 	for _, m := range regexp.MustCompile(`(?s)\('([^']+)',\s*'((?:[^']|'')*)'\)`).FindAllSubmatch(b, -1) {

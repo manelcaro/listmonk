@@ -190,7 +190,7 @@ func (a *App) ExportCampaignAnalytics(c *echo.Context) error {
 // VACUUM reclaims storage occupied by dead tuples and updates planner statistics.
 func RunDBVacuum(db *sqlx.DB, lo *log.Logger) {
 	lo.Println("running database VACUUM ANALYZE")
-	if _, err := db.Exec("VACUUM ANALYZE"); err != nil {
+	if _, err := db.Exec("VACUUM ANALYZE listmonk.lm_subscribers, listmonk.lm_lists, listmonk.lm_subscriber_lists, listmonk.lm_templates, listmonk.lm_campaigns, listmonk.lm_campaign_lists, listmonk.lm_campaign_views, listmonk.lm_media, listmonk.lm_campaign_media, listmonk.lm_links, listmonk.lm_link_clicks, lm_settings, listmonk.lm_bounces, listmonk.lm_roles, listmonk.lm_users, listmonk.lm_sessions"); err != nil {
 		lo.Printf("error running VACUUM ANALYZE: %v", err)
 		return
 	}

@@ -20,10 +20,10 @@ import (
 )
 
 const (
-	matDashboardCharts = "mat_dashboard_charts"
-	matDashboardCounts = "mat_dashboard_counts"
-	matListCharts      = "mat_list_charts"
-	matListSubStats    = "mat_list_subscriber_stats"
+	matDashboardCharts = "listmonk.lm_mat_dashboard_charts"
+	matDashboardCounts = "listmonk.lm_mat_dashboard_counts"
+	matListCharts      = "listmonk.lm_mat_list_charts"
+	matListSubStats    = "listmonk.lm_mat_list_subscriber_stats"
 )
 
 // Core represents the listmonk core with all shared, global functions.

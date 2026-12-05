@@ -38,7 +38,7 @@ FRONTEND_DEPS = \
 
 BIN := listmonk
 STATIC := config.toml.sample \
-	schema.sql queries:/queries permissions.json \
+	queries:/queries permissions.json \
 	static/public:/public \
 	static/admin/views:/admin/views \
 	static/admin/partials:/admin/partials \
@@ -61,7 +61,7 @@ $(STUFFBIN):
 FORCE:
 
 # Build the backend to ./listmonk.
-$(BIN): FORCE $(SRC) go.mod go.sum schema.sql $(SQL) permissions.json
+$(BIN): FORCE $(SRC) go.mod go.sum $(SQL) permissions.json
 	CGO_ENABLED=0 go build -o ${BIN} -ldflags="-s -w -X 'main.buildString=${BUILDSTR}' -X 'main.versionString=${VERSION}'" ./cmd
 
 # Run the backend in dev mode. DEV_CONFIG is set by the dev container to use
