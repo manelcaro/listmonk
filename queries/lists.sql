@@ -111,7 +111,7 @@ SELECT JSON_BUILD_OBJECT(
     'unsubscriptions', JSON_AGG(JSON_BUILD_OBJECT('date', w.date, 'count', COALESCE(c.unsubscriptions, 0)) ORDER BY w.date),
     'subscriptions', JSON_AGG(JSON_BUILD_OBJECT('date', w.date, 'count', COALESCE(c.subscriptions, 0)) ORDER BY w.date),
     'campaign_views', CASE WHEN $2::BOOLEAN THEN
-        JSON_AGG(JSON_BUILD_OBJECT('date', w.date, 'count', COALESCE(c.listmonk.lm_campaign_views, 0)) ORDER BY w.date)
+        JSON_AGG(JSON_BUILD_OBJECT('date', w.date, 'count', COALESCE(c.campaign_views, 0)) ORDER BY w.date)
         ELSE '[]'::JSON END
 )
 FROM weeks w LEFT JOIN listmonk.lm_mat_list_charts c ON c.list_id = $1 AND c.date = w.date;

@@ -122,11 +122,11 @@ SELECT COUNT(*) OVER () AS total, listmonk.lm_campaigns.*,
 -- The query returns results in the same order as the given campaign IDs, and for non-existent campaign IDs,
 -- the query still returns a row with 0 values. Thus, for lazy loading, the application simply iterate on the results in
 -- the same order as the list of campaigns it would've queried and attach the results.
-WITH listmonk.lm_lists AS (
+WITH lists AS (
     SELECT campaign_id, JSON_AGG(JSON_BUILD_OBJECT('id', list_id, 'name', list_name)) AS lists FROM listmonk.lm_campaign_lists
     WHERE campaign_id = ANY($1) GROUP BY campaign_id
 ),
-listmonk.lm_media AS (
+media AS (
     SELECT campaign_id, JSON_AGG(JSON_BUILD_OBJECT('id', media_id, 'filename', filename)) AS media FROM listmonk.lm_campaign_media
     WHERE campaign_id = ANY($1) GROUP BY campaign_id
 ),
@@ -140,7 +140,7 @@ clicks AS (
     WHERE campaign_id = ANY($1)
     GROUP BY campaign_id
 ),
-listmonk.lm_bounces AS (
+bounces AS (
     SELECT campaign_id, COUNT(campaign_id) as num FROM listmonk.lm_bounces
     WHERE campaign_id = ANY($1)
     GROUP BY campaign_id
@@ -149,14 +149,14 @@ SELECT id as campaign_id,
     COALESCE(v.num, 0) AS views,
     COALESCE(c.num, 0) AS clicks,
     COALESCE(b.num, 0) AS bounces,
-    COALESCE(l.listmonk.lm_lists, '[]') AS lists,
-    COALESCE(m.listmonk.lm_media, '[]') AS media
+    COALESCE(l.lists, '[]') AS lists,
+    COALESCE(m.media, '[]') AS media
 FROM (SELECT id FROM UNNEST($1) AS id) x
-LEFT JOIN listmonk.lm_lists AS l ON (l.campaign_id = id)
-LEFT JOIN listmonk.lm_media AS m ON (m.campaign_id = id)
+LEFT JOIN lists AS l ON (l.campaign_id = id)
+LEFT JOIN media AS m ON (m.campaign_id = id)
 LEFT JOIN views AS v ON (v.campaign_id = id)
 LEFT JOIN clicks AS c ON (c.campaign_id = id)
-LEFT JOIN listmonk.lm_bounces AS b ON (b.campaign_id = id)
+LEFT JOIN bounces AS b ON (b.campaign_id = id)
 ORDER BY ARRAY_POSITION($1, id);
 
 -- name: get-campaign-for-preview

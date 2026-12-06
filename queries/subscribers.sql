@@ -62,7 +62,7 @@ WITH subs AS (
     GROUP BY subscriber_id
 )
 SELECT id as subscriber_id,
-    COALESCE(s.listmonk.lm_lists, '[]') AS lists
+    COALESCE(s.lists, '[]') AS lists
     FROM (SELECT id FROM UNNEST($1) AS id) x
     LEFT JOIN subs AS s ON (s.subscriber_id = id)
     ORDER BY ARRAY_POSITION($1, id);
@@ -259,7 +259,7 @@ UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
 -- If $3 is TRUE, then all subscriptions of the subscriber is blocklisted
 -- and all existing subscriptions, irrespective of lists, unsubscribed.
 -- Otherwise, if $4 is TRUE, unsubscribe ALL unconfirmed subscriptions irrespective of campaign.
-WITH listmonk.lm_lists AS (
+WITH lists AS (
     SELECT list_id FROM listmonk.lm_campaign_lists
     LEFT JOIN listmonk.lm_campaigns ON (listmonk.lm_campaign_lists.campaign_id = listmonk.lm_campaigns.id)
     WHERE listmonk.lm_campaigns.uuid = $1
@@ -273,7 +273,7 @@ UPDATE listmonk.lm_subscriber_lists SET status = 'unsubscribed', updated_at=NOW(
     CASE
         WHEN $3 IS TRUE THEN list_id != 0
         WHEN $4 IS TRUE THEN status = 'unconfirmed'
-        ELSE list_id = ANY(SELECT list_id FROM listmonk.lm_lists)
+        ELSE list_id = ANY(SELECT list_id FROM lists)
     END;
 
 -- name: delete-unconfirmed-subscriptions
