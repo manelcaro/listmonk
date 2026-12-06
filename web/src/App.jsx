@@ -1,10 +1,16 @@
 import { Link, Route, Routes } from 'react-router-dom';
 import {
-  Analytics, Archive, ArchiveItem, Bounces, CampaignDetail, Campaigns, Dashboard,
-  Forgot, Forms, Home, ImportPage, ListAnalytics, ListDetail, Lists, Login, Logs,
-  Maintenance, Media, OptIn, Profile, Reset, Roles, Settings, SubscribeForm,
-  SubscriberDetail, Subscribers, SubscriptionManage, Templates, TwoFactor, Users, VerifyEmail,
+  Analytics, Bounces, CampaignDetail, Campaigns, Dashboard,
+  Forgot, Forms, ImportPage, ListAnalytics, ListDetail, Lists, Login, Logs,
+  Maintenance, Media, Profile, Reset, Roles, Settings,
+  SubscriberDetail, Subscribers, Templates, TwoFactor, Users, VerifyEmail,
 } from './pages.jsx';
+import Home from './public/Home.jsx';
+import SubscribeForm from './public/SubscribeForm.jsx';
+import Subscription from './public/Subscription.jsx';
+import OptIn from './public/OptIn.jsx';
+import { ArchiveItem, ArchiveLatest, ArchiveList } from './public/Archive.jsx';
+import PublicLayout from './public/Layout.jsx';
 
 function Admin({ children }) {
   return (
@@ -34,14 +40,25 @@ function Admin({ children }) {
   );
 }
 
+function NotFound() {
+  return (
+    <PublicLayout>
+      <h1>404 - Not found</h1>
+      <p>The page does not exist.</p>
+    </PublicLayout>
+  );
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/subscription/form" element={<SubscribeForm />} />
       <Route path="/subscription/optin/:subUUID" element={<OptIn />} />
-      <Route path="/subscription/:campUUID/:subUUID" element={<SubscriptionManage />} />
-      <Route path="/archive" element={<Archive />} />
+      <Route path="/subscription/:campUUID/:subUUID" element={<Subscription />} />
+      <Route path="/archive" element={<ArchiveList />} />
+      <Route path="/archive/latest" element={<ArchiveLatest />} />
+      <Route path="/archive/list/:listUUID" element={<ArchiveList />} />
       <Route path="/archive/:id" element={<ArchiveItem />} />
       <Route path="/admin/login" element={<Login />} />
       <Route path="/admin/login/twofa" element={<TwoFactor />} />
@@ -70,6 +87,7 @@ export default function App() {
       <Route path="/admin/settings" element={<Admin><Settings /></Admin>} />
       <Route path="/admin/settings/logs" element={<Admin><Logs /></Admin>} />
       <Route path="/admin/settings/maintenance" element={<Admin><Maintenance /></Admin>} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }

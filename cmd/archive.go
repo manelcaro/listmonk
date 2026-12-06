@@ -24,11 +24,17 @@ type campArchive struct {
 	URL       string    `json:"url"`
 }
 
-// GetCampaignArchives renders the public campaign archives page.
+// GetCampaignArchives returns a page of public campaign archives, of one list
+// when the route has a :listUUID.
 func (a *App) GetCampaignArchives(c *echo.Context) error {
+	listUUID := c.Param("listUUID")
+	if listUUID != "" && !reUUID.MatchString(listUUID) {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidUUID"))
+	}
+
 	// Get archives from the DB.
 	pg := a.pg.NewFromURL(c.Request().URL.Query())
-	camps, total, err := a.getCampaignArchives(pg.Offset, pg.Limit, false, "")
+	camps, total, err := a.getCampaignArchives(pg.Offset, pg.Limit, false, listUUID)
 	if err != nil {
 		return err
 	}
@@ -123,6 +129,23 @@ func (a *App) GetPublicArchive(c *echo.Context) error {
 	return c.JSON(http.StatusOK, okResp{map[string]string{
 		"subject": camp.Subject,
 		"html":    transformArchiveToTxt(msg),
+	}})
+}
+
+// GetLatestArchive returns the most recent archived campaign.
+func (a *App) GetLatestArchive(c *echo.Context) error {
+	camps, _, err := a.getCampaignArchives(0, 1, true, "")
+	if err != nil {
+		return err
+	}
+	if len(camps) == 0 {
+		return echo.NewHTTPError(http.StatusNotFound, a.i18n.T("public.campaignNotFound"))
+	}
+
+	return c.JSON(http.StatusOK, okResp{map[string]string{
+		"uuid":    camps[0].UUID,
+		"subject": camps[0].Subject,
+		"html":    camps[0].Content,
 	}})
 }
 

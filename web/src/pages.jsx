@@ -1,6 +1,17 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, asRows, postForm } from './api.js';
+import { api, asRows } from './api.js';
+
+// The 2FA, forgot and reset handlers still read form fields and set the session cookie.
+async function postForm(path, fields) {
+  return fetch(path, {
+    method: 'POST',
+    credentials: 'include',
+    redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields),
+  });
+}
 
 function useLoad(path) {
   const [state, setState] = useState({ loading: true, error: '', data: null });
@@ -42,146 +53,6 @@ export function Resource({ title, path, columns, extra }) {
       {state.error ? <p className="error">{state.error}</p> : null}
       {state.data ? <Table rows={asRows(state.data)} columns={columns} /> : null}
     </section>
-  );
-}
-
-export function Home() {
-  return (
-    <main className="card">
-      <h1>listmonk</h1>
-      <p><Link to="/subscription/form">Subscribe</Link></p>
-      <p><Link to="/archive">Archive</Link></p>
-      <p><Link to="/admin/login">Admin</Link></p>
-    </main>
-  );
-}
-
-export function SubscribeForm() {
-  const [lists, setLists] = useState([]);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    api('/api/public/lists').then(setLists).catch((err) => setError(err.message));
-  }, []);
-  async function onSubmit(event) {
-    event.preventDefault();
-    const form = new FormData(event.target);
-    setError('');
-    try {
-      const data = await api('/api/public/subscription', {
-        method: 'POST',
-        body: {
-          email: form.get('email'),
-          name: form.get('name'),
-          list_uuids: form.getAll('list'),
-        },
-      });
-      setMessage(data?.has_optin ? 'Check your inbox to confirm.' : 'Subscription received.');
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-  return (
-    <main className="card">
-      <h1>Subscribe</h1>
-      <form onSubmit={onSubmit}>
-        <label>Email<input name="email" type="email" required /></label>
-        <label>Name<input name="name" /></label>
-        {lists.map((list) => (
-          <label key={list.uuid}><input type="checkbox" name="list" value={list.uuid} /> {list.name}</label>
-        ))}
-        <button type="submit">Subscribe</button>
-      </form>
-      {message ? <p>{message}</p> : null}
-      {error ? <p className="error">{error}</p> : null}
-    </main>
-  );
-}
-
-export function Archive() {
-  return (
-    <main>
-      <Resource
-        title="Archive"
-        path="/api/public/archive"
-        columns={[
-          { key: 'subject', label: 'Subject', render: (row) => <Link to={`/archive/${row.uuid}`}>{row.subject}</Link> },
-          { key: 'created_at', label: 'Date' },
-        ]}
-      />
-    </main>
-  );
-}
-
-export function ArchiveItem() {
-  const { id } = useParams();
-  const state = useLoad(`/api/public/archive/${id}`);
-  return (
-    <main className="card">
-      <h1>{state.data?.subject || 'Campaign'}</h1>
-      {state.error ? <p className="error">{state.error}</p> : null}
-      {state.data?.html ? <div dangerouslySetInnerHTML={{ __html: state.data.html }} /> : null}
-    </main>
-  );
-}
-
-export function SubscriptionManage() {
-  const { campUUID, subUUID } = useParams();
-  const query = window.location.search;
-  const path = `/api/public/subscription/${campUUID}/${subUUID}${query}`;
-  const state = useLoad(path);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  async function unsubscribe() {
-    setError('');
-    try {
-      const data = await api(path, { method: 'POST', body: {} });
-      setMessage(data?.message || 'Unsubscribed.');
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-  const sub = state.data?.Subscriber || state.data?.subscriber;
-  return (
-    <main className="card">
-      <h1>Subscription</h1>
-      {state.loading ? <p>Loading.</p> : null}
-      {state.error ? <p className="error">{state.error}</p> : null}
-      {sub ? <p>{sub.email || sub.Email}</p> : null}
-      <button type="button" onClick={unsubscribe}>Unsubscribe</button>
-      {message ? <p>{message}</p> : null}
-      {error ? <p className="error">{error}</p> : null}
-    </main>
-  );
-}
-
-export function OptIn() {
-  const { subUUID } = useParams();
-  const query = window.location.search;
-  const path = `/api/public/optin/${subUUID}${query}`;
-  const state = useLoad(path);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  async function confirm() {
-    setError('');
-    try {
-      const data = await api(path, { method: 'POST', body: { confirm: true } });
-      setMessage(data?.message || 'Confirmed.');
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-  const lists = state.data?.Lists || state.data?.lists || [];
-  return (
-    <main className="card">
-      <h1>Confirm subscription</h1>
-      {state.loading ? <p>Loading.</p> : null}
-      {state.error ? <p className="error">{state.error}</p> : null}
-      <ul>{lists.map((list) => <li key={list.uuid || list.UUID}>{list.name || list.Name}</li>)}</ul>
-      <button type="button" onClick={confirm}>Confirm</button>
-      {message ? <p>{message}</p> : null}
-      {error ? <p className="error">{error}</p> : null}
-    </main>
   );
 }
 

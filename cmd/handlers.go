@@ -313,6 +313,10 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		// Public APIs.
 		g.GET("/api/public/lists", a.GetPublicLists)
 		g.POST("/api/public/subscription", a.PublicSubscription)
+		g.GET("/api/public/subscription/form", a.GetPublicSubscriptionForm)
+		g.POST("/api/public/subscription/form", a.SubmitPublicSubscriptionForm)
+		g.POST("/api/public/subscription/export/:subUUID", a.hasUUID(a.hasManageLink(a.hasSub(a.SelfExportSubscriberData)), "subUUID"))
+		g.POST("/api/public/subscription/wipe/:subUUID", a.hasUUID(a.hasManageLink(a.hasSub(a.WipeSubscriberData)), "subUUID"))
 		g.GET("/api/public/subscription/:campUUID/:subUUID", noIndex(a.hasUUID(a.hasSignedURL(a.hasSub(a.SubscriptionPage)), "campUUID", "subUUID")))
 		g.POST("/api/public/subscription/:campUUID/:subUUID", a.hasUUID(a.hasSignedURL(a.hasSub(a.SubscriptionPrefs)), "campUUID", "subUUID"))
 		g.GET("/api/public/optin/:subUUID", noIndex(a.hasUUID(a.hasSignedURL(a.hasSub(a.OptinPage)), "subUUID")))
@@ -321,6 +325,8 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.GET("/api/public/captcha/altcha", a.AltchaChallenge)
 		if a.cfg.EnablePublicArchive {
 			g.GET("/api/public/archive", a.GetCampaignArchives)
+			g.GET("/api/public/archive/latest", a.GetLatestArchive)
+			g.GET("/api/public/archive/list/:listUUID", a.GetCampaignArchives)
 			g.GET("/api/public/archive/:id", a.GetPublicArchive)
 		}
 
@@ -419,8 +425,7 @@ func (a *App) hasUUID(next echo.HandlerFunc, params ...string) echo.HandlerFunc 
 	return func(c *echo.Context) error {
 		for _, p := range params {
 			if !reUUID.MatchString(c.Param(p)) {
-				return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("globals.terms.error"), "",
-					a.i18n.T("globals.messages.invalidUUID")))
+				return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("globals.messages.invalidUUID"))
 			}
 		}
 		return next(c)
@@ -434,10 +439,9 @@ func (a *App) hasSignedURL(next echo.HandlerFunc) echo.HandlerFunc {
 		c.Response().Header().Set("Cache-Control", "no-store")
 
 		// Signatures cover listmonk's canonical paths without the root URL prefix.
-		expiry, ok := a.urlCfg.Signer.Verify(c.Request().URL)
+		expiry, ok := a.urlCfg.Signer.Verify(signedURL(c))
 		if !ok {
-			return c.Render(http.StatusForbidden, tplMessage,
-				makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("users.invalidRequest")))
+			return publicMessage(c, http.StatusForbidden, a.i18n.T("globals.terms.error"), a.i18n.T("users.invalidRequest"))
 		}
 		c.Set("linkExpiry", expiry)
 		return next(c)
@@ -452,8 +456,7 @@ func (a *App) hasManageLink(next echo.HandlerFunc) echo.HandlerFunc {
 		c.Response().Header().Set("Cache-Control", "no-store")
 
 		if !a.hasManageAuth(c) {
-			return c.Render(http.StatusForbidden, tplMessage,
-				makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("users.invalidRequest")))
+			return publicMessage(c, http.StatusForbidden, a.i18n.T("globals.terms.error"), a.i18n.T("users.invalidRequest"))
 		}
 		return next(c)
 	}
@@ -467,13 +470,11 @@ func (a *App) hasSub(next echo.HandlerFunc) echo.HandlerFunc {
 		sub, err := a.core.GetSubscriber(0, subUUID, "")
 		if err != nil {
 			if er, ok := err.(*echo.HTTPError); ok && er.Code == http.StatusBadRequest {
-				return c.Render(http.StatusNotFound, tplMessage,
-					makeMsgTpl(a.i18n.T("globals.terms.notFound"), "", er.Message))
+				return publicMessage(c, http.StatusNotFound, a.i18n.T("globals.terms.notFound"), er.Message)
 			}
 
 			a.log.Printf("error checking subscriber existence: %v", err)
-			return c.Render(http.StatusInternalServerError, tplMessage,
-				makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.errorProcessingRequest")))
+			return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.T("public.errorProcessingRequest"))
 		}
 
 		c.Set("subscriber", sub)

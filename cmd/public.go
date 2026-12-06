@@ -398,19 +398,20 @@ func (a *App) SubscriptionPage(c *echo.Context) error {
 
 // SubscriptionPrefs handles unsubscribe, management, pref update requests.
 func (a *App) SubscriptionPrefs(c *echo.Context) error {
-	manage, _ := strconv.ParseBool(c.QueryParam("manage"))
-	if manage && c.FormValue("action") == "request-manage" {
-		return a.sendSubManageLink(c)
-	}
-
 	// Read the form.
 	var req struct {
+		Action    string   `form:"action" json:"action"`
 		Name      string   `form:"name" json:"name"`
 		ListUUIDs []string `form:"l" json:"list_uuids"`
 		Blocklist bool     `form:"blocklist" json:"blocklist"`
 	}
 	if err := c.Bind(&req); err != nil {
 		return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("globals.messages.invalidData"))
+	}
+
+	manage, _ := strconv.ParseBool(c.QueryParam("manage"))
+	if manage && req.Action == "request-manage" {
+		return a.sendSubManageLink(c)
 	}
 
 	// Simple unsubscribe.
@@ -499,25 +500,31 @@ func (a *App) OptinPage(c *echo.Context) error {
 		confirm bool
 		req     = optinReq{ListUUIDs: c.QueryParams()["l"]}
 	)
-	if wantsJSON(c) && c.Request().Method == http.MethodPost {
-		var body struct {
-			Confirm bool `json:"confirm"`
-		}
-		if err := c.Bind(&body); err != nil {
-			return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("globals.messages.invalidData"))
-		}
-		confirm = body.Confirm
-	} else {
-		confirm, _ = strconv.ParseBool(c.FormValue("confirm"))
-	}
-
 	// Older opt-in forms submit list IDs in the body while signed links must
 	// use only the list IDs covered by the URL signature.
-	if !a.urlCfg.Signer.Enabled() {
-		if err := c.Bind(&req); err != nil {
-			return err
+	if wantsJSON(c) {
+		if c.Request().Method == http.MethodPost {
+			var body struct {
+				Confirm   bool     `json:"confirm"`
+				ListUUIDs []string `json:"list_uuids"`
+			}
+			if err := c.Bind(&body); err != nil {
+				return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("globals.messages.invalidData"))
+			}
+			confirm = body.Confirm
+			if !a.urlCfg.Signer.Enabled() && len(body.ListUUIDs) > 0 {
+				req.ListUUIDs = body.ListUUIDs
+			}
 		}
-	} else if len(req.ListUUIDs) == 0 {
+	} else {
+		confirm, _ = strconv.ParseBool(c.FormValue("confirm"))
+		if !a.urlCfg.Signer.Enabled() {
+			if err := c.Bind(&req); err != nil {
+				return err
+			}
+		}
+	}
+	if a.urlCfg.Signer.Enabled() && len(req.ListUUIDs) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidUUID"))
 	}
 
@@ -633,35 +640,17 @@ func (a *App) SubscriptionForm(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadGateway, a.i18n.T("public.invalidFeature"))
 	}
 
-	// Process CAPTCHA.
-	if a.captcha.IsEnabled() {
-		var val string
-
-		// Get the appropriate captcha response field based on provider.
-		switch a.captcha.GetProvider() {
-		case captcha.ProviderHCaptcha:
-			val = c.FormValue("h-captcha-response")
-		case captcha.ProviderAltcha:
-			val = c.FormValue("altcha")
-		default:
-			return c.Render(http.StatusBadRequest, tplMessage,
-				makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.invalidCaptcha")))
-		}
-
-		if val == "" {
-			return c.Render(http.StatusBadRequest, tplMessage,
-				makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.invalidCaptcha")))
-		}
-
-		err, ok := a.captcha.Verify(val)
-		if err != nil {
-			a.log.Printf("captcha request failed: %v", err)
-		}
-
-		if !ok {
-			return c.Render(http.StatusBadRequest, tplMessage,
-				makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.invalidCaptcha")))
-		}
+	// Process CAPTCHA. Each provider posts its response in its own form field.
+	var captchaVal string
+	switch a.captcha.GetProvider() {
+	case captcha.ProviderHCaptcha:
+		captchaVal = c.FormValue("h-captcha-response")
+	case captcha.ProviderAltcha:
+		captchaVal = c.FormValue("altcha")
+	}
+	if err := a.verifyCaptcha(captchaVal); err != nil {
+		return c.Render(http.StatusBadRequest, tplMessage,
+			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.invalidCaptcha")))
 	}
 
 	hasOptin, err := a.processSubForm(c)
@@ -780,8 +769,7 @@ func (a *App) RegisterCampaignView(c *echo.Context) error {
 func (a *App) SelfExportSubscriberData(c *echo.Context) error {
 	// Is export allowed?
 	if !a.cfg.Privacy.AllowExport {
-		return c.Render(http.StatusBadRequest, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.invalidFeature")))
+		return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.Ts("public.invalidFeature"))
 	}
 
 	// Get the subscriber's data. A single query that gets the profile,
@@ -791,8 +779,13 @@ func (a *App) SelfExportSubscriberData(c *echo.Context) error {
 	data, b, err := a.exportSubscriberData(0, subUUID, a.cfg.Privacy.Exportable, true, nil)
 	if err != nil {
 		a.log.Printf("error exporting subscriber data: %s", err)
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.errorProcessingRequest")))
+		return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.Ts("public.errorProcessingRequest"))
+	}
+
+	// The JSON client gets the file as a download instead of an e-mail.
+	if wantsJSON(c) {
+		c.Response().Header().Set("Content-Disposition", `attachment; filename="data.json"`)
+		return c.Blob(http.StatusOK, "application/json", b)
 	}
 
 	// Prepare the attachment e-mail.
@@ -836,19 +829,122 @@ func (a *App) SelfExportSubscriberData(c *echo.Context) error {
 func (a *App) WipeSubscriberData(c *echo.Context) error {
 	// Is wiping allowed?
 	if !a.cfg.Privacy.AllowWipe {
-		return c.Render(http.StatusBadRequest, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.invalidFeature")))
+		return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.Ts("public.invalidFeature"))
 	}
 
 	subUUID := c.Param("subUUID")
 	if err := a.core.DeleteSubscribers(nil, []string{subUUID}); err != nil {
 		a.log.Printf("error wiping subscriber data: %s", err)
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.errorProcessingRequest")))
+		return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.Ts("public.errorProcessingRequest"))
 	}
 
-	return c.Render(http.StatusOK, tplMessage,
-		makeMsgTpl(a.i18n.T("public.dataRemovedTitle"), "", a.i18n.T("public.dataRemoved")))
+	return publicMessage(c, http.StatusOK, a.i18n.T("public.dataRemovedTitle"), a.i18n.T("public.dataRemoved"))
+}
+
+// GetPublicSubscriptionForm returns the public lists and the captcha settings for the
+// public subscription page.
+func (a *App) GetPublicSubscriptionForm(c *echo.Context) error {
+	if !a.cfg.EnablePublicSubPage {
+		return echo.NewHTTPError(http.StatusNotFound, a.i18n.Ts("public.invalidFeature"))
+	}
+
+	lists, err := a.core.GetLists(models.ListTypePublic, models.ListStatusActive, true, nil)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, a.i18n.Ts("public.errorFetchingLists"))
+	}
+
+	type list struct {
+		UUID        string `json:"uuid"`
+		Name        string `json:"name"`
+		Description string `json:"description"`
+	}
+	var out struct {
+		Lists   []list `json:"lists"`
+		Captcha struct {
+			Provider   string `json:"provider"`
+			Key        string `json:"key"`
+			Complexity int    `json:"complexity"`
+		} `json:"captcha"`
+		EnablePublicArchive bool `json:"enable_public_archive"`
+	}
+	out.Lists = make([]list, 0, len(lists))
+	for _, l := range lists {
+		out.Lists = append(out.Lists, list{UUID: l.UUID, Name: l.Name, Description: l.Description})
+	}
+
+	if a.cfg.Security.Captcha.Altcha.Enabled {
+		out.Captcha.Provider = captcha.ProviderAltcha
+		out.Captcha.Complexity = a.cfg.Security.Captcha.Altcha.Complexity
+	} else if a.cfg.Security.Captcha.HCaptcha.Enabled {
+		out.Captcha.Provider = captcha.ProviderHCaptcha
+		out.Captcha.Key = a.cfg.Security.Captcha.HCaptcha.Key
+	}
+	out.EnablePublicArchive = a.cfg.EnablePublicArchive
+
+	return c.JSON(http.StatusOK, okResp{out})
+}
+
+// SubmitPublicSubscriptionForm handles the public subscription page. Unlike
+// /api/public/subscription, it depends on app.enable_public_subscription_page
+// and checks the captcha.
+func (a *App) SubmitPublicSubscriptionForm(c *echo.Context) error {
+	if !a.cfg.EnablePublicSubPage {
+		return echo.NewHTTPError(http.StatusNotFound, a.i18n.Ts("public.invalidFeature"))
+	}
+
+	var req struct {
+		subFormReq
+		Nonce   string `json:"nonce"`
+		Captcha string `json:"captcha"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidData"))
+	}
+
+	// If there's a nonce value, a bot could've filled the form.
+	if req.Nonce != "" {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("public.invalidFeature"))
+	}
+
+	if err := a.verifyCaptcha(req.Captcha); err != nil {
+		return err
+	}
+
+	hasOptin, err := a.subscribe(req.subFormReq)
+	if err != nil {
+		return err
+	}
+
+	msg := "public.subConfirmed"
+	if hasOptin {
+		msg = "public.subOptinPending"
+	}
+
+	return c.JSON(http.StatusOK, okResp{struct {
+		HasOptin bool   `json:"has_optin"`
+		Message  string `json:"message"`
+	}{hasOptin, a.i18n.Ts(msg)}})
+}
+
+// verifyCaptcha checks a captcha response when a captcha provider is enabled.
+func (a *App) verifyCaptcha(val string) error {
+	if !a.captcha.IsEnabled() {
+		return nil
+	}
+
+	if val == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("public.invalidCaptcha"))
+	}
+
+	err, ok := a.captcha.Verify(val)
+	if err != nil {
+		a.log.Printf("captcha request failed: %v", err)
+	}
+	if !ok {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("public.invalidCaptcha"))
+	}
+
+	return nil
 }
 
 // AltchaChallenge generates a challenge for Altcha captcha.
@@ -889,16 +985,24 @@ func drawTransparentImage(h, w int) []byte {
 // The bool indicates whether the requested lists include a double opt-in list,
 // independent of the subscriber's current membership or confirmation status.
 func (a *App) processSubForm(c *echo.Context) (bool, error) {
-	// Get and validate fields.
-	var req struct {
-		Name          string   `form:"name" json:"name"`
-		Email         string   `form:"email" json:"email"`
-		FormListUUIDs []string `form:"l" json:"list_uuids"`
-	}
+	var req subFormReq
 	if err := c.Bind(&req); err != nil {
 		return false, err
 	}
 
+	return a.subscribe(req)
+}
+
+// subFormReq is a subscription request from a public form or the public API.
+type subFormReq struct {
+	Name          string   `form:"name" json:"name"`
+	Email         string   `form:"email" json:"email"`
+	FormListUUIDs []string `form:"l" json:"list_uuids"`
+}
+
+// subscribe validates a subscription request and inserts or updates the subscriber.
+// The bool indicates whether the requested lists include a double opt-in list.
+func (a *App) subscribe(req subFormReq) (bool, error) {
 	if len(req.FormListUUIDs) == 0 {
 		return false, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("public.noListsSelected"))
 	}
@@ -980,8 +1084,7 @@ func (a *App) processSubForm(c *echo.Context) (bool, error) {
 // sendSubManageLink e-mails the subscriber a short-lived signed link to manage their preferences and data.
 func (a *App) sendSubManageLink(c *echo.Context) error {
 	if !a.allowSubManage() {
-		return c.Render(http.StatusBadRequest, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.invalidFeature")))
+		return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.Ts("public.invalidFeature"))
 	}
 
 	sub := c.Get("subscriber").(models.Subscriber)
@@ -1000,17 +1103,33 @@ func (a *App) sendSubManageLink(c *echo.Context) error {
 
 		if err := notifs.Notify([]string{sub.Email}, a.i18n.T("public.managePrefs"), notifs.TplSubscriberManage, data, nil); err != nil {
 			a.log.Printf("error sending manage link e-mail for subscriber %d (%s): %v", sub.ID, sub.UUID, err)
-			return c.Render(http.StatusInternalServerError, tplMessage, makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.errorProcessingRequest")))
+			return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.T("public.errorProcessingRequest"))
 		}
 	}
 
-	return c.Render(http.StatusOK, tplMessage, makeMsgTpl(a.i18n.T("public.managePrefs"), "", a.i18n.T("public.manageLinkSent")))
+	return publicMessage(c, http.StatusOK, a.i18n.T("public.managePrefs"), a.i18n.T("public.manageLinkSent"))
 }
 
 // hasManageAuth reports whether the request URL is a valid management link e-mailed by sendSubManageLink().
 func (a *App) hasManageAuth(c *echo.Context) bool {
-	_, ok := a.urlCfg.Signer.VerifyAuth(c.Request().URL)
+	_, ok := a.urlCfg.Signer.VerifyAuth(signedURL(c))
 	return ok
+}
+
+// signedURL returns the request URL with the /api/public prefix mapped back to the
+// subscriber-facing path that the signature of an e-mailed link covers.
+func signedURL(c *echo.Context) *url.URL {
+	u := *c.Request().URL
+	switch {
+	case strings.HasPrefix(u.Path, "/api/public/optin/"):
+		u.Path = "/subscription/optin/" + strings.TrimPrefix(u.Path, "/api/public/optin/")
+	case strings.HasPrefix(u.Path, "/api/public/subscription/"):
+		u.Path = strings.TrimPrefix(u.Path, "/api/public")
+	default:
+		return c.Request().URL
+	}
+	u.RawPath = ""
+	return &u
 }
 
 // allowSubManage reports whether any of the subscriber preference or data management features are enabled.
