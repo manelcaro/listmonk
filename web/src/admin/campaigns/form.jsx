@@ -1,15 +1,14 @@
 import { asRows } from '../../api.js';
 import { Check, Field, useLoad } from '../../ui.jsx';
+import { t, ts, tc } from '../../i18n.js';
 import { useSession } from '../session.jsx';
 import { ListPicker, TagsInput, toLocalInput } from './shared.jsx';
 
-export const FORMATS = [
-  { value: 'richtext', label: 'Rich text' },
-  { value: 'html', label: 'Raw HTML' },
-  { value: 'markdown', label: 'Markdown' },
-  { value: 'plain', label: 'Plain text' },
-  { value: 'visual', label: 'Visual' },
-];
+// The label is read when rendering, after the language has loaded.
+export const FORMATS = ['richtext', 'html', 'markdown', 'plain', 'visual'].map((value) => ({
+  value,
+  get label() { return t(`editor.contentType.${value}`); },
+}));
 
 export const EDITABLE_STATUSES = ['draft', 'scheduled', 'paused'];
 
@@ -26,12 +25,12 @@ export function useCampaignRefs() {
 }
 
 export function templatesOf(templates, type) {
-  return templates.filter((t) => t.type === type);
+  return templates.filter((tmpl) => tmpl.type === type);
 }
 
 export function defaultTemplate(templates) {
   const list = templatesOf(templates, 'campaign');
-  return list.find((t) => t.is_default) || list[0] || null;
+  return list.find((tmpl) => tmpl.is_default) || list[0] || null;
 }
 
 function pretty(value, fallback) {
@@ -88,16 +87,16 @@ function parseJSON(text, label, fallback) {
   try {
     return JSON.parse(s);
   } catch (err) {
-    throw new Error(`${label} is not valid JSON: ${err.message}`);
+    throw new Error(ts('campaigns.invalidJson', { label, error: err.message }));
   }
 }
 
 // Builds the campaignReq payload of POST/PUT /api/campaigns. Throws on invalid JSON fields.
 export function buildPayload(f) {
-  const headers = f.headersOn ? parseJSON(f.headersStr, 'Custom headers', []) : [];
-  if (!Array.isArray(headers)) throw new Error('Custom headers must be a JSON array of objects.');
-  const attribs = parseJSON(f.attribsStr, 'Attributes', {});
-  const archiveMeta = parseJSON(f.archiveMetaStr, 'Archive metadata', {});
+  const headers = f.headersOn ? parseJSON(f.headersStr, t('globals.fields.customHeaders'), []) : [];
+  if (!Array.isArray(headers)) throw new Error(t('campaigns.headersNotArray'));
+  const attribs = parseJSON(f.attribsStr, t('globals.terms.attribs'), {});
+  const archiveMeta = parseJSON(f.archiveMetaStr, t('campaigns.archiveMeta'), {});
   return {
     name: f.name,
     subject: f.subject,
@@ -137,57 +136,57 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
   return (
     <div className="grid two">
       <div className="box">
-        <h3>Campaign</h3>
-        <Field label="Name">
+        <h3>{tc('globals.terms.campaign', 1)}</h3>
+        <Field label={t('globals.fields.name')}>
           <input value={form.name} maxLength={200} required autoFocus={isNew} onChange={(e) => set({ name: e.target.value })} />
         </Field>
-        <Field label="Subject" help="Can contain template expressions, for example {{ .Subscriber.FirstName }}.">
+        <Field label={t('globals.fields.subject')} help={t('campaigns.subjectHelp')}>
           <input value={form.subject} maxLength={5000} required onChange={(e) => set({ subject: e.target.value })} />
         </Field>
-        <Field label="Tags">
+        <Field label={t('globals.terms.tags')}>
           <TagsInput value={form.tags} onChange={(tags) => set({ tags })} />
         </Field>
       </div>
 
       <div className="box">
-        <h3>Lists</h3>
+        <h3>{t('globals.terms.lists')}</h3>
         <ListPicker lists={lists} value={form.lists} onChange={(ids) => set({ lists: ids })} />
       </div>
 
       <div className="box">
-        <h3>Sending</h3>
-        <Field label="From address">
+        <h3>{t('campaigns.sending')}</h3>
+        <Field label={t('globals.fields.fromAddress')}>
           <input
             value={form.from_email}
             list="campaign-from-emails"
             maxLength={2000}
             required
-            placeholder="Your Name <noreply@yoursite.com>"
+            placeholder={t('campaigns.fromAddressPlaceholder')}
             onChange={(e) => set({ from_email: e.target.value })}
           />
           <datalist id="campaign-from-emails">
             {(config?.from_emails || []).map((e) => <option key={e} value={e} />)}
           </datalist>
         </Field>
-        <Field label="Messenger">
+        <Field label={tc('globals.terms.messenger', 1)}>
           <select value={form.messenger} onChange={(e) => set({ messenger: e.target.value })}>
             {messengers.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </Field>
-        <Field label="Format" help={isNew ? '' : 'Change the format in the Content tab.'}>
+        <Field label={t('globals.fields.format')} help={isNew ? '' : t('campaigns.formatHelp')}>
           <select value={form.content_type} disabled={!isNew} onChange={(e) => onContentType(e.target.value)}>
             {FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
           </select>
         </Field>
         {isNew ? (
-          <Field label={visual ? 'Visual template' : 'Template'} help={visual ? 'The content of the chosen visual template is copied into the campaign.' : ''}>
+          <Field label={visual ? t('campaigns.visualTemplate') : tc('globals.terms.template', 1)} help={visual ? t('campaigns.visualTemplateHelp') : ''}>
             <select
               value={form.template_id ?? ''}
               onChange={(e) => set({ template_id: e.target.value ? Number(e.target.value) : null })}
             >
-              {visual ? <option value="">None</option> : null}
-              {templatesOf(templates, visual ? 'campaign_visual' : 'campaign').map((t) => (
-                <option key={t.id} value={t.id}>{t.name}{t.is_default ? ' (default)' : ''}</option>
+              {visual ? <option value="">{t('globals.terms.none')}</option> : null}
+              {templatesOf(templates, visual ? 'campaign_visual' : 'campaign').map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>{tpl.name}{tpl.is_default ? ` (${t('globals.terms.default').toLowerCase()})` : ''}</option>
               ))}
             </select>
           </Field>
@@ -195,24 +194,24 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
       </div>
 
       <div className="box">
-        <h3>Schedule</h3>
+        <h3>{t('campaigns.schedule')}</h3>
         <Check
-          label="Send later"
+          label={t('campaigns.sendLater')}
           checked={form.sendLater}
           onChange={(on) => set(on && !form.sendAt ? { sendLater: on, sendAt: nextWeek() } : { sendLater: on })}
         />
         {form.sendLater ? (
-          <Field label="Date and time">
+          <Field label={t('globals.fields.dateAndTime')}>
             <input type="datetime-local" value={form.sendAt} onChange={(e) => set({ sendAt: e.target.value })} />
           </Field>
         ) : null}
       </div>
 
       <div className="box">
-        <h3>Custom headers</h3>
-        <Check label="Add custom headers" checked={form.headersOn} onChange={(on) => set({ headersOn: on })} />
+        <h3>{t('globals.fields.customHeaders')}</h3>
+        <Check label={t('campaigns.addCustomHeaders')} checked={form.headersOn} onChange={(on) => set({ headersOn: on })} />
         {form.headersOn ? (
-          <Field label="Headers" help='A JSON array of objects, for example [{"X-Custom": "value"}].'>
+          <Field label={t('campaigns.headers')} help={t('campaigns.headersHelp')}>
             <textarea className="code" style={{ minHeight: '8rem' }} value={form.headersStr} spellCheck={false} onChange={(e) => set({ headersStr: e.target.value })} />
           </Field>
         ) : null}
@@ -220,8 +219,8 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
 
       {isNew && form.content_type !== 'plain' ? (
         <div className="box">
-          <h3>Alternate plain text</h3>
-          <Check label="Add a plain text alternative to the HTML message" checked={form.altbody !== null} onChange={(on) => set({ altbody: on ? '' : null })} />
+          <h3>{t('campaigns.altTextTitle')}</h3>
+          <Check label={t('campaigns.addAltText')} checked={form.altbody !== null} onChange={(on) => set({ altbody: on ? '' : null })} />
           {form.altbody !== null ? (
             <textarea rows={6} value={form.altbody} onChange={(e) => set({ altbody: e.target.value })} />
           ) : null}

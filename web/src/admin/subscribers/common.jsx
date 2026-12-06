@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Field, Modal, Notice, Tag, useAction, useLoad } from '../../ui.jsx';
+import { t, ts } from '../../i18n.js';
 import '../subscribers.css';
 
 export const LISTS_PATH = '/api/lists?minimal=true&per_page=all';
@@ -16,9 +17,21 @@ const statusKinds = {
   complaint: 'info',
 };
 
+const statusKeys = {
+  enabled: 'globals.terms.enabled',
+  confirmed: 'globals.terms.confirmed',
+  disabled: 'globals.terms.disabled',
+  unconfirmed: 'globals.terms.unconfirmed',
+  blocklisted: 'globals.terms.blocklisted',
+  unsubscribed: 'globals.terms.unsubscribed',
+  hard: 'bounces.hard',
+  soft: 'bounces.soft',
+  complaint: 'bounces.complaint',
+};
+
 export function StatusTag({ status }) {
   if (!status) return null;
-  return <Tag kind={statusKinds[status]}>{status}</Tag>;
+  return <Tag kind={statusKinds[status]}>{statusKeys[status] ? t(statusKeys[status]) : status}</Tag>;
 }
 
 export function parseLists(value) {
@@ -47,7 +60,7 @@ export function SortHeader({ label, field, orderBy, order, onSort }) {
 
 // Multi list selector. `value` is an array of list IDs. `known` adds lists that are
 // not in `lists` (archived or restricted subscriptions) so their names can be shown.
-export function ListPicker({ lists, value, onChange, statusOf, known = [], disabled, placeholder = 'Add a list' }) {
+export function ListPicker({ lists, value, onChange, statusOf, known = [], disabled, placeholder }) {
   const byID = useMemo(() => {
     const m = new Map();
     known.forEach((l) => m.set(l.id, l));
@@ -66,11 +79,11 @@ export function ListPicker({ lists, value, onChange, statusOf, known = [], disab
             const st = statusOf ? statusOf(id) : '';
             return (
               <span key={id} className="chip">
-                {l ? l.name : `List #${id}`}
-                {l?.optin === 'double' ? <Tag kind="info">double opt-in</Tag> : null}
+                {l ? l.name : ts('subscribers.listNumber', { id })}
+                {l?.optin === 'double' ? <Tag kind="info">{t('lists.optins.double')}</Tag> : null}
                 {st ? <StatusTag status={st} /> : null}
                 {!disabled ? (
-                  <button type="button" className="link" aria-label={`Remove ${l ? l.name : id}`} onClick={() => onChange(value.filter((x) => x !== id))}>×</button>
+                  <button type="button" className="link" aria-label={ts('globals.buttons.removeNamed', { name: l ? l.name : id })} onClick={() => onChange(value.filter((x) => x !== id))}>×</button>
                 ) : null}
               </span>
             );
@@ -79,10 +92,10 @@ export function ListPicker({ lists, value, onChange, statusOf, known = [], disab
       ) : null}
       {!disabled ? (
         <select value="" onChange={(e) => e.target.value && onChange([...value, Number(e.target.value)])} disabled={!available.length}>
-          <option value="">{available.length ? `${placeholder}...` : 'No more lists'}</option>
+          <option value="">{available.length ? `${placeholder || t('subscribers.addList')}...` : t('globals.messages.noMoreLists')}</option>
           {available.map((l) => (
             <option key={l.id} value={l.id}>
-              {l.name}{l.optin === 'double' ? ' (double opt-in)' : ''}{l.type === 'private' ? ' (private)' : ''}
+              {l.name}{l.optin === 'double' ? ` (${t('lists.optins.double')})` : ''}{l.type === 'private' ? ` (${t('globals.terms.private')})` : ''}
             </option>
           ))}
         </select>
@@ -93,7 +106,7 @@ export function ListPicker({ lists, value, onChange, statusOf, known = [], disab
 
 // Add / remove / unsubscribe form for one or many subscribers. onSubmit receives the
 // action payload (action, target_list_ids, status) and must return a promise.
-export function ManageListsModal({ title = 'Manage lists', target, lists, onSubmit, onClose }) {
+export function ManageListsModal({ title, target, lists, onSubmit, onClose }) {
   const [action, setAction] = useState('add');
   const [ids, setIDs] = useState([]);
   const [preconfirm, setPreconfirm] = useState(false);
@@ -111,14 +124,14 @@ export function ManageListsModal({ title = 'Manage lists', target, lists, onSubm
   };
 
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title || t('subscribers.manageLists')} onClose={onClose}>
       <form onSubmit={submit}>
         {target ? <p className="muted">{target}</p> : null}
         <Notice error={error} />
         <div className="field">
-          <span>Action</span>
+          <span>{t('globals.fields.action')}</span>
           <div className="radio-row">
-            {[['add', 'Add'], ['remove', 'Remove'], ['unsubscribe', 'Mark as unsubscribed']].map(([v, label]) => (
+            {[['add', t('globals.buttons.add')], ['remove', t('globals.buttons.remove')], ['unsubscribe', t('subscribers.markUnsubscribed')]].map(([v, label]) => (
               <label key={v}>
                 <input type="radio" name="manage-action" value={v} checked={action === v} onChange={() => setAction(v)} />
                 <span>{label}</span>
@@ -126,20 +139,20 @@ export function ManageListsModal({ title = 'Manage lists', target, lists, onSubm
             ))}
           </div>
         </div>
-        <Field label="Lists">
+        <Field label={t('globals.terms.lists')}>
           <ListPicker lists={lists} value={ids} onChange={setIDs} />
         </Field>
         {action === 'add' ? (
           <Check
-            label="Preconfirm subscriptions (double opt-in lists are marked confirmed and no opt-in e-mail is sent)"
+            label={t('subscribers.preconfirmLabel')}
             checked={preconfirm && hasDouble}
             disabled={!hasDouble}
             onChange={setPreconfirm}
           />
         ) : null}
         <div className="row end">
-          <button type="button" className="secondary" onClick={onClose}>Close</button>
-          <button type="submit" disabled={busy || !ids.length}>{busy ? 'Saving.' : 'Save'}</button>
+          <button type="button" className="secondary" onClick={onClose}>{t('globals.buttons.close')}</button>
+          <button type="submit" disabled={busy || !ids.length}>{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button>
         </div>
       </form>
     </Modal>
@@ -154,8 +167,8 @@ export function BounceMetaModal({ id, title, onClose }) {
     try { meta = JSON.parse(meta); } catch { /* shown as text */ }
   }
   return (
-    <Modal title={title || `Bounce #${id}`} onClose={onClose} wide>
-      {state.loading ? <p className="muted">Loading.</p> : null}
+    <Modal title={title || ts('subscribers.bounceNumber', { id })} onClose={onClose} wide>
+      {state.loading ? <p className="muted">{t('globals.messages.loading')}</p> : null}
       <Notice error={state.error} />
       {state.data ? <pre className="json-meta">{typeof meta === 'string' ? meta : JSON.stringify(meta ?? {}, null, 2)}</pre> : null}
     </Modal>

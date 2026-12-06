@@ -4,6 +4,7 @@ import { api, asRows, fetchText } from '../../api.js';
 import {
   Loading, Notice, PageHead, Tabs, Tag, confirmAction, formatDate, useLoad, useToast,
 } from '../../ui.jsx';
+import { t, ts, tc } from '../../i18n.js';
 import { useSession } from '../session.jsx';
 import { MediaPicker } from '../Media.jsx';
 import {
@@ -21,21 +22,23 @@ const TAB_IDS = ['overview', 'campaign', 'content', 'attribs', 'attachments', 'a
 function statusActions(status, form) {
   const out = [];
   const startable = status === 'draft' || status === 'paused';
-  if (startable && !form.sendLater) out.push({ status: 'running', label: status === 'paused' ? 'Resume' : 'Start', save: true });
-  if (startable && form.sendLater && form.sendAt) out.push({ status: 'scheduled', label: 'Schedule', save: true });
-  if (status === 'scheduled') out.push({ status: 'draft', label: 'Unschedule' });
-  if (status === 'running') out.push({ status: 'paused', label: 'Pause' });
-  if (status === 'running' || status === 'paused') out.push({ status: 'cancelled', label: 'Cancel', danger: true });
+  if (startable && !form.sendLater) out.push({ status: 'running', label: status === 'paused' ? t('campaigns.actionResume') : t('campaigns.actionStart'), resume: status === 'paused', save: true });
+  if (startable && form.sendLater && form.sendAt) out.push({ status: 'scheduled', label: t('campaigns.actionSchedule'), save: true });
+  if (status === 'scheduled') out.push({ status: 'draft', label: t('globals.buttons.unschedule') });
+  if (status === 'running') out.push({ status: 'paused', label: t('globals.buttons.pause') });
+  if (status === 'running' || status === 'paused') out.push({ status: 'cancelled', label: t('globals.buttons.cancel'), danger: true });
   return out;
 }
 
 function statusQuestion(name, action, form) {
   return {
-    running: action.label === 'Resume' ? `Resume sending ${name}?` : `Start sending ${name} now?`,
-    scheduled: `Schedule ${name} to be sent on ${formatDate(new Date(form.sendAt))}?`,
-    draft: `Unschedule ${name}? It goes back to draft.`,
-    paused: `Pause ${name}?`,
-    cancelled: `Cancel ${name}? A cancelled campaign cannot be resumed.`,
+    running: action.resume
+      ? ts('campaigns.confirmResume', { name })
+      : ts('campaigns.confirmStart', { name }),
+    scheduled: ts('campaigns.confirmScheduleAt', { name, date: formatDate(new Date(form.sendAt)) }),
+    draft: ts('campaigns.confirmUnschedule', { name }),
+    paused: ts('campaigns.confirmPause', { name }),
+    cancelled: ts('campaigns.confirmCancel', { name }),
   }[action.status];
 }
 
@@ -56,17 +59,17 @@ function TestSend({ onSend }) {
 
   return (
     <div className="test-box">
-      <button type="button" className="secondary" onClick={() => setOpen((v) => !v)} aria-expanded={open}>Send test</button>
+      <button type="button" className="secondary" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{t('campaigns.sendTestShort')}</button>
       {open ? (
         <form className="test-pop" onSubmit={send}>
           <label className="field">
-            <span>Subscriber e-mails</span>
+            <span>{t('campaigns.testEmails')}</span>
             <input autoFocus value={emails} placeholder="a@example.com, b@example.com" onChange={(e) => setEmails(e.target.value)} />
-            <small className="muted">The addresses must belong to existing subscribers. The unsaved changes are used.</small>
+            <small className="muted">{t('campaigns.testEmailsHelp')}</small>
           </label>
           <div className="row end">
-            <button type="button" className="secondary" onClick={() => setOpen(false)}>Close</button>
-            <button type="submit" disabled={busy || !list.length}>{busy ? 'Sending' : 'Send'}</button>
+            <button type="button" className="secondary" onClick={() => setOpen(false)}>{t('globals.buttons.close')}</button>
+            <button type="submit" disabled={busy || !list.length}>{busy ? t('globals.buttons.sending') : t('globals.buttons.send')}</button>
           </div>
         </form>
       ) : null}
@@ -152,7 +155,7 @@ export function Campaign() {
       const out = await api(`/api/campaigns/${id}`, { method: 'PUT', body: payload });
       setCamp((c) => ({ ...c, ...out }));
       setForm((f) => ({ ...f, archive_slug: out.archive_slug || '' }));
-      if (!quiet) toast(`Updated ${out.name}.`);
+      if (!quiet) toast(ts('globals.messages.updated', { name: out.name }));
       return true;
     } catch (err) {
       toast(err.message, 'error');
@@ -182,7 +185,7 @@ export function Campaign() {
     setBusy(true);
     try {
       const out = await api(`/api/campaigns/${id}/status`, { method: 'PUT', body: { status: action.status } });
-      toast(`${out?.name || camp.name} is now ${action.status}.`);
+      toast(ts('globals.messages.statusChanged', { name: out?.name || camp.name, status: t(`globals.terms.${action.status}`) }));
       if (action.status === 'running' || action.status === 'scheduled') navigate('/admin/campaigns');
       else state.reload();
     } catch (err) {
@@ -193,10 +196,10 @@ export function Campaign() {
   }
 
   async function remove() {
-    if (!confirmAction(`Delete the campaign ${camp.name}?`)) return;
+    if (!confirmAction(ts('campaigns.confirmDeleteCampaign', { name: camp.name }))) return;
     try {
       await api(`/api/campaigns/${id}`, { method: 'DELETE' });
-      toast(`Deleted ${camp.name}.`);
+      toast(ts('globals.messages.deleted', { name: camp.name }));
       navigate('/admin/campaigns');
     } catch (err) {
       toast(err.message, 'error');
@@ -213,7 +216,7 @@ export function Campaign() {
     }
     try {
       await api(`/api/campaigns/${id}/test`, { method: 'POST', body: { ...payload, id: Number(id), subscribers: emails } });
-      toast('Sent the test message.');
+      toast(t('campaigns.testSent'));
       return true;
     } catch (err) {
       toast(err.message, 'error');
@@ -238,7 +241,7 @@ export function Campaign() {
     body.set('template_id', form.archive_template_id ? String(form.archive_template_id) : '');
     body.set('archive_meta', form.archiveMetaStr || '{}');
     setPreview({
-      title: `${form.name} (archive)`,
+      title: ts('campaigns.previewArchiveTitle', { name: form.name }),
       plain: false,
       load: () => fetchText(`/api/campaigns/${id}/preview/archive`, { method: 'POST', body }),
     });
@@ -252,19 +255,19 @@ export function Campaign() {
   if (!camp || !form) {
     return (
       <>
-        <PageHead title="Campaign" />
+        <PageHead title={tc('globals.terms.campaign', 1)} />
         <Loading state={state} />
       </>
     );
   }
 
   const tabs = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'campaign', label: 'Campaign' },
-    { id: 'content', label: 'Content' },
-    { id: 'attribs', label: 'Attributes' },
-    { id: 'attachments', label: `Attachments${form.media.length ? ` (${form.media.length})` : ''}` },
-    { id: 'archive', label: `Archive${form.archive ? ' (on)' : ''}` },
+    { id: 'overview', label: t('campaigns.tabOverview') },
+    { id: 'campaign', label: tc('globals.terms.campaign', 1) },
+    { id: 'content', label: t('globals.fields.content') },
+    { id: 'attribs', label: t('globals.terms.attribs') },
+    { id: 'attachments', label: `${t('globals.terms.attachments')}${form.media.length ? ` (${form.media.length})` : ''}` },
+    { id: 'archive', label: `${t('globals.terms.archive')}${form.archive ? ` (${t('globals.terms.enabled').toLowerCase()})` : ''}` },
   ];
 
   return (
@@ -272,25 +275,25 @@ export function Campaign() {
       <PageHead title={camp.name}>
         <div className="camp-head-actions">
           <StatusTag status={camp.status} />
-          {camp.type === 'optin' ? <Tag kind="info">opt-in</Tag> : null}
-          <Link to="/admin/campaigns">All campaigns</Link>
-          <button type="button" className="secondary" onClick={previewContent}>Preview</button>
+          {camp.type === 'optin' ? <Tag kind="info">{t('lists.optin')}</Tag> : null}
+          <Link to="/admin/campaigns">{t('menu.allCampaigns')}</Link>
+          <button type="button" className="secondary" onClick={previewContent}>{t('globals.buttons.preview')}</button>
           {canManage ? <TestSend onSend={sendTest} /> : null}
           {canSend ? statusActions(camp.status, form).map((a) => (
             <button key={a.status} type="button" className={a.danger ? 'danger' : 'secondary'} disabled={busy} onClick={() => changeStatus(a)}>{a.label}</button>
           )) : null}
-          {editable ? <button type="button" disabled={busy} onClick={() => save()}>{busy ? 'Saving' : 'Save'}</button> : null}
-          {canManage ? <button type="button" className="danger" onClick={remove}>Delete</button> : null}
+          {editable ? <button type="button" disabled={busy} onClick={() => save()}>{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button> : null}
+          {canManage ? <button type="button" className="danger" onClick={remove}>{t('globals.buttons.delete')}</button> : null}
         </div>
       </PageHead>
       <Notice error={refs.error} />
       {state.error ? <Notice error={state.error} /> : null}
       {!EDITABLE_STATUSES.includes(camp.status) ? (
-        <Notice>A {camp.status} campaign cannot be edited.</Notice>
+        <Notice>{ts('campaigns.cannotEditStatus', { status: t(`globals.terms.${camp.status}`).toLowerCase() })}</Notice>
       ) : null}
-      {EDITABLE_STATUSES.includes(camp.status) && !canManage ? <Notice>You can view this campaign but not change it.</Notice> : null}
+      {EDITABLE_STATUSES.includes(camp.status) && !canManage ? <Notice>{t('campaigns.viewOnly')}</Notice> : null}
 
-      <Tabs tabs={tabs} active={tab} onChange={(t) => navigate(`/admin/campaigns/${id}/${t}`)} />
+      <Tabs tabs={tabs} active={tab} onChange={(tabId) => navigate(`/admin/campaigns/${id}/${tabId}`)} />
 
       {tab === 'overview' ? <OverviewTab camp={camp} live={live} /> : null}
       {tab === 'campaign' ? (

@@ -1,18 +1,20 @@
 import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
+import { locale, t, ts } from '../../i18n.js';
 import { Tag } from '../../ui.jsx';
 import '../lists.css';
 
-export const optinLabel = (optin) => (optin === 'double' ? 'Double opt-in' : 'Single opt-in');
+export const optinLabel = (optin) => (optin === 'double' ? t('lists.optins.double') : t('lists.optins.single'));
 
 export function TypeTags({ list, filterable = true }) {
-  const type = <Tag kind={list.type === 'public' ? 'info' : ''}>{list.type === 'public' ? 'Public' : 'Private'}</Tag>;
+  const typeLabel = list.type === 'public' ? t('globals.terms.public') : t('globals.terms.private');
+  const type = <Tag kind={list.type === 'public' ? 'info' : ''}>{typeLabel}</Tag>;
   const optin = <Tag kind={list.optin === 'double' ? 'ok' : ''}>{optinLabel(list.optin)}</Tag>;
   if (!filterable) return <>{type}{optin}</>;
   return (
     <>
-      <Link to={`/admin/lists?type=${list.type}`} title={`Filter ${list.type} lists`}>{type}</Link>
-      <Link to={`/admin/lists?optin=${list.optin}`} title={`Filter ${list.optin} opt-in lists`}>{optin}</Link>
+      <Link to={`/admin/lists?type=${list.type}`} title={ts('globals.messages.filterBy', { name: typeLabel })}>{type}</Link>
+      <Link to={`/admin/lists?optin=${list.optin}`} title={ts('globals.messages.filterBy', { name: optinLabel(list.optin) })}>{optin}</Link>
     </>
   );
 }
@@ -28,15 +30,15 @@ export function SubBreakdown({ list }) {
   });
   return (
     <div className="sub-breakdown">
-      <div className="sub-bar" role="group" aria-label={`Subscription status of ${list.name}`}>
+      <div className="sub-bar" role="group" aria-label={ts('lists.subStatusOf', { name: list.name })}>
         {stats.map((s) => (
-          <span key={s.status} className={s.status} style={{ width: `${s.pct}%` }} title={`${s.status} ${s.count.toLocaleString()} (${s.pct.toFixed(0)}%)`} />
+          <span key={s.status} className={s.status} style={{ width: `${s.pct}%` }} title={`${t(`globals.terms.${s.status}`)} ${s.count.toLocaleString(locale)} (${s.pct.toFixed(0)}%)`} />
         ))}
       </div>
       <div className="sub-legend">
         {stats.map((s) => (
-          <Link key={s.status} to={`/admin/subscribers/lists/${list.id}?subscription_status=${s.status}`} title={`${s.status} ${s.count.toLocaleString()}`}>
-            {s.status} {s.pct.toFixed(0)}%
+          <Link key={s.status} to={`/admin/subscribers/lists/${list.id}?subscription_status=${s.status}`} title={`${t(`globals.terms.${s.status}`)} ${s.count.toLocaleString(locale)}`}>
+            {t(`globals.terms.${s.status}`)} {s.pct.toFixed(0)}%
           </Link>
         ))}
       </div>
@@ -45,15 +47,15 @@ export function SubBreakdown({ list }) {
 }
 
 export function normalizeTags(text) {
-  return text.split(',').map((t) => t.trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean);
+  return text.split(',').map((tag) => tag.trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean);
 }
 
 export async function createOptinCampaign(list, fromEmail) {
   return api('/api/campaigns', {
     method: 'POST',
     body: {
-      name: `Opt-in to ${list.name}`,
-      subject: `Confirm subscription(s) to ${list.name}`,
+      name: ts('lists.optinTo', { name: list.name }),
+      subject: ts('lists.confirmSub', { name: list.name }),
       lists: [list.id],
       from_email: fromEmail,
       content_type: 'richtext',
@@ -65,10 +67,10 @@ export async function createOptinCampaign(list, fromEmail) {
 
 export function copyText(text, toast) {
   if (!navigator.clipboard) {
-    toast('The browser does not allow copying to the clipboard.', 'error');
+    toast(t('globals.messages.clipboardUnavailable'), 'error');
     return;
   }
   navigator.clipboard.writeText(String(text))
-    .then(() => toast('Copied.'))
-    .catch(() => toast('Could not copy to the clipboard.', 'error'));
+    .then(() => toast(t('globals.messages.copied')))
+    .catch(() => toast(t('globals.messages.copyFailed'), 'error'));
 }

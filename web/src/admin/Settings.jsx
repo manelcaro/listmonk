@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, asRows } from '../api.js';
+import { t, tc, ts } from '../i18n.js';
 import { Loading, Notice, PageHead, Tabs, useLoad, useToast } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import { AppearanceTab, GeneralTab, MediaTab, PerformanceTab, PrivacyTab } from './settings/BasicTabs.jsx';
@@ -11,16 +12,17 @@ import { SmtpTab, smtpPayload } from './settings/SmtpTab.jsx';
 import { awaitRestart, commas, hasDummy, isDummy, lines, setIn } from './settings/common.jsx';
 import './settings.css';
 
+// label is a translation key; it is translated when rendered.
 const TABS = [
-  { id: 'general', label: 'General' },
-  { id: 'performance', label: 'Performance' },
-  { id: 'privacy', label: 'Privacy' },
-  { id: 'security', label: 'Security' },
-  { id: 'media', label: 'Media uploads' },
-  { id: 'smtp', label: 'SMTP' },
-  { id: 'bounces', label: 'Bounces' },
-  { id: 'messengers', label: 'Messengers' },
-  { id: 'appearance', label: 'Appearance' },
+  { id: 'general', label: 'globals.terms.general' },
+  { id: 'performance', label: 'globals.terms.performance' },
+  { id: 'privacy', label: 'globals.terms.privacy' },
+  { id: 'security', label: 'globals.terms.security' },
+  { id: 'media', label: 'settings.media.title' },
+  { id: 'smtp', label: 'settings.smtp.name' },
+  { id: 'bounces', label: 'globals.terms.bounces' },
+  { id: 'messengers', label: 'settings.messengers.name' },
+  { id: 'appearance', label: 'globals.terms.appearance' },
 ];
 
 const randKey = () => Math.random().toString(36).slice(2);
@@ -86,25 +88,25 @@ function toPayload(form) {
   const d = JSON.parse(JSON.stringify(form));
   const secret = (value, name) => {
     if (isDummy(value)) return '';
-    if (hasDummy(value)) throw new Error(`Clear and re-enter the full password in '${name}'.`);
+    if (hasDummy(value)) throw new Error(ts('globals.messages.passwordChangeFull', { name }));
     return value;
   };
 
   d.smtp = d.smtp.map((s, i) => {
     const out = smtpPayload(s, i);
-    out.password = secret(out.password, `SMTP #${i + 1}`);
+    out.password = secret(out.password, ts('settings.page.smtpName', { num: i + 1 }));
     return out;
   });
   d['bounce.mailboxes'] = d['bounce.mailboxes'].map((b, i) => ({
     ...b,
     host: (b.host || '').trim(),
-    password: secret(b.password, `bounce mailbox #${i + 1}`),
+    password: secret(b.password, ts('settings.page.bounceMailboxName', { num: i + 1 })),
   }));
-  d.messengers = d.messengers.map(({ _key, ...m }, i) => ({ ...m, password: secret(m.password, `messenger #${i + 1}`) }));
+  d.messengers = d.messengers.map(({ _key, ...m }, i) => ({ ...m, password: secret(m.password, ts('settings.page.messengerName', { num: i + 1 })) }));
 
   d['upload.s3'].aws_secret_access_key = secret(d['upload.s3'].aws_secret_access_key, 'S3');
   d['bounce.sendgrid'].key = secret(d['bounce.sendgrid'].key, 'SendGrid');
-  d['bounce.azure'].shared_secret = secret(d['bounce.azure'].shared_secret, 'Azure shared secret');
+  d['bounce.azure'].shared_secret = secret(d['bounce.azure'].shared_secret, t('settings.bounces.azureSharedSecret'));
   d['bounce.postmark'].password = secret(d['bounce.postmark'].password, 'Postmark');
   d['bounce.forwardemail'].key = secret(d['bounce.forwardemail'].key, 'Forward Email');
   d['bounce.lettermint'].key = secret(d['bounce.lettermint'].key, 'Lettermint');
@@ -152,7 +154,7 @@ function useSettingsSearch(ref, terms, form) {
     }
     let n = 0;
     root.querySelectorAll(BLOCKS).forEach((el) => {
-      const ok = terms.every((t) => blockText(el).includes(t));
+      const ok = terms.every((term) => blockText(el).includes(term));
       el.classList.toggle('search-hide', !ok);
       if (ok) {
         n += 1;
@@ -172,7 +174,7 @@ function useSettingsSearch(ref, terms, form) {
 
 export function Settings() {
   const { tab: tabParam } = useParams();
-  const tab = TABS.some((t) => t.id === tabParam) ? tabParam : 'general';
+  const tab = TABS.some((x) => x.id === tabParam) ? tabParam : 'general';
   const navigate = useNavigate();
   const toast = useToast();
   const { can, config, reload: reloadSession } = useSession();
@@ -214,7 +216,7 @@ export function Settings() {
       return;
     }
 
-    setBusy('Saving');
+    setBusy(t('globals.buttons.saving'));
     let out;
     try {
       out = await api('/api/settings', { method: 'PUT', body: payload });
@@ -226,11 +228,11 @@ export function Settings() {
     }
 
     if (out && out.needs_restart) {
-      toast('Settings saved. Pause the running campaigns and reload the app to apply them.');
+      toast(t('settings.needsRestart'));
     } else {
-      setBusy('Restarting');
+      setBusy(t('globals.buttons.restarting'));
       const ok = await awaitRestart();
-      toast(ok ? 'Settings saved.' : 'Settings saved, but the app did not answer after the restart.', ok ? 'ok' : 'error');
+      toast(ok ? t('settings.page.saved') : t('settings.page.savedNoAnswer'), ok ? 'ok' : 'error');
     }
     setBusy('');
     state.reload();
@@ -253,34 +255,34 @@ export function Settings() {
 
   return (
     <form className="settings-form" onSubmit={onSubmit}>
-      <PageHead title={config?.version ? `Settings (${config.version})` : 'Settings'}>
+      <PageHead title={config?.version ? `${t('globals.terms.settings')} (${config.version})` : t('globals.terms.settings')}>
         {canManage ? (
-          <button type="submit" disabled={!form || Boolean(busy)}>{busy || 'Save'}</button>
+          <button type="submit" disabled={!form || Boolean(busy)}>{busy || t('globals.buttons.save')}</button>
         ) : null}
       </PageHead>
       <Loading state={state} />
       <Notice error={error} />
-      {!canManage && form ? <Notice>You can view the settings. Saving them needs the settings:manage permission.</Notice> : null}
+      {!canManage && form ? <Notice>{t('settings.page.readOnly')}</Notice> : null}
       {form ? (
         <>
           <div className="toolbar settings-search">
             <input
               type="search"
-              placeholder="Search settings"
-              aria-label="Search settings"
+              placeholder={t('settings.page.search')}
+              aria-label={t('settings.page.search')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            {searching ? <span className="muted small">{matches ? `${matches} matching settings` : 'No settings match.'}</span> : null}
+            {searching ? <span className="muted small">{matches ? tc('settings.page.matching', matches) : t('settings.page.noMatch')}</span> : null}
           </div>
-          {!searching ? <Tabs tabs={TABS} active={tab} onChange={(id) => navigate(`/admin/settings/${id}`)} /> : null}
+          {!searching ? <Tabs tabs={TABS.map((x) => ({ ...x, label: t(x.label) }))} active={tab} onChange={(id) => navigate(`/admin/settings/${id}`)} /> : null}
           <fieldset ref={panelsRef} className="plain-fieldset" disabled={!canManage || Boolean(busy)}>
-            {searching ? TABS.map((t) => (
-              <div key={t.id} className="settings-panel">
+            {searching ? TABS.map((x) => (
+              <div key={x.id} className="settings-panel">
                 <h2>
-                  <button type="button" className="link" onClick={() => { setSearch(''); navigate(`/admin/settings/${t.id}`); }}>{t.label}</button>
+                  <button type="button" className="link" onClick={() => { setSearch(''); navigate(`/admin/settings/${x.id}`); }}>{t(x.label)}</button>
                 </h2>
-                {body(t.id)}
+                {body(x.id)}
               </div>
             )) : body(tab)}
           </fieldset>

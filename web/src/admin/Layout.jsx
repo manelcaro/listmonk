@@ -2,55 +2,56 @@ import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAdminAppearance } from '../appearance.js';
+import { t, ts } from '../i18n.js';
 import { ToastProvider } from '../ui.jsx';
 import { SessionProvider, useSession } from './session.jsx';
 
-const NAV = [
-  { group: '', items: [{ to: '/admin', label: 'Dashboard', end: true }] },
+const nav = () => [
+  { group: '', items: [{ to: '/admin', label: t('globals.terms.dashboard'), end: true }] },
   {
-    group: 'Lists',
+    group: t('globals.terms.lists'),
     items: [
-      { to: '/admin/lists', label: 'All lists', end: true },
-      { to: '/admin/lists/forms', label: 'Forms', end: true },
-      { to: '/admin/lists/analytics', label: 'Analytics', end: true },
+      { to: '/admin/lists', label: t('menu.allLists'), end: true },
+      { to: '/admin/lists/forms', label: t('globals.terms.forms'), end: true },
+      { to: '/admin/lists/analytics', label: t('globals.terms.analytics'), end: true },
     ],
   },
   {
-    group: 'Subscribers',
+    group: t('globals.terms.subscribers'),
     perms: ['subscribers:get', 'subscribers:get_all', 'subscribers:import', 'bounces:get'],
     items: [
-      { to: '/admin/subscribers', label: 'All subscribers', end: true, perms: ['subscribers:get', 'subscribers:get_all'] },
-      { to: '/admin/subscribers/import', label: 'Import', perms: ['subscribers:import'] },
-      { to: '/admin/subscribers/bounces', label: 'Bounces', perms: ['bounces:get'] },
+      { to: '/admin/subscribers', label: t('menu.allSubscribers'), end: true, perms: ['subscribers:get', 'subscribers:get_all'] },
+      { to: '/admin/subscribers/import', label: t('globals.terms.import'), perms: ['subscribers:import'] },
+      { to: '/admin/subscribers/bounces', label: t('globals.terms.bounces'), perms: ['bounces:get'] },
     ],
   },
   {
-    group: 'Campaigns',
+    group: t('globals.terms.campaigns'),
     perms: ['campaigns:get', 'campaigns:get_all', 'campaigns:manage', 'campaigns:manage_all', 'media:get', 'templates:get', 'campaigns:get_analytics'],
     items: [
-      { to: '/admin/campaigns', label: 'All campaigns', end: true, perms: ['campaigns:get', 'campaigns:get_all'] },
-      { to: '/admin/campaigns/new', label: 'Create new', perms: ['campaigns:manage', 'campaigns:manage_all'] },
-      { to: '/admin/campaigns/media', label: 'Media', perms: ['media:get'] },
-      { to: '/admin/templates', label: 'Templates', perms: ['templates:get'] },
-      { to: '/admin/campaigns/analytics', label: 'Analytics', perms: ['campaigns:get_analytics'] },
+      { to: '/admin/campaigns', label: t('menu.allCampaigns'), end: true, perms: ['campaigns:get', 'campaigns:get_all'] },
+      { to: '/admin/campaigns/new', label: t('globals.buttons.createNew'), perms: ['campaigns:manage', 'campaigns:manage_all'] },
+      { to: '/admin/campaigns/media', label: t('globals.terms.media'), perms: ['media:get'] },
+      { to: '/admin/templates', label: t('globals.terms.templates'), perms: ['templates:get'] },
+      { to: '/admin/campaigns/analytics', label: t('globals.terms.analytics'), perms: ['campaigns:get_analytics'] },
     ],
   },
   {
-    group: 'Users',
+    group: t('globals.terms.users'),
     perms: ['users:get', 'roles:get'],
     items: [
-      { to: '/admin/users', label: 'Users', end: true, perms: ['users:get'] },
-      { to: '/admin/users/roles', label: 'User roles', end: true, perms: ['roles:get'] },
-      { to: '/admin/users/roles/lists', label: 'List roles', perms: ['roles:get'] },
+      { to: '/admin/users', label: t('globals.terms.users'), end: true, perms: ['users:get'] },
+      { to: '/admin/users/roles', label: t('users.userRoles'), end: true, perms: ['roles:get'] },
+      { to: '/admin/users/roles/lists', label: t('users.listRoles'), perms: ['roles:get'] },
     ],
   },
   {
-    group: 'Settings',
+    group: t('globals.terms.settings'),
     perms: ['settings:get', 'settings:maintain'],
     items: [
-      { to: '/admin/settings', label: 'Settings', end: true, perms: ['settings:get'] },
-      { to: '/admin/settings/maintenance', label: 'Maintenance', perms: ['settings:maintain'] },
-      { to: '/admin/settings/logs', label: 'Logs', perms: ['settings:get'] },
+      { to: '/admin/settings', label: t('globals.terms.settings'), end: true, perms: ['settings:get'] },
+      { to: '/admin/settings/maintenance', label: t('globals.terms.maintenance'), perms: ['settings:maintain'] },
+      { to: '/admin/settings/logs', label: t('globals.terms.logs'), perms: ['settings:get'] },
     ],
   },
 ];
@@ -68,7 +69,7 @@ function Nav() {
   return (
     <nav>
       <NavLink to="/admin" className="brand" end>listmonk</NavLink>
-      {NAV.filter((g) => !g.perms || can(...g.perms)).map((g) => (
+      {nav().filter((g) => !g.perms || can(...g.perms)).map((g) => (
         <div key={g.group || 'home'}>
           {g.group ? <div className="group">{g.group}</div> : null}
           {g.items.filter((i) => !i.perms || can(...i.perms)).map((i) => (
@@ -78,7 +79,7 @@ function Nav() {
       ))}
       <div className="user">
         <NavLink to="/admin/user/profile">{profile.name || profile.username}</NavLink>
-        <button type="button" className="secondary small" onClick={logout}>Logout</button>
+        <button type="button" className="secondary small" onClick={logout}>{t('globals.buttons.logout')}</button>
       </div>
     </nav>
   );
@@ -101,12 +102,12 @@ function Banners() {
     <>
       {config.needs_restart ? (
         <p className="notice">
-          Settings have changed. Reload the app to apply them.{' '}
-          {can('settings:manage') ? <button type="button" className="small" disabled={reloading} onClick={reload}>{reloading ? 'Reloading' : 'Reload'}</button> : null}
+          {t('menu.settingsChanged')}{' '}
+          {can('settings:manage') ? <button type="button" className="small" disabled={reloading} onClick={reload}>{reloading ? t('globals.buttons.reloading') : t('globals.buttons.reload')}</button> : null}
         </p>
       ) : null}
       {config.update?.update?.is_new ? (
-        <p className="notice">A new version of listmonk is available: {config.update.update.release_version}.</p>
+        <p className="notice">{ts('menu.newVersion', { version: config.update.update.release_version })}</p>
       ) : null}
     </>
   );
@@ -115,7 +116,7 @@ function Banners() {
 function Shell() {
   const session = useSession();
   useAdminAppearance(session.config);
-  if (session.loading) return <p className="muted" style={{ padding: '2rem' }}>Loading.</p>;
+  if (session.loading) return <p className="muted" style={{ padding: '2rem' }}>{t('globals.messages.loading')}</p>;
   if (session.error) return <p className="notice error" style={{ margin: '2rem' }}>{session.error}</p>;
   if (!session.profile) return null;
   return (

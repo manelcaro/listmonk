@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { asRows } from '../../api.js';
+import { t } from '../../i18n.js';
 import {
   HtmlFrame, Loading, PageHead, useLoad, useToast,
 } from '../../ui.jsx';
@@ -21,9 +22,11 @@ function renderFormHTML(lists, checked, redirectURL, config) {
   const sub = config?.public_subscription || {};
   const root = config?.root_url || '';
 
+  const subscribe = escapeAttr(t('globals.buttons.subscribe'));
+
   let h = `<form method="post" action="${root}/subscription/form" class="listmonk-form">\n`
     + '  <div>\n'
-    + '    <h3>Subscribe</h3>\n'
+    + `    <h3>${subscribe}</h3>\n`
     + '    <input type="hidden" name="nonce" />\n';
 
   if (redirectURL) {
@@ -31,8 +34,8 @@ function renderFormHTML(lists, checked, redirectURL, config) {
   }
 
   h += '\n'
-    + '    <p><input type="email" name="email" required placeholder="E-mail" /></p>\n'
-    + '    <p><input type="text" name="name" placeholder="Name (optional)" /></p>\n\n';
+    + `    <p><input type="email" name="email" required placeholder="${escapeAttr(t('globals.fields.email'))}" /></p>\n`
+    + `    <p><input type="text" name="name" placeholder="${escapeAttr(t('public.subName'))}" /></p>\n\n`;
 
   checked.forEach((uuid) => {
     const l = lists.find((x) => x.uuid === uuid);
@@ -60,10 +63,15 @@ function renderFormHTML(lists, checked, redirectURL, config) {
   }
 
   h += '\n'
-    + '    <input type="submit" value="Subscribe " />\n'
+    + `    <input type="submit" value="${subscribe}" />\n`
     + '  </div>\n'
     + '</form>';
   return h;
+}
+
+// Shows text between backticks as code.
+function withCode(text) {
+  return text.split('`').map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
 }
 
 export function ListForms() {
@@ -87,21 +95,21 @@ export function ListForms() {
 
   return (
     <>
-      <PageHead title="Forms">
-        <Link to="/admin/lists">All lists</Link>
+      <PageHead title={t('globals.terms.forms')}>
+        <Link to="/admin/lists">{t('menu.allLists')}</Link>
         {sub.enabled ? (
           <a href={`${config.root_url}/subscription/form`} target="_blank" rel="noopener noreferrer" title={`${config.root_url}/subscription/form`}>
-            Public subscription page
+            {t('forms.publicSubPage')}
           </a>
         ) : null}
       </PageHead>
       <Loading state={state} />
-      {state.data && !lists.length ? <p className="box muted">There are no public lists to generate a form.</p> : null}
+      {state.data && !lists.length ? <p className="box muted">{t('forms.noPublicLists')}</p> : null}
       {lists.length ? (
         <div className="forms-grid">
           <div className="box">
-            <h2 style={{ marginTop: 0 }}>Lists</h2>
-            <p className="muted small">Select lists to add to the form.</p>
+            <h2 style={{ marginTop: 0 }}>{t('globals.terms.lists')}</h2>
+            <p className="muted small">{t('forms.selectHelp')}</p>
             <ul className="plain">
               {lists.map((l) => (
                 <li key={l.uuid}>
@@ -113,15 +121,15 @@ export function ListForms() {
               ))}
             </ul>
 
-            <h2>Redirect URL</h2>
-            <p className="muted small">Add URLs in Settings, Security to redirect users after form submission.</p>
+            <h2>{t('globals.fields.redirectURL')}</h2>
+            <p className="muted small">{withCode(t('forms.redirectURLHelp'))}</p>
             {redirectURLs.length ? (
               <ul className="plain">
                 {['', ...redirectURLs].map((u) => (
                   <li key={u || 'none'}>
                     <label className="check-field">
                       <input type="radio" name="redirect-url" value={u} checked={redirectURL === u} onChange={() => setRedirectURL(u)} />
-                      <span>{u || 'None'}</span>
+                      <span>{u || t('globals.terms.none')}</span>
                     </label>
                   </li>
                 ))}
@@ -130,21 +138,20 @@ export function ListForms() {
           </div>
 
           <div className="box">
-            <h2 style={{ marginTop: 0 }}>Form HTML</h2>
+            <h2 style={{ marginTop: 0 }}>{t('forms.formHTML')}</h2>
             <p className="muted small">
-              Use the following HTML to show a subscription form on an external webpage. The form should have the email
-              field and one or more <code>l</code> (list UUID) fields. The name field is optional.
+              {withCode(t('forms.formHTMLHelp'))}
             </p>
             {checked.length ? (
               <>
                 <div className="row end" style={{ marginBottom: '0.5rem' }}>
-                  <button type="button" className="small" onClick={() => copyText(html, toast)}>Copy</button>
+                  <button type="button" className="small" onClick={() => copyText(html, toast)}>{t('globals.buttons.copy')}</button>
                 </div>
-                <textarea className="code" readOnly value={html} aria-label="Form HTML" onFocus={(e) => e.target.select()} />
-                <h3>Preview</h3>
-                <HtmlFrame html={html} title="Form preview" className="frame form-preview" />
+                <textarea className="code" readOnly value={html} aria-label={t('forms.formHTML')} onFocus={(e) => e.target.select()} />
+                <h3>{t('globals.buttons.preview')}</h3>
+                <HtmlFrame html={html} title={t('globals.buttons.preview')} className="frame form-preview" />
               </>
-            ) : <p className="muted">Select one or more lists.</p>}
+            ) : <p className="muted">{t('forms.selectLists')}</p>}
           </div>
         </div>
       ) : null}

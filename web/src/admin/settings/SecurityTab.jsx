@@ -1,3 +1,4 @@
+import { t, tc } from '../../i18n.js';
 import { Field, useToast } from '../../ui.jsx';
 import { Area, Num, Section, Switch, Text } from './common.jsx';
 
@@ -55,9 +56,9 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
   async function copy(text) {
     try {
       await navigator.clipboard.writeText(text);
-      toast('Copied.');
+      toast(t('globals.messages.copied'));
     } catch {
-      toast('Could not copy to the clipboard.', 'error');
+      toast(t('globals.messages.copyFailed'), 'error');
     }
   }
 
@@ -65,35 +66,35 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
 
   return (
     <>
-      <Section title="Login">
-        <Text ctx={ctx} path="security.session_duration" label="Session duration" required placeholder="7d" />
+      <Section title={t('globals.buttons.login')}>
+        <Text ctx={ctx} path="security.session_duration" label={t('globals.fields.sessionDuration')} required placeholder="7d" />
       </Section>
 
-      <Section title="Sign external links">
+      <Section title={t('settings.security.signedLinks')}>
         <Switch
           ctx={ctx}
           path={['security.signed_links', 'enabled']}
-          label="Enable"
-          help="Make all outgoing subscriber-related links unique per list, campaign etc. IMPORTANT: Turning this on will invalidate previously sent unsigned URLs (opt-in, unsubscribe etc.)"
+          label={t('globals.buttons.enable')}
+          help={t('settings.security.signedLinksHelp')}
         />
         <Text
           ctx={ctx}
           path={['security.signed_links', 'ttl']}
-          label="Link expiry"
+          label={t('settings.security.signedLinksTTL')}
           required
           placeholder="120d"
-          help="Eg: 120d, 24h etc. Use 0 for no expiry. Changes apply to links (opt-in confirmation, unsubscribe etc.) in newly generated emails."
+          help={t('settings.security.signedLinksTTLHelp')}
         />
       </Section>
 
-      <Section title="OIDC SSO">
-        <Switch ctx={ctx} label="Enable" checked={Boolean(oidc.enabled)} onChange={toggleOIDC} help="Enable OpenID Connect OAuth2 login via an OAuth provider." />
+      <Section title={t('settings.security.enableOIDC')}>
+        <Switch ctx={ctx} label={t('globals.buttons.enable')} checked={Boolean(oidc.enabled)} onChange={toggleOIDC} help={t('settings.security.OIDCHelp')} />
         {oidc.enabled ? (
           <>
             <Text
               ctx={ctx}
               path={['security.oidc', 'provider_url']}
-              label="Provider URL"
+              label={t('settings.security.OIDCURL')}
               type="url"
               pattern="https?://.*"
               maxLength={300}
@@ -112,64 +113,64 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
                 </button>
               ))}
             </div>
-            <Text ctx={ctx} path={['security.oidc', 'provider_name']} label="Provider name" maxLength={200} />
-            <Text ctx={ctx} path={['security.oidc', 'client_id']} label="Client ID" maxLength={200} required />
-            <Text ctx={ctx} path={['security.oidc', 'client_secret']} label="Client secret" type="password" maxLength={200} required />
-            <Field label="Redirect URL for OAuth provider">
+            <Text ctx={ctx} path={['security.oidc', 'provider_name']} label={t('settings.security.OIDCName')} maxLength={200} />
+            <Text ctx={ctx} path={['security.oidc', 'client_id']} label={t('settings.security.OIDCClientID')} maxLength={200} required />
+            <Text ctx={ctx} path={['security.oidc', 'client_secret']} label={t('settings.security.OIDCClientSecret')} type="password" maxLength={200} required />
+            <Field label={t('settings.security.OIDCRedirectURL')}>
               <div className="row nowrap">
                 <input type="url" pattern="https?://.*" required value={oidc.redirect_url || ''} onChange={(e) => setOIDC('redirect_url', e.target.value)} />
-                <button type="button" className="secondary" onClick={() => copy(oidc.redirect_url || '')}>Copy</button>
+                <button type="button" className="secondary" onClick={() => copy(oidc.redirect_url || '')}>{t('globals.buttons.copy')}</button>
               </div>
             </Field>
             {!isProductionURL(oidc.redirect_url) ? (
-              <p className="notice error small">This does not seem to be a production URL. Change the Root URL in &apos;General&apos; settings.</p>
+              <p className="notice error small">{t('settings.security.OIDCRedirectWarning')}</p>
             ) : null}
 
             <Switch
               ctx={ctx}
               path={['security.oidc', 'verify_email']}
-              label="Verify e-mail"
-              help="Require OIDC provider to confirm that the user's e-mail is verified."
+              label={t('settings.security.OIDCVerifyEmail')}
+              help={t('settings.security.OIDCVerifyEmailHelp')}
             />
             <Switch
               ctx={ctx}
               path={['security.oidc', 'logout']}
-              label="OIDC RP-initiated logout"
-              help="Redirect to OIDC provider logout when logging out of listmonk."
+              label={t('settings.security.OIDCLogout')}
+              help={t('settings.security.OIDCLogoutHelp')}
             />
             <Switch
               ctx={ctx}
               path={['security.oidc', 'auto_create_users']}
-              label="Auto-create users"
-              help="Automatically create user on first login if the account doesn't exist."
+              label={t('settings.security.OIDCAutoCreateUsers')}
+              help={t('settings.security.OIDCAutoCreateUsersHelp')}
             />
-            <Switch ctx={ctx} path={['security.oidc', 'auto_sync_roles']} label="Auto-sync roles on every login" />
+            <Switch ctx={ctx} path={['security.oidc', 'auto_sync_roles']} label={t('settings.security.OIDCAutoSyncRoles')} />
 
             <fieldset className="plain-fieldset" disabled={!rolesOn}>
-              <h4>Roles</h4>
-              {!userRoles.length ? <p className="notice small">The role lists need the roles:get permission.</p> : null}
+              <h4>{t('globals.terms.roles')}</h4>
+              {!userRoles.length ? <p className="notice small">{t('settings.security.rolesPermission')}</p> : null}
               <div className="grid two">
                 <RoleSelect
-                  label="Default user role"
+                  label={t('settings.security.OIDCDefaultUserRole')}
                   value={oidc.default_user_role_id}
                   onChange={(v) => setOIDC('default_user_role_id', v)}
                   roles={userRoles}
                   empty="—"
                   required={rolesOn}
-                  help="Default role assigned when creating users or syncing roles from OIDC."
+                  help={t('settings.security.OIDCDefaultRoleHelp')}
                 />
                 <RoleSelect
-                  label="Default list role"
+                  label={t('settings.security.OIDCDefaultListRole')}
                   value={oidc.default_list_role_id}
                   onChange={(v) => setOIDC('default_list_role_id', v)}
                   roles={listRoles}
-                  empty="— None —"
-                  help="Default role assigned when creating users or syncing roles from OIDC."
+                  empty={`— ${t('globals.terms.none')} —`}
+                  help={t('settings.security.OIDCDefaultRoleHelp')}
                 />
               </div>
 
-              <h4>Claim-based role mapping</h4>
-              <p className="muted small">Applied on login. If the claim value does not match, default roles above are assigned.</p>
+              <h4>{t('settings.security.OIDCRoleMapping')}</h4>
+              <p className="muted small">{t('settings.security.OIDCRoleMappingHelp')}</p>
               {mappings.map((m, n) => (
                 <div className="box settings-sub" key={n}>
                   <div className="row">
@@ -180,29 +181,29 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
                       className="danger small"
                       onClick={() => ctx.set(['security.oidc', 'roles'], mappings.filter((_, i) => i !== n))}
                     >
-                      Remove
+                      {t('globals.buttons.remove')}
                     </button>
                   </div>
                   <div className="grid two">
-                    <Field label="Claim">
+                    <Field label={t('settings.security.OIDCClaim')}>
                       <input required placeholder="groups" value={m.claim || ''} onChange={(e) => setMapping(n, 'claim', e.target.value)} />
                     </Field>
-                    <Field label="Value">
+                    <Field label={t('globals.terms.value')}>
                       <input required placeholder="editors" value={m.match || ''} onChange={(e) => setMapping(n, 'match', e.target.value)} />
                     </Field>
                     <RoleSelect
-                      label="User role"
+                      label={tc('users.userRole', 1)}
                       value={m.user_role_id}
                       onChange={(v) => setMapping(n, 'user_role_id', v)}
                       roles={userRoles}
-                      empty="— Default —"
+                      empty={`— ${t('globals.terms.default')} —`}
                     />
                     <RoleSelect
-                      label="List role"
+                      label={tc('users.listRole', 1)}
                       value={m.list_role_id}
                       onChange={(v) => setMapping(n, 'list_role_id', v)}
                       roles={listRoles}
-                      empty="— Default —"
+                      empty={`— ${t('globals.terms.default')} —`}
                     />
                   </div>
                 </div>
@@ -212,20 +213,20 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
                 className="secondary small"
                 onClick={() => ctx.set(['security.oidc', 'roles'], [...mappings, { claim: '', match: '', user_role_id: '', list_role_id: '' }])}
               >
-                Add mapping
+                {t('settings.security.addMapping')}
               </button>
             </fieldset>
           </>
         ) : null}
       </Section>
 
-      <Section title="CAPTCHA">
+      <Section title={t('settings.security.enableCaptcha')}>
         <Switch
           ctx={ctx}
-          label="Enable"
+          label={t('globals.buttons.enable')}
           checked={captchaEnabled}
           onChange={(on) => setCaptcha(on, 'altcha')}
-          help="Enable CAPTCHA on the public subscription form."
+          help={t('settings.security.enableCaptchaHelp')}
         />
         {captchaEnabled ? (
           <>
@@ -236,42 +237,42 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
               </label>
               <label className="check-field">
                 <input type="radio" name="captcha_provider" checked={captchaProvider === 'hcaptcha'} onChange={() => setCaptcha(true, 'hcaptcha')} />
-                <span>hCaptcha (deprecated)</span>
+                <span>{t('settings.security.hcaptchaDeprecated')}</span>
               </label>
             </div>
             {captchaProvider === 'altcha' ? (
               <Num
                 ctx={ctx}
                 path={['security.captcha', 'altcha', 'complexity']}
-                label="Altcha Complexity"
+                label={t('settings.security.altchaComplexity')}
                 min={1000}
                 max={1000000}
-                help="Higher values provide better security but slower solving (1000-1000000)."
+                help={t('settings.security.altchaComplexityHelp')}
               />
             ) : (
               <>
                 <Text
                   ctx={ctx}
                   path={['security.captcha', 'hcaptcha', 'key']}
-                  label="hCaptcha.com SiteKey"
+                  label={t('settings.security.captchaKey')}
                   maxLength={200}
-                  help="Visit www.hcaptcha.com to obtain the key and secret."
+                  help={t('settings.security.captchaKeyHelp')}
                 />
-                <Text ctx={ctx} path={['security.captcha', 'hcaptcha', 'secret']} label="hCaptcha.com secret" type="password" maxLength={200} />
+                <Text ctx={ctx} path={['security.captcha', 'hcaptcha', 'secret']} label={t('settings.security.captchaSecret')} type="password" maxLength={200} />
               </>
             )}
           </>
         ) : null}
       </Section>
 
-      <Section title="Trusted URLs / CORS">
+      <Section title={t('settings.security.trustedURLsCORS')}>
         <Area
           ctx={ctx}
           path="security.trusted_urls"
-          label="Trusted URLs"
+          label={t('settings.security.trustedURLs')}
           rows={5}
           placeholder="https://example.com"
-          help="URLs for form redirection and CORS origins for browser Javascript requests. Enter one URL per line (e.g.: https://example.com, http://example.com/thankyou.html). Leave empty to disable. Add * to allow all CORS origins (not valid for redirects and not recommended)."
+          help={t('settings.security.trustedURLsHelp')}
         />
       </Section>
     </>

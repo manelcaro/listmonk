@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { t, ts } from '../../i18n.js';
 import { beautifyHTML } from './convert.jsx';
 
+// The labels are functions so that they resolve when the toolbar renders.
 const BLOCKS = [
-  { value: 'p', label: 'Paragraph' },
-  { value: 'h1', label: 'Heading 1' },
-  { value: 'h2', label: 'Heading 2' },
-  { value: 'h3', label: 'Heading 3' },
-  { value: 'blockquote', label: 'Quote' },
+  { value: 'p', label: () => t('editor.paragraph') },
+  { value: 'h1', label: () => ts('editor.headingLevel', { level: 1 }) },
+  { value: 'h2', label: () => ts('editor.headingLevel', { level: 2 }) },
+  { value: 'h3', label: () => ts('editor.headingLevel', { level: 3 }) },
+  { value: 'blockquote', label: () => t('editor.blockquote') },
 ];
 
 // A contentEditable HTML editor. onRequestImage(insert) opens a media picker and calls
@@ -52,7 +54,7 @@ export default function RichTextEditor({ value, onChange, onRequestImage, disabl
 
   function link() {
     saveRange();
-    const url = window.prompt('Link URL', 'https://');
+    const url = window.prompt(t('editor.linkURL'), 'https://');
     if (!url) return;
     exec('createLink', url);
   }
@@ -77,31 +79,31 @@ export default function RichTextEditor({ value, onChange, onRequestImage, disabl
     <div className={`rte${disabled ? ' disabled' : ''}`}>
       <div className="rte-toolbar">
         <select
-          aria-label="Block format"
+          aria-label={t('editor.blockFormat')}
           style={{ width: 'auto', padding: '0.1rem 0.4rem' }}
           disabled={disabled || source}
           value=""
           onMouseDown={saveRange}
           onChange={(e) => e.target.value && exec('formatBlock', `<${e.target.value}>`)}
         >
-          <option value="">Format</option>
-          {BLOCKS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+          <option value="">{t('globals.fields.format')}</option>
+          {BLOCKS.map((b) => <option key={b.value} value={b.value}>{b.label()}</option>)}
         </select>
-        {btn(<b>B</b>, 'Bold', () => exec('bold'))}
-        {btn(<i>I</i>, 'Italic', () => exec('italic'))}
-        {btn(<u>U</u>, 'Underline', () => exec('underline'))}
-        {btn(<s>S</s>, 'Strikethrough', () => exec('strikeThrough'))}
+        {btn(<b>B</b>, t('editor.bold'), () => exec('bold'))}
+        {btn(<i>I</i>, t('editor.italic'), () => exec('italic'))}
+        {btn(<u>U</u>, t('editor.underline'), () => exec('underline'))}
+        {btn(<s>S</s>, t('editor.strikethrough'), () => exec('strikeThrough'))}
         <span className="sep" />
-        {btn('• List', 'Bulleted list', () => exec('insertUnorderedList'))}
-        {btn('1. List', 'Numbered list', () => exec('insertOrderedList'))}
+        {btn(`• ${t('globals.terms.list')}`, t('editor.bulletList'), () => exec('insertUnorderedList'))}
+        {btn(`1. ${t('globals.terms.list')}`, t('editor.numberList'), () => exec('insertOrderedList'))}
         <span className="sep" />
-        {btn('Link', 'Insert link', link)}
-        {btn('Unlink', 'Remove link', () => exec('unlink'))}
-        {onRequestImage ? btn('Image', 'Insert image from media', image) : null}
-        {btn('Line', 'Horizontal line', () => exec('insertHorizontalRule'))}
-        {btn('Clear', 'Remove formatting', () => exec('removeFormat'))}
+        {btn(t('globals.terms.link'), t('editor.insertLink'), link)}
+        {btn(t('editor.unlink'), t('editor.removeLink'), () => exec('unlink'))}
+        {onRequestImage ? btn(t('globals.terms.image'), t('editor.insertImageFromMedia'), image) : null}
+        {btn(t('editor.line'), t('editor.hr'), () => exec('insertHorizontalRule'))}
+        {btn(t('globals.buttons.clear'), t('editor.removeFormat'), () => exec('removeFormat'))}
         <span className="spacer" />
-        <button type="button" className="secondary" onClick={toggleSource} disabled={disabled}>{source ? 'Visual' : 'HTML source'}</button>
+        <button type="button" className="secondary" onClick={toggleSource} disabled={disabled}>{source ? t('editor.contentType.visual') : t('editor.htmlSource')}</button>
       </div>
       <div
         ref={ref}

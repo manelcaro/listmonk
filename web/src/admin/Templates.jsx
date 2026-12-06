@@ -3,6 +3,7 @@ import {
   Link, useNavigate, useParams, useSearchParams,
 } from 'react-router-dom';
 import { api, asRows, fetchText, qs } from '../api.js';
+import { t, ts } from '../i18n.js';
 import {
   Check, Field, HtmlFrame, Loading, Notice, PageHead, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast,
 } from '../ui.jsx';
@@ -12,22 +13,24 @@ import { MediaPicker } from './Media.jsx';
 import { PreviewModal, copyText } from './campaigns/shared.jsx';
 import './campaigns.css';
 
+// The labels are translation keys, resolved when rendering.
 const TYPES = [
-  { value: 'campaign', label: 'Campaign (HTML)' },
-  { value: 'campaign_visual', label: 'Campaign (visual)' },
-  { value: 'tx', label: 'Transactional' },
+  { value: 'campaign', label: 'templates.typeCampaignHTML' },
+  { value: 'campaign_visual', label: 'templates.typeCampaignVisual' },
+  { value: 'tx', label: 'templates.typeTransactional' },
 ];
 const TPL_TAG = '{{ template "content" . }}';
 const SORTS = [
-  { value: 'created_at:asc', label: 'Oldest first' },
-  { value: 'created_at:desc', label: 'Newest first' },
-  { value: 'updated_at:desc', label: 'Recently updated' },
-  { value: 'name:asc', label: 'Name' },
-  { value: 'type:asc', label: 'Type' },
+  { value: 'created_at:asc', label: () => t('templates.sortOldest') },
+  { value: 'created_at:desc', label: () => t('templates.sortNewest') },
+  { value: 'updated_at:desc', label: () => t('templates.sortUpdated') },
+  { value: 'name:asc', label: () => t('globals.fields.name') },
+  { value: 'type:asc', label: () => t('globals.fields.type') },
 ];
 
 function typeLabel(type) {
-  return TYPES.find((t) => t.value === type)?.label || type;
+  const found = TYPES.find((x) => x.value === type);
+  return found ? t(found.label) : type;
 }
 
 export function Templates() {
@@ -46,7 +49,7 @@ export function Templates() {
     query, order_by: orderBy, order, no_body: true,
   })}`);
   const all = asRows(state.data);
-  const rows = type ? all.filter((t) => t.type === type) : all;
+  const rows = type ? all.filter((tmpl) => tmpl.type === type) : all;
 
   useEffect(() => setSearch(query), [query]);
 
@@ -56,40 +59,40 @@ export function Templates() {
     setParams(next);
   }
 
-  async function clone(t) {
-    const name = window.prompt('Name of the new template', `Copy of ${t.name}`);
+  async function clone(tpl) {
+    const name = window.prompt(t('templates.cloneName'), ts('globals.messages.copyOf', { name: tpl.name }));
     if (!name || !name.trim()) return;
     try {
-      const src = await api(`/api/templates/${t.id}`);
+      const src = await api(`/api/templates/${tpl.id}`);
       const out = await api('/api/templates', {
         method: 'POST',
         body: {
           name: name.trim(), type: src.type, subject: src.subject, body: src.body, body_source: src.body_source ?? null,
         },
       });
-      toast(`Created ${out.name}.`);
+      toast(ts('globals.messages.created', { name: out.name }));
       state.reload();
     } catch (err) {
       toast(err.message, 'error');
     }
   }
 
-  async function setDefault(t) {
-    if (!confirmAction(`Make ${t.name} the default campaign template?`)) return;
+  async function setDefault(tpl) {
+    if (!confirmAction(ts('templates.confirmDefault', { name: tpl.name }))) return;
     try {
-      await api(`/api/templates/${t.id}/default`, { method: 'PUT' });
-      toast(`${t.name} is now the default template.`);
+      await api(`/api/templates/${tpl.id}/default`, { method: 'PUT' });
+      toast(ts('templates.nowDefault', { name: tpl.name }));
       state.reload();
     } catch (err) {
       toast(err.message, 'error');
     }
   }
 
-  async function remove(t) {
-    if (!confirmAction(`Delete the template ${t.name}?`)) return;
+  async function remove(tpl) {
+    if (!confirmAction(ts('templates.confirmDelete', { name: tpl.name }))) return;
     try {
-      await api(`/api/templates/${t.id}`, { method: 'DELETE' });
-      toast(`Deleted ${t.name}.`);
+      await api(`/api/templates/${tpl.id}`, { method: 'DELETE' });
+      toast(ts('globals.messages.deleted', { name: tpl.name }));
       state.reload();
     } catch (err) {
       toast(err.message, 'error');
@@ -99,46 +102,46 @@ export function Templates() {
   const columns = [
     {
       key: 'name',
-      label: 'Name',
+      label: t('globals.fields.name'),
       className: 'camp-name',
-      render: (t) => (
+      render: (tpl) => (
         <>
-          <Link to={`/admin/templates/${t.id}`}>{t.name}</Link>
-          {t.is_default ? <> <Tag kind="ok">default</Tag></> : null}
-          {t.type === 'tx' && t.subject ? <div className="subject">{t.subject}</div> : null}
+          <Link to={`/admin/templates/${tpl.id}`}>{tpl.name}</Link>
+          {tpl.is_default ? <> <Tag kind="ok">{t('globals.terms.default')}</Tag></> : null}
+          {tpl.type === 'tx' && tpl.subject ? <div className="subject">{tpl.subject}</div> : null}
         </>
       ),
     },
     {
       key: 'type',
-      label: 'Type',
-      render: (t) => (
-        <button type="button" className="link" title={`Filter by ${typeLabel(t.type)}`} onClick={() => setParam({ type: t.type })}>
-          <Tag kind={t.type === 'tx' ? 'warn' : 'info'}>{typeLabel(t.type)}</Tag>
+      label: t('globals.fields.type'),
+      render: (tpl) => (
+        <button type="button" className="link" title={ts('globals.messages.filterBy', { name: typeLabel(tpl.type) })} onClick={() => setParam({ type: tpl.type })}>
+          <Tag kind={tpl.type === 'tx' ? 'warn' : 'info'}>{typeLabel(tpl.type)}</Tag>
         </button>
       ),
     },
-    { key: 'created_at', label: 'Created', className: 'camp-dates', render: (t) => formatDate(t.created_at) },
-    { key: 'updated_at', label: 'Updated', className: 'camp-dates', render: (t) => formatDate(t.updated_at) },
+    { key: 'created_at', label: t('globals.fields.createdAt'), className: 'camp-dates', render: (tpl) => formatDate(tpl.created_at) },
+    { key: 'updated_at', label: t('globals.fields.updatedAt'), className: 'camp-dates', render: (tpl) => formatDate(tpl.updated_at) },
     {
       key: 'actions',
       label: '',
       className: 'actions',
-      render: (t) => (
+      render: (tpl) => (
         <div className="camp-actions">
           <button
             type="button"
             className="secondary small"
-            onClick={() => setPreview({ title: t.name, load: () => fetchText(`/api/templates/${t.id}/preview`) })}
+            onClick={() => setPreview({ title: tpl.name, load: () => fetchText(`/api/templates/${tpl.id}/preview`) })}
           >
-            Preview
+            {t('globals.buttons.preview')}
           </button>
-          <Link to={`/admin/templates/${t.id}`}>{canManage ? 'Edit' : 'View'}</Link>
-          {canManage ? <button type="button" className="secondary small" onClick={() => clone(t)}>Clone</button> : null}
-          {canManage && !t.is_default && t.type === 'campaign' ? (
-            <button type="button" className="secondary small" onClick={() => setDefault(t)}>Set default</button>
+          <Link to={`/admin/templates/${tpl.id}`}>{canManage ? t('globals.buttons.edit') : t('globals.buttons.view')}</Link>
+          {canManage ? <button type="button" className="secondary small" onClick={() => clone(tpl)}>{t('globals.buttons.clone')}</button> : null}
+          {canManage && !tpl.is_default && tpl.type === 'campaign' ? (
+            <button type="button" className="secondary small" onClick={() => setDefault(tpl)}>{t('globals.buttons.setDefault')}</button>
           ) : null}
-          {canManage && !t.is_default ? <button type="button" className="danger small" onClick={() => remove(t)}>Delete</button> : null}
+          {canManage && !tpl.is_default ? <button type="button" className="danger small" onClick={() => remove(tpl)}>{t('globals.buttons.delete')}</button> : null}
         </div>
       ),
     },
@@ -146,25 +149,25 @@ export function Templates() {
 
   return (
     <>
-      <PageHead title={`Templates${state.data ? ` (${rows.length})` : ''}`}>
-        {canManage ? <button type="button" onClick={() => navigate('/admin/templates/new')}>New template</button> : null}
+      <PageHead title={`${t('globals.terms.templates')}${state.data ? ` (${rows.length})` : ''}`}>
+        {canManage ? <button type="button" onClick={() => navigate('/admin/templates/new')}>{t('templates.newTemplate')}</button> : null}
       </PageHead>
       <div className="toolbar">
         <form className="row" onSubmit={(e) => { e.preventDefault(); setParam({ query: search.trim() }); }}>
-          <input placeholder="Search templates" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button type="submit" className="secondary">Search</button>
+          <input placeholder={t('templates.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <button type="submit" className="secondary">{t('globals.buttons.search')}</button>
         </form>
-        <select value={type} onChange={(e) => setParam({ type: e.target.value })} aria-label="Type">
-          <option value="">All types</option>
-          {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+        <select value={type} onChange={(e) => setParam({ type: e.target.value })} aria-label={t('globals.fields.type')}>
+          <option value="">{t('globals.terms.allTypes')}</option>
+          {TYPES.map((x) => <option key={x.value} value={x.value}>{t(x.label)}</option>)}
         </select>
-        <select value={sort} onChange={(e) => setParam({ sort: e.target.value })} aria-label="Sort">
-          {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        <select value={sort} onChange={(e) => setParam({ sort: e.target.value })} aria-label={t('templates.sort')}>
+          {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label()}</option>)}
         </select>
-        {query || type ? <button type="button" className="link" onClick={() => setParams(new URLSearchParams())}>Clear filters</button> : null}
+        {query || type ? <button type="button" className="link" onClick={() => setParams(new URLSearchParams())}>{t('globals.buttons.clearFilters')}</button> : null}
       </div>
       <Loading state={state} />
-      {state.data ? <Table rows={rows} columns={columns} empty="No templates." /> : null}
+      {state.data ? <Table rows={rows} columns={columns} empty={t('templates.empty')} /> : null}
       {preview ? <PreviewModal title={preview.title} load={preview.load} onClose={() => setPreview(null)} /> : null}
     </>
   );
@@ -198,7 +201,7 @@ function LivePreview({ type, body }) {
   return (
     <div className="tpl-live">
       <Notice error={state.error} />
-      <HtmlFrame html={state.html} title="Live preview" />
+      <HtmlFrame html={state.html} title={t('templates.livePreview')} />
     </div>
   );
 }
@@ -222,7 +225,7 @@ export function TemplateEdit() {
   const [tpl, setTpl] = useState(null);
   const [form, setForm] = useState(() => (isNew ? {
     name: '',
-    type: TYPES.some((t) => t.value === params.get('type')) ? params.get('type') : 'campaign',
+    type: TYPES.some((x) => x.value === params.get('type')) ? params.get('type') : 'campaign',
     subject: '',
     body: '',
     body_source: null,
@@ -231,10 +234,10 @@ export function TemplateEdit() {
 
   useEffect(() => {
     if (!state.data) return;
-    const t = state.data;
-    setTpl(t);
+    const tmpl = state.data;
+    setTpl(tmpl);
     setForm({
-      name: t.name || '', type: t.type || 'campaign', subject: t.subject || '', body: t.body || '', body_source: t.body_source ?? null,
+      name: tmpl.name || '', type: tmpl.type || 'campaign', subject: tmpl.subject || '', body: tmpl.body || '', body_source: tmpl.body_source ?? null,
     });
     setBuilderKey((k) => k + 1);
   }, [state.data]);
@@ -243,7 +246,7 @@ export function TemplateEdit() {
     e.preventDefault();
     if (!canManage) return;
     const out = await action.run(async () => {
-      if (form.type === 'campaign_visual' && !form.body_source) throw new Error('Add content in the visual editor before saving.');
+      if (form.type === 'campaign_visual' && !form.body_source) throw new Error(t('templates.visualEmpty'));
       const body = {
         name: form.name.trim(),
         type: form.type,
@@ -256,10 +259,10 @@ export function TemplateEdit() {
     });
     if (!out) return;
     if (isNew) {
-      toast(`Created ${out.name}.`);
+      toast(ts('globals.messages.created', { name: out.name }));
       navigate('/admin/templates');
     } else {
-      toast(`Updated ${out.name}.`);
+      toast(ts('globals.messages.updated', { name: out.name }));
       setTpl(out);
     }
   }
@@ -297,36 +300,36 @@ export function TemplateEdit() {
   if (!form) {
     return (
       <>
-        <PageHead title="Template" />
+        <PageHead title={t('globals.terms.template')} />
         <Loading state={state} />
       </>
     );
   }
 
   const visual = form.type === 'campaign_visual';
-  const title = isNew ? 'New template' : (tpl?.name || 'Template');
+  const title = isNew ? t('templates.newTemplate') : (tpl?.name || t('globals.terms.template'));
 
   return (
     <>
       <PageHead title={title}>
-        {tpl?.is_default ? <Tag kind="ok">default</Tag> : null}
-        <Link to="/admin/templates">All templates</Link>
+        {tpl?.is_default ? <Tag kind="ok">{t('globals.terms.default')}</Tag> : null}
+        <Link to="/admin/templates">{t('templates.all')}</Link>
         <button
           type="button"
           className="secondary"
-          onClick={() => setPreview({ title: form.name || 'Preview', load: () => previewBody(form.type, form.body) })}
+          onClick={() => setPreview({ title: form.name || t('globals.buttons.preview'), load: () => previewBody(form.type, form.body) })}
         >
-          Preview
+          {t('globals.buttons.preview')}
         </button>
       </PageHead>
       <form onSubmit={submit}>
         <fieldset className="bare-fieldset" disabled={!canManage}>
           <div className="box" style={{ marginBottom: '1rem' }}>
             <div className="grid two">
-              <Field label="Name">
+              <Field label={t('globals.fields.name')}>
                 <input value={form.name} maxLength={200} required autoFocus={isNew} onChange={(e) => set({ name: e.target.value })} />
               </Field>
-              <Field label="Type" help={isNew ? '' : 'The type cannot be changed after creation.'}>
+              <Field label={t('globals.fields.type')} help={isNew ? '' : t('templates.typeLocked')}>
                 <select
                   value={form.type}
                   disabled={!isNew}
@@ -335,12 +338,12 @@ export function TemplateEdit() {
                     setBuilderKey((k) => k + 1);
                   }}
                 >
-                  {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  {TYPES.map((x) => <option key={x.value} value={x.value}>{t(x.label)}</option>)}
                 </select>
               </Field>
             </div>
             {form.type === 'tx' ? (
-              <Field label="Subject" help="Can contain template expressions.">
+              <Field label={t('globals.fields.subject')} help={t('templates.subjectHelp')}>
                 <input value={form.subject} maxLength={200} required onChange={(e) => set({ subject: e.target.value })} />
               </Field>
             ) : null}
@@ -348,10 +351,10 @@ export function TemplateEdit() {
 
           <div className="box">
             <div className="row" style={{ marginBottom: '0.5rem' }}>
-              <h3 style={{ margin: 0 }}>Content</h3>
+              <h3 style={{ margin: 0 }}>{t('globals.fields.content')}</h3>
               <span className="spacer" />
-              {!visual && canManage ? <button type="button" className="secondary small" onClick={insertImage}>Insert image</button> : null}
-              <Check label="Live preview" checked={live} onChange={setLive} />
+              {!visual && canManage ? <button type="button" className="secondary small" onClick={insertImage}>{t('editor.insertImage')}</button> : null}
+              <Check label={t('templates.livePreview')} checked={live} onChange={setLive} />
             </div>
             {visual && canManage ? (
               <EmailBuilder
@@ -363,21 +366,21 @@ export function TemplateEdit() {
               />
             ) : null}
             {visual && !canManage && form.body_source ? <EmailBuilder key={builderKey} initialSource={form.body_source} readOnly /> : null}
-            {visual && !canManage && !form.body_source ? <HtmlFrame html={form.body} title="Content" /> : null}
+            {visual && !canManage && !form.body_source ? <HtmlFrame html={form.body} title={t('globals.fields.content')} /> : null}
             {!visual ? (
               <textarea
                 ref={code}
                 className="code"
                 value={form.body}
                 spellCheck={false}
-                aria-label="Template body"
+                aria-label={t('templates.body')}
                 placeholder={form.type === 'campaign' ? `<html>...${TPL_TAG}...</html>` : ''}
                 onChange={(e) => set({ body: e.target.value })}
               />
             ) : null}
             <p className="small muted">
-              {form.type === 'campaign' ? <>The template must contain <code>{TPL_TAG}</code> where the campaign content goes. </> : null}
-              <a href="https://listmonk.app/docs/templating" target="_blank" rel="noopener noreferrer">Templating reference</a>
+              {form.type === 'campaign' ? <>{ts('templates.placeholderHelp', { placeholder: TPL_TAG })}{' '}</> : null}
+              <a href="https://listmonk.app/docs/templating" target="_blank" rel="noopener noreferrer">{t('campaigns.templatingRef')}</a>
             </p>
             {live ? <LivePreview type={form.type} body={form.body} /> : null}
           </div>
@@ -385,9 +388,9 @@ export function TemplateEdit() {
 
         <Notice error={action.error} />
         <div className="row" style={{ marginTop: '1rem' }}>
-          {tpl ? <button type="button" className="secondary small copy-chip" onClick={() => copyText(tpl.id, toast)}>ID {tpl.id}</button> : null}
+          {tpl ? <button type="button" className="secondary small copy-chip" onClick={() => copyText(tpl.id, toast)}>{t('globals.fields.id')} {tpl.id}</button> : null}
           <span className="spacer" />
-          {canManage ? <button type="submit" disabled={action.busy}>{action.busy ? 'Saving' : 'Save'}</button> : null}
+          {canManage ? <button type="submit" disabled={action.busy}>{action.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button> : null}
         </div>
       </form>
 

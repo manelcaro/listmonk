@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, asRows, qs } from '../api.js';
+import { t, tc, ts } from '../i18n.js';
 import {
   Check, Field, Loading, Notice, PageHead, Pager, Table, Tabs, Tag, confirmAction, formatDate,
   useAction, useLoad, useToast,
@@ -10,15 +11,13 @@ import {
   COLORS, LineChart, dayISO, groupPoints, isoDaysAgo, nowISO, num,
 } from './lists/charts.jsx';
 import {
-  SubBreakdown, TypeTags, copyText, createOptinCampaign, normalizeTags,
+  SubBreakdown, TypeTags, copyText, createOptinCampaign, normalizeTags, optinLabel,
 } from './lists/common.jsx';
 import { StatusTag } from './campaigns/shared.jsx';
 
 export { ListForms } from './lists/ListForms.jsx';
 
 const DEFAULT_PER_PAGE = 20;
-const DELETE_NOTE = 'This does not delete subscribers. Scheduled campaigns with no remaining lists will become drafts.';
-
 function useListPerms() {
   const session = useSession();
   const { can, profile } = session;
@@ -33,7 +32,7 @@ function SortHead({ field, label, orderBy, order, onSort }) {
   const active = orderBy === field;
   const arrow = active ? (order === 'asc' ? ' ▲' : ' ▼') : '';
   return (
-    <button type="button" className="link" onClick={() => onSort(field)} title={`Sort by ${label.toLowerCase()}`}>
+    <button type="button" className="link" onClick={() => onSort(field)} title={ts('lists.sortBy', { name: label.toLowerCase() })}>
       {label}{arrow}
     </button>
   );
@@ -89,10 +88,10 @@ export function Lists() {
   }
 
   async function deleteOne(l) {
-    if (!confirmAction(`Delete the list "${l.name}"? ${DELETE_NOTE}`)) return;
+    if (!confirmAction(ts('lists.confirmDeleteNamed', { name: l.name }))) return;
     const ok = await action.run(() => api(`/api/lists/${l.id}`, { method: 'DELETE' }));
     if (ok !== undefined) {
-      toast(`"${l.name}" deleted.`);
+      toast(ts('globals.messages.deleted', { name: l.name }));
       state.reload();
     }
   }
@@ -100,22 +99,22 @@ export function Lists() {
   async function deleteSelected() {
     const count = allMatching ? total : selected.size;
     if (!count) return;
-    if (!confirmAction(`Delete ${count} list(s)? ${DELETE_NOTE}`)) return;
+    if (!confirmAction(tc('lists.confirmDeleteMany', count))) return;
     const path = allMatching
       ? `/api/lists${qs({ query, type, optin, status: status || 'active', tag, all: 'true' })}`
       : `/api/lists${qs({ id: [...selected] })}`;
     const ok = await action.run(() => api(path, { method: 'DELETE' }));
     if (ok !== undefined) {
-      toast(`${count} list(s) deleted.`);
+      toast(ts('globals.messages.deletedCount', { name: t('globals.terms.lists'), num: count }));
       state.reload();
     }
   }
 
   async function optinCampaign(l) {
-    if (!confirmAction(`Create an opt-in campaign for "${l.name}"?`)) return;
+    if (!confirmAction(ts('lists.confirmOptinCampaign', { name: l.name }))) return;
     const data = await action.run(() => createOptinCampaign(l, config?.from_email));
     if (data) {
-      toast(`Campaign "${data.name}" created.`);
+      toast(ts('globals.messages.created', { name: data.name }));
       navigate(`/admin/campaigns/${data.id}/content`);
     }
   }
@@ -124,30 +123,30 @@ export function Lists() {
   const columns = [
     {
       key: 'name',
-      label: <SortHead field="name" label="Name" {...sortProps} />,
+      label: <SortHead field="name" label={t('globals.fields.name')} {...sortProps} />,
       render: (l) => (
         <div>
           <Link to={`/admin/lists/${l.id}`} className={l.status === 'archived' ? 'muted' : ''}>{l.name}</Link>
-          {l.status === 'archived' ? <> <Tag kind="warn">archived</Tag></> : null}
+          {l.status === 'archived' ? <> <Tag kind="warn">{t('globals.terms.archived')}</Tag></> : null}
           {l.description ? <div className="list-desc" title={l.description}>{l.description}</div> : null}
           {l.tags?.length ? (
             <div className="tag-links">
-              {l.tags.map((t) => (
-                <button key={t} type="button" className="link" onClick={() => update({ tag: t })} title={`Filter by ${t}`}>#{t}</button>
+              {l.tags.map((tg) => (
+                <button key={tg} type="button" className="link" onClick={() => update({ tag: tg })} title={ts('globals.messages.filterBy', { name: `#${tg}` })}>#{tg}</button>
               ))}
             </div>
           ) : null}
         </div>
       ),
     },
-    { key: 'type', label: 'Type', render: (l) => <TypeTags list={l} /> },
+    { key: 'type', label: t('globals.fields.type'), render: (l) => <TypeTags list={l} /> },
     {
       key: 'subscriber_count',
-      label: <SortHead field="subscriber_count" label="Subscribers" {...sortProps} />,
+      label: <SortHead field="subscriber_count" label={t('globals.terms.subscribers')} {...sortProps} />,
       render: (l) => (
         <div>
           {canSubs
-            ? <Link to={`/admin/subscribers/lists/${l.id}`} title="View subscribers"><strong>{num(l.subscriber_count)}</strong></Link>
+            ? <Link to={`/admin/subscribers/lists/${l.id}`} title={t('lists.viewSubscribers')}><strong>{num(l.subscriber_count)}</strong></Link>
             : <strong>{num(l.subscriber_count)}</strong>}
           <SubBreakdown list={l} />
         </div>
@@ -155,13 +154,13 @@ export function Lists() {
     },
     {
       key: 'created_at',
-      label: <SortHead field="created_at" label="Created" {...sortProps} />,
+      label: <SortHead field="created_at" label={t('globals.fields.createdAt')} {...sortProps} />,
       className: 'small',
       render: (l) => formatDate(l.created_at),
     },
     {
       key: 'updated_at',
-      label: <SortHead field="updated_at" label="Updated" {...sortProps} />,
+      label: <SortHead field="updated_at" label={t('globals.fields.updatedAt')} {...sortProps} />,
       className: 'small',
       render: (l) => formatDate(l.updated_at),
     },
@@ -173,16 +172,16 @@ export function Lists() {
         const manage = canManageList(l.id);
         return (
           <div className="list-actions">
-            <Link to={`/admin/lists/${l.id}`}>View</Link>
-            <Link to={`/admin/lists/analytics${qs({ id: l.id, from: dayISO(Date.now() - 90 * 86400e3) })}`}>Analytics</Link>
-            {manage ? <Link to={`/admin/lists/${l.id}/edit`}>Edit</Link> : null}
-            {can('subscribers:import') ? <Link to={`/admin/subscribers/import?list_id=${l.id}`}>Import</Link> : null}
-            {canCampaigns ? <Link to={`/admin/campaigns/new?list_id=${l.id}`}>New campaign</Link> : null}
+            <Link to={`/admin/lists/${l.id}`}>{t('globals.buttons.view')}</Link>
+            <Link to={`/admin/lists/analytics${qs({ id: l.id, from: dayISO(Date.now() - 90 * 86400e3) })}`}>{t('globals.terms.analytics')}</Link>
+            {manage ? <Link to={`/admin/lists/${l.id}/edit`}>{t('globals.buttons.edit')}</Link> : null}
+            {can('subscribers:import') ? <Link to={`/admin/subscribers/import?list_id=${l.id}`}>{t('globals.terms.import')}</Link> : null}
+            {canCampaigns ? <Link to={`/admin/campaigns/new?list_id=${l.id}`}>{t('campaigns.newCampaign')}</Link> : null}
             {canCampaigns && l.optin === 'double' ? (
-              <button type="button" className="link" disabled={action.busy} onClick={() => optinCampaign(l)}>Send opt-in campaign</button>
+              <button type="button" className="link" disabled={action.busy} onClick={() => optinCampaign(l)}>{t('lists.sendOptinCampaign')}</button>
             ) : null}
             {manage ? (
-              <button type="button" className="link" style={{ color: 'var(--danger)' }} disabled={action.busy} onClick={() => deleteOne(l)}>Delete</button>
+              <button type="button" className="link" style={{ color: 'var(--danger)' }} disabled={action.busy} onClick={() => deleteOne(l)}>{t('globals.buttons.delete')}</button>
             ) : null}
           </div>
         );
@@ -191,9 +190,9 @@ export function Lists() {
   ];
 
   const chips = [
-    status === 'archived' ? { key: 'status', label: 'Archived' } : null,
-    type ? { key: 'type', label: type === 'public' ? 'Public' : 'Private' } : null,
-    optin ? { key: 'optin', label: `${optin} opt-in` } : null,
+    status === 'archived' ? { key: 'status', label: t('globals.terms.archived') } : null,
+    type ? { key: 'type', label: type === 'public' ? t('globals.terms.public') : t('globals.terms.private') } : null,
+    optin ? { key: 'optin', label: optinLabel(optin) } : null,
     tag ? { key: 'tag', label: `#${tag}` } : null,
   ].filter(Boolean);
 
@@ -201,39 +200,39 @@ export function Lists() {
 
   return (
     <>
-      <PageHead title={`Lists${state.data ? ` (${num(total)})` : ''}`}>
-        <Link to="/admin/lists/forms">Forms</Link>
-        <Link to="/admin/lists/analytics">Analytics</Link>
-        {can('lists:manage_all') ? <button type="button" onClick={() => navigate('/admin/lists/new')}>New list</button> : null}
+      <PageHead title={`${t('globals.terms.lists')}${state.data ? ` (${num(total)})` : ''}`}>
+        <Link to="/admin/lists/forms">{t('globals.terms.forms')}</Link>
+        <Link to="/admin/lists/analytics">{t('globals.terms.analytics')}</Link>
+        {can('lists:manage_all') ? <button type="button" onClick={() => navigate('/admin/lists/new')}>{t('lists.newList')}</button> : null}
       </PageHead>
 
       <form className="toolbar" onSubmit={(e) => { e.preventDefault(); update({ query: search.trim() }); }}>
-        <input type="search" placeholder="Search lists" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search lists" />
-        <button type="submit" className="secondary">Search</button>
-        <select value={type} onChange={(e) => update({ type: e.target.value })} aria-label="Type">
-          <option value="">All types</option>
-          <option value="public">Public</option>
-          <option value="private">Private</option>
+        <input type="search" placeholder={t('lists.searchLists')} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('lists.searchLists')} />
+        <button type="submit" className="secondary">{t('globals.buttons.search')}</button>
+        <select value={type} onChange={(e) => update({ type: e.target.value })} aria-label={t('globals.fields.type')}>
+          <option value="">{t('globals.terms.allTypes')}</option>
+          <option value="public">{t('globals.terms.public')}</option>
+          <option value="private">{t('globals.terms.private')}</option>
         </select>
-        <select value={optin} onChange={(e) => update({ optin: e.target.value })} aria-label="Opt-in">
-          <option value="">All opt-ins</option>
-          <option value="single">Single opt-in</option>
-          <option value="double">Double opt-in</option>
+        <select value={optin} onChange={(e) => update({ optin: e.target.value })} aria-label={t('lists.optin')}>
+          <option value="">{t('lists.allOptins')}</option>
+          <option value="single">{t('lists.optins.single')}</option>
+          <option value="double">{t('lists.optins.double')}</option>
         </select>
-        <select value={status} onChange={(e) => update({ status: e.target.value })} aria-label="Status">
-          <option value="">Active</option>
-          <option value="archived">Archived</option>
+        <select value={status} onChange={(e) => update({ status: e.target.value })} aria-label={t('globals.fields.status')}>
+          <option value="">{t('lists.active')}</option>
+          <option value="archived">{t('globals.terms.archived')}</option>
         </select>
-        <select value={String(perPage)} onChange={(e) => update({ per_page: e.target.value === String(DEFAULT_PER_PAGE) ? '' : e.target.value })} aria-label="Per page">
-          {[20, 50].map((n) => <option key={n} value={n}>{n} per page</option>)}
+        <select value={String(perPage)} onChange={(e) => update({ per_page: e.target.value === String(DEFAULT_PER_PAGE) ? '' : e.target.value })} aria-label={t('globals.terms.perPage')}>
+          {[20, 50].map((n) => <option key={n} value={n}>{ts('globals.terms.numPerPage', { num: n })}</option>)}
         </select>
       </form>
 
       {chips.length || query ? (
         <div className="filter-chips">
-          {query ? <button type="button" className="chip" onClick={() => update({ query: '' })} title="Remove filter">Search: {query} ×</button> : null}
+          {query ? <button type="button" className="chip" onClick={() => update({ query: '' })} title={t('globals.buttons.removeFilter')}>{ts('lists.searchChip', { query })} ×</button> : null}
           {chips.map((c) => (
-            <button key={c.key} type="button" className="chip" onClick={() => update({ [c.key]: '' })} title="Remove filter">{c.label} ×</button>
+            <button key={c.key} type="button" className="chip" onClick={() => update({ [c.key]: '' })} title={t('globals.buttons.removeFilter')}>{c.label} ×</button>
           ))}
         </div>
       ) : null}
@@ -242,12 +241,12 @@ export function Lists() {
 
       {selected.size > 0 ? (
         <div className="toolbar">
-          <span>{allMatching ? `All ${num(total)} matching lists selected.` : `${selected.size} selected.`}</span>
+          <span>{allMatching ? ts('lists.allMatchingSelected', { num: num(total) }) : ts('globals.messages.numSelected', { num: selected.size })}</span>
           {allOnPage && !allMatching && total > rows.length ? (
-            <button type="button" className="link" onClick={() => setAllMatching(true)}>Select all {num(total)} matching lists</button>
+            <button type="button" className="link" onClick={() => setAllMatching(true)}>{ts('lists.selectAllMatching', { num: num(total) })}</button>
           ) : null}
-          <button type="button" className="danger small" disabled={action.busy} onClick={deleteSelected}>Delete</button>
-          <button type="button" className="secondary small" onClick={() => { setSelected(new Set()); setAllMatching(false); }}>Clear</button>
+          <button type="button" className="danger small" disabled={action.busy} onClick={deleteSelected}>{t('globals.buttons.delete')}</button>
+          <button type="button" className="secondary small" onClick={() => { setSelected(new Set()); setAllMatching(false); }}>{t('globals.buttons.clear')}</button>
         </div>
       ) : null}
 
@@ -256,7 +255,7 @@ export function Lists() {
         <Table
           rows={rows}
           columns={columns}
-          empty="No lists found."
+          empty={t('lists.noLists')}
           selected={canManageAny ? selected : undefined}
           onSelect={(next) => { setSelected(next); setAllMatching(false); }}
         />
@@ -274,9 +273,9 @@ function ListTabs({ id, active }) {
   const navigate = useNavigate();
   return (
     <Tabs
-      tabs={[{ id: 'view', label: 'View' }, { id: 'edit', label: 'Edit' }]}
+      tabs={[{ id: 'view', label: t('globals.buttons.view') }, { id: 'edit', label: t('globals.buttons.edit') }]}
       active={active}
-      onChange={(t) => navigate(t === 'edit' ? `/admin/lists/${id}/edit` : `/admin/lists/${id}`)}
+      onChange={(tab) => navigate(tab === 'edit' ? `/admin/lists/${id}/edit` : `/admin/lists/${id}`)}
     />
   );
 }
@@ -321,56 +320,56 @@ export function ListEdit() {
     };
     const data = await action.run(() => api(isNew ? '/api/lists' : `/api/lists/${id}`, { method: isNew ? 'POST' : 'PUT', body }));
     if (data) {
-      toast(isNew ? `"${data.name}" created.` : `"${data.name}" updated.`);
+      toast(ts(isNew ? 'globals.messages.created' : 'globals.messages.updated', { name: data.name }));
       if (isNew) navigate(`/admin/lists/${data.id}`);
       else state.reload();
     }
   }
 
-  const title = isNew ? 'New list' : (state.data?.name || 'List');
+  const title = isNew ? t('lists.newList') : (state.data?.name || t('globals.terms.list'));
   return (
     <>
       <PageHead title={title}>
-        <Link to="/admin/lists">All lists</Link>
+        <Link to="/admin/lists">{t('menu.allLists')}</Link>
       </PageHead>
       {!isNew ? <ListTabs id={id} active="edit" /> : null}
       {!isNew ? <Loading state={state} /> : null}
       {form ? (
         <form className="box" onSubmit={submit} style={{ maxWidth: '720px' }}>
-          {!canSave ? <Notice>You do not have permission to save this list.</Notice> : null}
-          <Field label="Name">
+          {!canSave ? <Notice>{t('lists.noPermissionSave')}</Notice> : null}
+          <Field label={t('globals.fields.name')}>
             <input value={form.name} onChange={set('name')} maxLength={200} required autoFocus />
           </Field>
-          <Field label="Type" help="Public lists are open to anyone to subscribe and their names may appear on public pages. On the subscription management page, subscribers only see the names of the public lists they are subscribed to.">
+          <Field label={t('globals.fields.type')} help={t('lists.typeHelp')}>
             <select value={form.type} onChange={set('type')} required>
-              <option value="private">Private</option>
-              <option value="public">Public</option>
+              <option value="private">{t('globals.terms.private')}</option>
+              <option value="public">{t('globals.terms.public')}</option>
             </select>
           </Field>
-          <Field label="Opt-in" help="Double opt-in sends an e-mail to the subscriber asking for confirmation. On double opt-in lists, campaigns are only sent to confirmed subscribers.">
+          <Field label={t('lists.optin')} help={t('lists.optinHelp')}>
             <select value={form.optin} onChange={set('optin')} required>
-              <option value="single">Single opt-in</option>
-              <option value="double">Double opt-in</option>
+              <option value="single">{t('lists.optins.single')}</option>
+              <option value="double">{t('lists.optins.double')}</option>
             </select>
           </Field>
-          <Field label="Tags" help="Comma separated. Tags are lowercased and spaces become hyphens.">
-            <input value={form.tags} onChange={set('tags')} placeholder="tag-one, tag-two" />
+          <Field label={t('globals.terms.tags')} help={t('lists.tagsHelp')}>
+            <input value={form.tags} onChange={set('tags')} placeholder={t('lists.tagsPlaceholder')} />
           </Field>
-          <Field label="Description">
+          <Field label={t('globals.fields.description')}>
             <textarea value={form.description} onChange={set('description')} maxLength={2000} />
           </Field>
           <Check
-            label="Archived"
+            label={t('globals.terms.archived')}
             checked={form.status === 'archived'}
             onChange={(v) => setForm((f) => ({ ...f, status: v ? 'archived' : 'active' }))}
           />
           <p className="muted small" style={{ marginTop: 0 }}>
-            Archiving hides the list from the lists page, campaigns, and public forms. It can be unarchived anytime.
+            {t('lists.archivedHelp')}
           </p>
           <Notice error={action.error} />
           {canSave ? (
             <div className="row end">
-              <button type="submit" disabled={action.busy}>{action.busy ? 'Saving' : 'Save'}</button>
+              <button type="submit" disabled={action.busy}>{action.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button>
             </div>
           ) : null}
         </form>
@@ -389,25 +388,25 @@ function ListCharts({ list }) {
   const views = useLoad(canCampaignCharts ? `/api/lists/analytics/views${qs(base)}` : null);
 
   const subSeries = useMemo(() => [
-    { label: 'Subscriptions', color: COLORS[0], points: groupPoints(subs.data, 'list_id').get(list.id) || [] },
-    { label: 'Unsubscribed', color: COLORS[3], dashed: true, points: groupPoints(unsubs.data, 'list_id').get(list.id) || [] },
+    { label: tc('globals.terms.subscriptions', 2), color: COLORS[0], points: groupPoints(subs.data, 'list_id').get(list.id) || [] },
+    { label: t('globals.terms.unsubscribed'), color: COLORS[3], dashed: true, points: groupPoints(unsubs.data, 'list_id').get(list.id) || [] },
   ], [subs.data, unsubs.data, list.id]);
   const viewSeries = useMemo(() => [
-    { label: 'Views', color: COLORS[2], points: groupPoints(views.data, 'list_id').get(list.id) || [] },
+    { label: t('globals.terms.views'), color: COLORS[2], points: groupPoints(views.data, 'list_id').get(list.id) || [] },
   ], [views.data, list.id]);
 
   return (
     <div className="grid two">
       <div className="box">
-        <h2 style={{ marginTop: 0 }}>Subscriptions <span className="muted small">(last 90 days)</span></h2>
+        <h2 style={{ marginTop: 0 }}>{tc('globals.terms.subscriptions', 2)} <span className="muted small">({t('globals.terms.last90Days')})</span></h2>
         <Notice error={subs.error || unsubs.error} />
-        {subs.loading || unsubs.loading ? <p className="muted">Loading.</p> : <LineChart series={subSeries} />}
+        {subs.loading || unsubs.loading ? <p className="muted">{t('globals.messages.loading')}</p> : <LineChart series={subSeries} />}
       </div>
       {canCampaignCharts ? (
         <div className="box">
-          <h2 style={{ marginTop: 0 }}>Campaign views <span className="muted small">(last 90 days)</span></h2>
+          <h2 style={{ marginTop: 0 }}>{t('dashboard.campaignViews')} <span className="muted small">({t('globals.terms.last90Days')})</span></h2>
           <Notice error={views.error} />
-          {views.loading ? <p className="muted">Loading.</p> : <LineChart series={viewSeries} />}
+          {views.loading ? <p className="muted">{t('globals.messages.loading')}</p> : <LineChart series={viewSeries} />}
         </div>
       ) : null}
     </div>
@@ -421,20 +420,20 @@ function ListCampaigns({ listID }) {
   })}`);
   const rows = asRows(state.data);
   const columns = [
-    { key: 'name', label: 'Name', render: (c) => <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link> },
-    { key: 'status', label: 'Status', render: (c) => <StatusTag status={c.status} /> },
-    { key: 'created_at', label: 'Created', render: (c) => formatDate(c.created_at) },
-    { key: 'sent', label: 'Sent', className: 'num', render: (c) => `${num(c.sent)} / ${num(c.to_send)}` },
-    { key: 'views', label: 'Views', className: 'num', render: (c) => num(c.views) },
-    { key: 'clicks', label: 'Clicks', className: 'num', render: (c) => num(c.clicks) },
+    { key: 'name', label: t('globals.fields.name'), render: (c) => <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link> },
+    { key: 'status', label: t('globals.fields.status'), render: (c) => <StatusTag status={c.status} /> },
+    { key: 'created_at', label: t('globals.fields.createdAt'), render: (c) => formatDate(c.created_at) },
+    { key: 'sent', label: t('globals.terms.sent'), className: 'num', render: (c) => `${num(c.sent)} / ${num(c.to_send)}` },
+    { key: 'views', label: t('globals.terms.views'), className: 'num', render: (c) => num(c.views) },
+    { key: 'clicks', label: t('globals.terms.clicks'), className: 'num', render: (c) => num(c.clicks) },
   ];
   return (
     <div className="box">
-      <h2 style={{ marginTop: 0 }}>Campaigns</h2>
+      <h2 style={{ marginTop: 0 }}>{t('globals.terms.campaigns')}</h2>
       <Loading state={state} />
       {state.data ? (
         <>
-          <Table rows={rows} columns={columns} empty="No campaigns were sent to this list." />
+          <Table rows={rows} columns={columns} empty={t('lists.noCampaigns')} />
           <Pager page={page} perPage={state.data.per_page} total={state.data.total} onPage={setPage} />
         </>
       ) : null}
@@ -456,19 +455,19 @@ export function ListView() {
   const root = config?.root_url || '';
 
   async function remove() {
-    if (!confirmAction(`Delete the list "${l.name}"? ${DELETE_NOTE}`)) return;
+    if (!confirmAction(ts('lists.confirmDeleteNamed', { name: l.name }))) return;
     const ok = await action.run(() => api(`/api/lists/${l.id}`, { method: 'DELETE' }));
     if (ok !== undefined) {
-      toast(`"${l.name}" deleted.`);
+      toast(ts('globals.messages.deleted', { name: l.name }));
       navigate('/admin/lists');
     }
   }
 
   async function optinCampaign() {
-    if (!confirmAction(`Create an opt-in campaign for "${l.name}"?`)) return;
+    if (!confirmAction(ts('lists.confirmOptinCampaign', { name: l.name }))) return;
     const data = await action.run(() => createOptinCampaign(l, config?.from_email));
     if (data) {
-      toast(`Campaign "${data.name}" created.`);
+      toast(ts('globals.messages.created', { name: data.name }));
       navigate(`/admin/campaigns/${data.id}/content`);
     }
   }
@@ -478,9 +477,9 @@ export function ListView() {
 
   return (
     <>
-      <PageHead title={l?.name || 'List'}>
-        <Link to="/admin/lists">All lists</Link>
-        {l && manage ? <button type="button" className="danger" disabled={action.busy} onClick={remove}>Delete</button> : null}
+      <PageHead title={l?.name || t('globals.terms.list')}>
+        <Link to="/admin/lists">{t('menu.allLists')}</Link>
+        {l && manage ? <button type="button" className="danger" disabled={action.busy} onClick={remove}>{t('globals.buttons.delete')}</button> : null}
       </PageHead>
       <ListTabs id={id} active="view" />
       <Loading state={state} />
@@ -490,32 +489,32 @@ export function ListView() {
           <div className="box">
             <div className="list-head">
               <TypeTags list={l} />
-              {l.status === 'archived' ? <Tag kind="warn">Archived</Tag> : <Tag kind="ok">Active</Tag>}
+              {l.status === 'archived' ? <Tag kind="warn">{t('globals.terms.archived')}</Tag> : <Tag kind="ok">{t('lists.active')}</Tag>}
               <span className="spacer" />
               <div className="id-buttons">
-                <button type="button" className="secondary small" title="Click to copy" onClick={() => copyText(l.id, toast)}>ID {l.id}</button>
-                <button type="button" className="secondary small" title="Click to copy" onClick={() => copyText(l.uuid, toast)}>UUID {l.uuid}</button>
+                <button type="button" className="secondary small" title={t('globals.messages.clickToCopy')} onClick={() => copyText(l.id, toast)}>{t('globals.fields.id')} {l.id}</button>
+                <button type="button" className="secondary small" title={t('globals.messages.clickToCopy')} onClick={() => copyText(l.uuid, toast)}>{t('globals.fields.uuid')} {l.uuid}</button>
               </div>
             </div>
             {l.description ? <p>{l.description}</p> : null}
             {l.tags?.length ? (
-              <p>{l.tags.map((t) => <Link key={t} to={`/admin/lists?tag=${encodeURIComponent(t)}`} className="tag">#{t}</Link>)}</p>
+              <p>{l.tags.map((tg) => <Link key={tg} to={`/admin/lists?tag=${encodeURIComponent(tg)}`} className="tag">#{tg}</Link>)}</p>
             ) : null}
-            <p className="muted small">Created {formatDate(l.created_at)}. Updated {formatDate(l.updated_at)}.</p>
+            <p className="muted small">{ts('lists.createdUpdated', { created: formatDate(l.created_at), updated: formatDate(l.updated_at) })}</p>
             <div className="row">
-              {manage ? <Link to={`/admin/lists/${id}/edit`}>Edit</Link> : null}
-              {canSubs ? <Link to={subsLink('')}>Subscribers</Link> : null}
-              <Link to={`/admin/lists/analytics${qs({ id, from: dayISO(Date.now() - 90 * 86400e3) })}`}>Analytics</Link>
-              {can('subscribers:import') ? <Link to={`/admin/subscribers/import?list_id=${id}`}>Import</Link> : null}
-              {canCampaigns ? <Link to={`/admin/campaigns/new?list_id=${id}`}>New campaign</Link> : null}
+              {manage ? <Link to={`/admin/lists/${id}/edit`}>{t('globals.buttons.edit')}</Link> : null}
+              {canSubs ? <Link to={subsLink('')}>{t('globals.terms.subscribers')}</Link> : null}
+              <Link to={`/admin/lists/analytics${qs({ id, from: dayISO(Date.now() - 90 * 86400e3) })}`}>{t('globals.terms.analytics')}</Link>
+              {can('subscribers:import') ? <Link to={`/admin/subscribers/import?list_id=${id}`}>{t('globals.terms.import')}</Link> : null}
+              {canCampaigns ? <Link to={`/admin/campaigns/new?list_id=${id}`}>{t('campaigns.newCampaign')}</Link> : null}
               {canCampaigns && l.optin === 'double' ? (
-                <button type="button" className="link" disabled={action.busy} onClick={optinCampaign}>Send opt-in campaign</button>
+                <button type="button" className="link" disabled={action.busy} onClick={optinCampaign}>{t('lists.sendOptinCampaign')}</button>
               ) : null}
               {l.type === 'public' && config?.public_archive ? (
                 <>
-                  <a href={`${root}/archive/list/${l.uuid}`} target="_blank" rel="noopener noreferrer">Public archive</a>
+                  <a href={`${root}/archive/list/${l.uuid}`} target="_blank" rel="noopener noreferrer">{t('lists.publicArchive')}</a>
                   <a href={`${root}/archive/list/${l.uuid}.xml`} target="_blank" rel="noopener noreferrer">
-                    <img src="/public/static/rss.svg" alt="" className="icon" /> RSS feed
+                    <img src="/public/static/rss.svg" alt="" className="icon" /> {t('public.rssFeed')}
                   </a>
                 </>
               ) : null}
@@ -524,12 +523,12 @@ export function ListView() {
 
           <div className="grid">
             <div className="box">
-              <small className="muted">Subscribers</small>
+              <small className="muted">{t('globals.terms.subscribers')}</small>
               <div className="stat">{canSubs ? <Link to={subsLink('')}>{num(l.subscriber_count)}</Link> : num(l.subscriber_count)}</div>
             </div>
             {['confirmed', 'unconfirmed', 'unsubscribed'].map((s) => (
               <div className="box" key={s}>
-                <small className="muted" style={{ textTransform: 'capitalize' }}>{s}</small>
+                <small className="muted" style={{ textTransform: 'capitalize' }}>{t(`globals.terms.${s}`)}</small>
                 <div className="stat">{canSubs ? <Link to={subsLink(s)}>{num(counts[s])}</Link> : num(counts[s])}</div>
               </div>
             ))}

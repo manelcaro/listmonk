@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, asRows } from '../api.js';
 import { Check, Field, Notice, PageHead, Tag, confirmAction, useAction, useLoad, useToast } from '../ui.jsx';
 import { LogLines } from './LogLines.jsx';
+import { t, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
 import { LISTS_PATH, ListPicker } from './subscribers/common.jsx';
 
@@ -12,6 +13,17 @@ const DONE = ['finished', 'stopped', 'failed'];
 const CSV_EXAMPLE = `email,name,attributes
 user1@mail.com,"User One","{""age"": 42, ""planet"": ""Mars""}"
 user2@mail.com,"User Two","{""age"": 24, ""job"": ""Time Traveller""}"`;
+
+function statusLabel(status) {
+  switch (status) {
+    case 'importing': return t('import.statusImporting');
+    case 'stopping': return t('import.statusStopping');
+    case 'stopped': return t('import.statusStopped');
+    case 'failed': return t('import.statusFailed');
+    case 'finished': return t('globals.terms.finished');
+    default: return status;
+  }
+}
 
 export function Import() {
   const { can } = useSession();
@@ -56,26 +68,26 @@ export function Import() {
     }
     const tick = () => { loadStatus(); loadLogs(); };
     tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
   }, [running, done, loadStatus, loadLogs]);
 
   if (!canImport) {
     return (
       <>
-        <PageHead title="Import subscribers" />
-        <Notice error="You do not have permission to import subscribers." />
+        <PageHead title={t('import.title')} />
+        <Notice error={t('import.noPermission')} />
       </>
     );
   }
 
   return (
     <>
-      <PageHead title="Import subscribers">
-        <Link to="/admin/subscribers">Subscribers</Link>
+      <PageHead title={t('import.title')}>
+        <Link to="/admin/subscribers">{t('globals.terms.subscribers')}</Link>
       </PageHead>
       <Notice error={statusError} />
-      {!status ? <p className="muted">Loading.</p> : null}
+      {!status ? <p className="muted">{t('globals.messages.loading')}</p> : null}
       {status && current === 'none' ? <ImportForm onStarted={setStatus} /> : null}
       {status && current !== 'none' ? <ImportStatus status={status} logs={logs} onStatus={setStatus} /> : null}
       {status && current === 'none' ? <ImportHelp /> : null}
@@ -115,9 +127,9 @@ function ImportForm({ onStarted }) {
     e.preventDefault();
     if (!canUpload) return;
     if (form.mode === 'subscribe' && form.overwriteSubStatus
-      && !confirmAction('Overwriting subscription statuses can resubscribe subscribers who unsubscribed earlier. Continue?')) return;
+      && !confirmAction(t('import.subscribeWarning'))) return;
     if (form.mode === 'blocklist'
-      && !confirmAction('Every e-mail in the file is blocklisted and unsubscribed from all lists. Continue?')) return;
+      && !confirmAction(t('import.confirmBlocklist'))) return;
 
     const body = new FormData();
     body.set('params', JSON.stringify({
@@ -132,7 +144,7 @@ function ImportForm({ onStarted }) {
     body.set('file', form.file);
     run(async () => {
       const s = await api('/api/import/subscribers', { method: 'POST', body });
-      toast('Import started.');
+      toast(t('import.importStarted'));
       onStarted(s || { status: 'importing' });
     });
   };
@@ -142,73 +154,73 @@ function ImportForm({ onStarted }) {
       <Notice error={error || listsState.error} />
       <div className="grid">
         <div className="field">
-          <span>Mode</span>
+          <span>{t('globals.fields.mode')}</span>
           <div className="radio-row">
             <label>
               <input type="radio" name="mode" checked={form.mode === 'subscribe'} onChange={() => setMode('subscribe')} />
-              <span>Subscribe</span>
+              <span>{t('globals.buttons.subscribe')}</span>
             </label>
-            <label title={canBlocklist ? '' : 'Requires the lists:manage_all permission.'}>
+            <label title={canBlocklist ? '' : t('import.requiresPermission')}>
               <input type="radio" name="mode" checked={form.mode === 'blocklist'} disabled={!canBlocklist} onChange={() => setMode('blocklist')} />
-              <span>Blocklist</span>
+              <span>{t('globals.terms.blocklist')}</span>
             </label>
           </div>
           <Check
-            label="Overwrite name and attributes of existing subscribers"
+            label={t('import.overwriteUserInfoHelp')}
             checked={form.overwriteUserInfo}
             onChange={set('overwriteUserInfo')}
           />
         </div>
         <div className="field">
-          <span>Subscription status</span>
+          <span>{t('subscribers.subscriptionStatus')}</span>
           <div className="radio-row">
             {form.mode === 'subscribe' ? (
               <>
                 <label>
                   <input type="radio" name="subStatus" checked={form.subStatus === 'unconfirmed'} onChange={() => set('subStatus')('unconfirmed')} />
-                  <span>Unconfirmed</span>
+                  <span>{t('globals.terms.unconfirmed')}</span>
                 </label>
                 <label>
                   <input type="radio" name="subStatus" checked={form.subStatus === 'confirmed'} onChange={() => set('subStatus')('confirmed')} />
-                  <span>Confirmed</span>
+                  <span>{t('globals.terms.confirmed')}</span>
                 </label>
               </>
             ) : (
               <label>
                 <input type="radio" name="subStatus" checked readOnly />
-                <span>Unsubscribed</span>
+                <span>{t('globals.terms.unsubscribed')}</span>
               </label>
             )}
           </div>
           {form.mode === 'subscribe' ? (
             <Check
-              label="Overwrite the subscription status of existing subscriptions"
+              label={t('import.overwriteSubStatusHelp')}
               checked={form.overwriteSubStatus}
               onChange={set('overwriteSubStatus')}
             />
           ) : null}
         </div>
-        <Field label="CSV delimiter" help="Default is a comma. Use one character.">
+        <Field label={t('import.csvDelim')} help={t('import.csvDelimHelp')}>
           <input value={form.delim} maxLength={1} required placeholder="," onChange={(e) => set('delim')(e.target.value)} style={{ width: '5rem' }} />
         </Field>
       </div>
 
       {form.mode === 'subscribe' ? (
         <div className="field">
-          <span>Lists</span>
+          <span>{t('globals.terms.lists')}</span>
           <ListPicker lists={allLists} value={form.lists} onChange={set('lists')} />
-          <small className="muted">Imported subscribers are subscribed to these lists. Select at least one.</small>
+          <small className="muted">{t('import.listsHint')}</small>
         </div>
       ) : (
-        <p className="muted small">Blocklisted subscribers are unsubscribed from all lists. No list is needed.</p>
+        <p className="muted small">{t('import.blocklistHint')}</p>
       )}
 
-      <Field label="CSV or ZIP file" help="A .csv file, or a .zip file with one .csv file inside.">
+      <Field label={t('import.csvFile')} help={t('import.csvFileHint')}>
         <input type="file" accept=".csv,.zip" onChange={(e) => set('file')(e.target.files[0] || null)} />
       </Field>
 
       <div className="row end">
-        <button type="submit" disabled={busy || !canUpload}>{busy ? 'Uploading.' : 'Upload and import'}</button>
+        <button type="submit" disabled={busy || !canUpload}>{busy ? t('import.uploading') : t('import.uploadAndImport')}</button>
       </div>
     </form>
   );
@@ -228,10 +240,10 @@ function ImportStatus({ status, logs, onStatus }) {
   }, [logs]);
 
   const onStop = () => {
-    if (running && !confirmAction('Stop the running import?')) return;
+    if (running && !confirmAction(t('import.confirmStop'))) return;
     run(async () => {
       const s = await api('/api/import/subscribers', { method: 'DELETE' });
-      if (!running) toast('Import cleared.');
+      if (!running) toast(t('import.cleared'));
       onStatus(running ? (s || status) : { status: 'none' });
     });
   };
@@ -240,19 +252,19 @@ function ImportStatus({ status, logs, onStatus }) {
     <div className="box import-progress">
       <Notice error={error} />
       <div className="row">
-        <h2 style={{ margin: 0 }}>{status.name || 'Import'}</h2>
-        <Tag kind={kind}>{current}</Tag>
+        <h2 style={{ margin: 0 }}>{status.name || t('globals.terms.import')}</h2>
+        <Tag kind={kind}>{statusLabel(current)}</Tag>
         <span className="spacer" />
         {running ? (
-          <button type="button" className="danger" disabled={busy || current === 'stopping'} onClick={onStop}>Stop import</button>
+          <button type="button" className="danger" disabled={busy || current === 'stopping'} onClick={onStop}>{t('import.stopImport')}</button>
         ) : (
-          <button type="button" disabled={busy} onClick={onStop}>Done, new import</button>
+          <button type="button" disabled={busy} onClick={onStop}>{t('import.doneNewImport')}</button>
         )}
       </div>
-      <p className="small muted">{status.imported || 0} of {status.total || 0} records imported ({progress}%).</p>
+      <p className="small muted">{ts('import.progress', { num: status.imported || 0, total: status.total || 0, percent: progress })}</p>
       <progress value={progress} max="100" />
-      <h3>Log</h3>
-      <LogLines ref={logRef} className="import-log" lines={(logs || '').split('\n').filter(Boolean)} empty="No log lines yet." />
+      <h3>{t('globals.terms.logs')}</h3>
+      <LogLines ref={logRef} className="import-log" lines={(logs || '').split('\n').filter(Boolean)} empty={t('import.noLogs')} />
     </div>
   );
 }
@@ -260,13 +272,10 @@ function ImportStatus({ status, logs, onStatus }) {
 function ImportHelp() {
   return (
     <div className="box" style={{ marginTop: '1rem' }}>
-      <h2>Instructions</h2>
-      <p className="muted">
-        Upload a CSV file, or a ZIP file with one CSV file inside, to import subscribers in bulk. The CSV file needs the
-        following columns with these exact headers. <code>attributes</code> is optional and holds a JSON object.
-      </p>
+      <h2>{t('globals.terms.instructions')}</h2>
+      <p className="muted">{t('import.instructionsHelp')}</p>
       <pre className="csv-example">email, name, attributes</pre>
-      <h3>Example</h3>
+      <h3>{t('import.csvExample')}</h3>
       <pre className="csv-example">{CSV_EXAMPLE}</pre>
     </div>
   );

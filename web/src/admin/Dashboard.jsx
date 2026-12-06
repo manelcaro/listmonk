@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { asRows, qs } from '../api.js';
+import { locale, t, tc, ts } from '../i18n.js';
 import { Loading, Notice, PageHead, Tag, formatDate, useLoad } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import { COLORS, LineChart, dayISO, num, toPoints } from './lists/charts.jsx';
@@ -34,33 +35,33 @@ function Counts() {
   return (
     <div className="grid dash-stats">
       <StatCard
-        title="Lists"
+        title={t('globals.terms.lists')}
         value={c.lists?.total}
         to="/admin/lists"
         meta={[
-          { label: 'public', value: c.lists?.public, to: '/admin/lists?type=public' },
-          { label: 'private', value: c.lists?.private, to: '/admin/lists?type=private' },
+          { label: tc('globals.terms.public', 2), value: c.lists?.public, to: '/admin/lists?type=public' },
+          { label: tc('globals.terms.private', 2), value: c.lists?.private, to: '/admin/lists?type=private' },
         ]}
       />
       <StatCard
-        title="Subscribers"
+        title={t('globals.terms.subscribers')}
         value={c.subscribers?.total}
         to="/admin/subscribers"
         meta={[
-          { label: 'orphans', value: c.subscribers?.orphans, to: '/admin/subscribers?subscription_status=none' },
-          { label: 'blocklisted', value: c.subscribers?.blocklisted, to: '/admin/subscribers?status=blocklisted' },
+          { label: tc('dashboard.orphanSubs', 2), value: c.subscribers?.orphans, to: '/admin/subscribers?subscription_status=none' },
+          { label: tc('globals.terms.blocklisted', 2), value: c.subscribers?.blocklisted, to: '/admin/subscribers?status=blocklisted' },
         ]}
       />
       <StatCard
-        title="Campaigns"
+        title={t('globals.terms.campaigns')}
         value={c.campaigns?.total}
         to="/admin/campaigns"
         meta={[
-          { label: 'scheduled', value: by.scheduled, to: '/admin/campaigns?status=scheduled' },
-          { label: 'finished', value: by.finished, to: '/admin/campaigns?status=finished' },
+          { label: tc('globals.terms.scheduled', 2), value: by.scheduled, to: '/admin/campaigns?status=scheduled' },
+          { label: tc('globals.terms.finished', 2), value: by.finished, to: '/admin/campaigns?status=finished' },
         ]}
       />
-      <StatCard title="Messages sent" value={c.messages} />
+      <StatCard title={t('dashboard.messagesSent')} value={c.messages} />
     </div>
   );
 }
@@ -69,8 +70,8 @@ function Charts() {
   const state = useLoad('/api/dashboard/charts');
   const d = state.data;
   const boxes = [
-    { key: 'campaign_views', title: 'Campaign views', label: 'Views', color: COLORS[0] },
-    { key: 'link_clicks', title: 'Link clicks', label: 'Clicks', color: COLORS[2] },
+    { key: 'campaign_views', title: t('dashboard.campaignViews'), label: t('globals.terms.views'), color: COLORS[0] },
+    { key: 'link_clicks', title: t('dashboard.linkClicks'), label: t('globals.terms.clicks'), color: COLORS[2] },
   ];
   return (
     <div className="grid two">
@@ -93,7 +94,7 @@ function RecentCampaigns() {
   const canAnalytics = can('campaigns:get_analytics');
   return (
     <div className="box">
-      <h2 style={{ marginTop: 0 }}>Recent campaigns</h2>
+      <h2 style={{ marginTop: 0 }}>{ts('globals.terms.recent', { name: tc('globals.terms.campaign', 2) })}</h2>
       <Loading state={state} />
       {state.data ? (
         rows.length ? (
@@ -105,8 +106,8 @@ function RecentCampaigns() {
                   <tr key={c.id}>
                     <td><Link to={`/admin/campaigns/${c.id}`} className={c.status === 'cancelled' ? 'muted' : ''}>{c.name}</Link></td>
                     <td>
-                      <Link to={`/admin/campaigns?status=${c.status}`} title={`Filter ${c.status}`}>
-                        <Tag kind={STATUS_KIND[c.status]}>{c.status}</Tag>
+                      <Link to={`/admin/campaigns?status=${c.status}`} title={ts('dashboard.filterStatus', { status: t(`globals.terms.${c.status}`) })}>
+                        <Tag kind={STATUS_KIND[c.status]}>{t(`globals.terms.${c.status}`)}</Tag>
                       </Link>
                     </td>
                     <td className="muted small">
@@ -114,7 +115,7 @@ function RecentCampaigns() {
                     </td>
                     <td className="actions">
                       {canAnalytics ? (
-                        <Link to={`/admin/campaigns/analytics${qs({ id: c.id, from })}`}>Analytics</Link>
+                        <Link to={`/admin/campaigns/analytics${qs({ id: c.id, from })}`}>{t('globals.terms.analytics')}</Link>
                       ) : null}
                     </td>
                   </tr>
@@ -122,7 +123,7 @@ function RecentCampaigns() {
               })}
             </tbody>
           </table>
-        ) : <p className="muted">No campaigns yet.</p>
+        ) : <p className="muted">{t('dashboard.noCampaigns')}</p>
       ) : null}
     </div>
   );
@@ -133,32 +134,32 @@ function SystemInfo() {
   const s = state.data;
   return (
     <div className="box">
-      <h2 style={{ marginTop: 0 }}>System</h2>
+      <h2 style={{ marginTop: 0 }}>{t('globals.terms.system')}</h2>
       {s ? (
         <>
           <dl className="sys-list">
-            <div><dt>Uptime</dt><dd>{s.uptime}</dd></div>
-            <div><dt>App memory</dt><dd>{num(s.app_mem_mb)} MB</dd></div>
+            <div><dt>{t('dashboard.uptime')}</dt><dd>{s.uptime}</dd></div>
+            <div><dt>{t('dashboard.appMemory')}</dt><dd>{num(s.app_mem_mb)} MB</dd></div>
             {s.has_host_mem ? (
               <div>
-                <dt>System memory</dt>
+                <dt>{t('dashboard.systemMemory')}</dt>
                 <dd>{num(s.mem_used_mb)} / {num(s.mem_total_mb)} MB</dd>
                 <meter min="0" max="100" value={s.mem_pct} optimum="30" low="70" high="90" title={`${s.mem_pct}%`} />
               </div>
             ) : null}
             {s.has_load ? (
               <div>
-                <dt>CPU load</dt>
+                <dt>{t('dashboard.cpuLoad')}</dt>
                 <dd>{s.load1} / {s.load5} / {s.load15}</dd>
                 <meter min="0" max="100" value={s.load_pct} optimum="30" low="70" high="90" title={`${s.load_pct}%`} />
               </div>
             ) : null}
-            <div><dt>CPU cores</dt><dd>{s.num_cpu}</dd></div>
+            <div><dt>{t('dashboard.cpuCores')}</dt><dd>{s.num_cpu}</dd></div>
           </dl>
           {s.cache_slow_queries ? (
             <Notice>
-              Slow queries are cached. Some counts may lag behind.{' '}
-              <a href="https://listmonk.app/docs/maintenance/performance/" target="_blank" rel="noopener noreferrer">Learn more</a>
+              {t('globals.messages.slowQueriesCached')}{' '}
+              <a href="https://listmonk.app/docs/maintenance/performance/" target="_blank" rel="noopener noreferrer">{t('globals.buttons.learnMore')}</a>
             </Notice>
           ) : null}
         </>
@@ -168,12 +169,12 @@ function SystemInfo() {
 }
 
 export function Dashboard() {
-  const today = new Date().toLocaleDateString(undefined, {
+  const today = new Date().toLocaleDateString(locale, {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
   return (
     <>
-      <PageHead title="Dashboard" />
+      <PageHead title={t('globals.terms.dashboard')} />
       <p className="muted" style={{ marginTop: '-0.5rem' }}>{today}</p>
       <div className="stack">
         <Counts />

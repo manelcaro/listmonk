@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t, ts } from '../../i18n.js';
 import { confirmAction } from '../../ui.jsx';
 import { Num, PASSWORD_HELP, Text } from './common.jsx';
 
@@ -21,7 +22,7 @@ function MessengerItem({ ctx, item, n }) {
   const p = (key) => ['messengers', n, key];
 
   function remove() {
-    if (!confirmAction(`Remove messenger #${n + 1}?`)) return;
+    if (!confirmAction(ts('settings.messengers.confirmRemove', { num: n + 1 }))) return;
     ctx.set('messengers', ctx.form.messengers.filter((_, i) => i !== n));
   }
 
@@ -33,40 +34,40 @@ function MessengerItem({ ctx, item, n }) {
         <span className="row" onClick={(e) => e.stopPropagation()} role="presentation">
           <label className="check-field">
             <input type="checkbox" checked={Boolean(item.enabled)} onChange={(e) => ctx.set(p('enabled'), e.target.checked)} />
-            <span>Enabled</span>
+            <span>{t('globals.terms.enabled')}</span>
           </label>
-          <button type="button" className="danger small" onClick={remove}>Delete</button>
+          <button type="button" className="danger small" onClick={remove}>{t('globals.buttons.delete')}</button>
         </span>
       </summary>
 
-      <h4>Messenger</h4>
-      <Text ctx={ctx} path={p('name')} label="Name" maxLength={200} placeholder="mymessenger" help="eg: my-sms. Alphanumeric / dash." />
+      <h4>{t('globals.terms.messenger')}</h4>
+      <Text ctx={ctx} path={p('name')} label={t('globals.fields.name')} maxLength={200} placeholder="mymessenger" help={t('settings.messengers.nameHelp')} />
       <Text
         ctx={ctx}
         path={p('root_url')}
-        label="URL"
+        label={t('globals.terms.url')}
         type="url"
         pattern="https?://.*"
         maxLength={200}
         placeholder="https://postback.messenger.net/path"
-        help="Root URL of the Postback server."
+        help={t('settings.messengers.urlHelp')}
       />
       <div className="grid two">
-        <Text ctx={ctx} path={p('username')} label="Username" maxLength={200} />
-        <Text ctx={ctx} path={p('password')} label="Password" type="password" maxLength={200} placeholder={PASSWORD_HELP} help={PASSWORD_HELP} />
+        <Text ctx={ctx} path={p('username')} label={t('globals.fields.username')} maxLength={200} />
+        <Text ctx={ctx} path={p('password')} label={t('globals.fields.password')} type="password" maxLength={200} placeholder={PASSWORD_HELP} help={PASSWORD_HELP} />
       </div>
 
-      <h4>Connection</h4>
+      <h4>{t('globals.terms.connection')}</h4>
       <div className="grid">
-        <Num ctx={ctx} path={p('max_conns')} label="Max. connections" min={1} max={65535} placeholder="25" help="Maximum concurrent connections to the server." />
-        <Num ctx={ctx} path={p('max_msg_retries')} label="Retries" min={1} max={1000} placeholder="2" help="Number of times to retry when a message fails." />
+        <Num ctx={ctx} path={p('max_conns')} label={t('globals.fields.maxConns')} min={1} max={65535} placeholder="25" help={t('settings.mailserver.maxConnsHelp')} />
+        <Num ctx={ctx} path={p('max_msg_retries')} label={t('globals.fields.retries')} min={1} max={1000} placeholder="2" help={t('settings.mailserver.retriesHelp')} />
         <Text
           ctx={ctx}
           path={p('timeout')}
-          label="Request timeout"
+          label={t('settings.messengers.requestTimeout')}
           maxLength={10}
           placeholder="5s"
-          help="Time to wait for the postback server to respond (s for second, m for minute)."
+          help={t('settings.messengers.requestTimeoutHelp')}
         />
       </div>
     </details>
@@ -77,9 +78,9 @@ export function MessengersTab({ ctx }) {
   const items = ctx.form.messengers || [];
   return (
     <>
-      <p className="muted">Postback messengers send campaign messages to an external HTTP server (SMS, push notifications and other channels).</p>
+      <p className="muted">{t('settings.messengers.description')}</p>
       {items.map((item, n) => <MessengerItem key={item._key} ctx={ctx} item={item} n={n} />)}
-      <button type="button" onClick={() => ctx.set('messengers', [...items, newMessenger()])}>Add messenger</button>
+      <button type="button" onClick={() => ctx.set('messengers', [...items, newMessenger()])}>{t('settings.messengers.add')}</button>
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, download, qs } from '../api.js';
+import { t, tc, ts } from '../i18n.js';
 import {
   Field, Notice, PageHead, confirmAction, useAction, useLoad, useToast,
 } from '../ui.jsx';
@@ -27,27 +28,27 @@ function Subscribers() {
   const [result, setResult] = useState('');
 
   async function run() {
-    const label = type === 'orphan' ? 'orphan subscribers (not in any list)' : 'blocklisted subscribers';
-    if (!confirmAction(`Delete all ${label}? This cannot be undone.`)) return;
+    const label = (type === 'orphan' ? t('maintenance.orphanSubscribers') : t('maintenance.blocklistedSubscribers')).toLowerCase();
+    if (!confirmAction(ts('maintenance.confirmDeleteAll', { name: label }))) return;
     const out = await act.run(() => api(`/api/maintenance/subscribers/${type}`, { method: 'DELETE' }));
     if (out === undefined) return;
-    const msg = `Deleted ${out?.count ?? 0} ${label}.`;
+    const msg = ts('maintenance.deletedCount', { num: out?.count ?? 0, name: label });
     setResult(msg);
     toast(msg);
   }
 
   return (
     <section className="box settings-box">
-      <h3>Subscribers</h3>
+      <h3>{t('globals.terms.subscribers')}</h3>
       <div className="maint-row">
-        <Field label="Data" help="Orphan subscribers are not subscribed to any list.">
+        <Field label={t('globals.fields.data')} help={t('maintenance.orphanSubscribersHelp')}>
           <select value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="orphan">Orphan subscribers</option>
-            <option value="blocklisted">Blocklisted subscribers</option>
+            <option value="orphan">{t('maintenance.orphanSubscribers')}</option>
+            <option value="blocklisted">{t('maintenance.blocklistedSubscribers')}</option>
           </select>
         </Field>
         <div className="actions">
-          <button type="button" className="danger" disabled={act.busy} onClick={run}>{act.busy ? 'Deleting' : 'Delete'}</button>
+          <button type="button" className="danger" disabled={act.busy} onClick={run}>{act.busy ? t('globals.buttons.deleting') : t('globals.buttons.delete')}</button>
         </div>
       </div>
       <Notice error={act.error} />
@@ -64,29 +65,29 @@ function Subscriptions() {
 
   async function run() {
     if (!date) return;
-    if (!confirmAction(`Delete unconfirmed opt-in subscriptions older than ${date}? This cannot be undone.`)) return;
+    if (!confirmAction(ts('maintenance.confirmDeleteOptins', { date }))) return;
     const path = `/api/maintenance/subscriptions/unconfirmed${qs({ before_date: toRFC3339(date) })}`;
     const out = await act.run(() => api(path, { method: 'DELETE' }));
     if (out === undefined) return;
-    const msg = `Deleted ${out?.count ?? 0} unconfirmed subscriptions.`;
+    const msg = ts('maintenance.deletedOptins', { num: out?.count ?? 0 });
     setResult(msg);
     toast(msg);
   }
 
   return (
     <section className="box settings-box">
-      <h3>Subscriptions</h3>
+      <h3>{tc('globals.terms.subscriptions', 2)}</h3>
       <div className="maint-row">
-        <Field label="Data">
+        <Field label={t('globals.fields.data')}>
           <select value="optin" disabled>
-            <option value="optin">Unconfirmed double opt-in subscriptions</option>
+            <option value="optin">{t('maintenance.maintenance.unconfirmedOptins')}</option>
           </select>
         </Field>
-        <Field label="Older than">
+        <Field label={t('globals.fields.olderThan')}>
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <div className="actions">
-          <button type="button" className="danger" disabled={act.busy || !date} onClick={run}>{act.busy ? 'Deleting' : 'Delete'}</button>
+          <button type="button" className="danger" disabled={act.busy || !date} onClick={run}>{act.busy ? t('globals.buttons.deleting') : t('globals.buttons.delete')}</button>
         </div>
       </div>
       <Notice error={act.error} />
@@ -95,7 +96,7 @@ function Subscriptions() {
   );
 }
 
-const ANALYTICS = { all: 'All analytics', views: 'Campaign views', clicks: 'Link clicks' };
+const analyticsNames = () => ({ all: t('maintenance.allAnalytics'), views: t('dashboard.campaignViews'), clicks: t('dashboard.linkClicks') });
 
 function Analytics() {
   const toast = useToast();
@@ -109,11 +110,11 @@ function Analytics() {
 
   async function remove() {
     if (!date) return;
-    if (!confirmAction(`Delete ${ANALYTICS[type].toLowerCase()} older than ${date}? This cannot be undone.`)) return;
+    if (!confirmAction(ts('maintenance.confirmDeleteOlder', { name: analyticsNames()[type].toLowerCase(), date }))) return;
     const path = `/api/maintenance/analytics/${type}${qs({ before_date: toRFC3339(date) })}`;
     const out = await del.run(() => api(path, { method: 'DELETE' }));
     if (out === undefined) return;
-    const msg = `Deleted ${ANALYTICS[type].toLowerCase()} older than ${date}.`;
+    const msg = ts('maintenance.deletedOlder', { name: analyticsNames()[type].toLowerCase(), date });
     setResult(msg);
     toast(msg);
   }
@@ -125,41 +126,41 @@ function Analytics() {
       await download(path, {}, `campaign_${expType}.csv`);
       return true;
     });
-    if (out) toast('Export downloaded.');
+    if (out) toast(t('maintenance.exportDownloaded'));
   }
 
   return (
     <section className="box settings-box">
-      <h3>Analytics</h3>
+      <h3>{t('globals.terms.analytics')}</h3>
       <div className="maint-row">
-        <Field label="Data">
+        <Field label={t('globals.fields.data')}>
           <select value={type} onChange={(e) => setType(e.target.value)}>
-            {Object.entries(ANALYTICS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(analyticsNames()).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
-        <Field label="Older than">
+        <Field label={t('globals.fields.olderThan')}>
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <div className="actions">
-          <button type="button" className="danger" disabled={del.busy || !date} onClick={remove}>{del.busy ? 'Deleting' : 'Delete'}</button>
+          <button type="button" className="danger" disabled={del.busy || !date} onClick={remove}>{del.busy ? t('globals.buttons.deleting') : t('globals.buttons.delete')}</button>
         </div>
       </div>
       <Notice error={del.error} />
       <Result text={result} />
 
-      <h4>Export</h4>
+      <h4>{t('globals.buttons.export')}</h4>
       <div className="maint-row">
-        <Field label="Data">
+        <Field label={t('globals.fields.data')}>
           <select value={expType} onChange={(e) => setExpType(e.target.value)}>
-            <option value="views">Campaign views</option>
-            <option value="clicks">Link clicks</option>
+            <option value="views">{t('dashboard.campaignViews')}</option>
+            <option value="clicks">{t('dashboard.linkClicks')}</option>
           </select>
         </Field>
-        <Field label="From date">
+        <Field label={t('maintenance.fromDate')}>
           <input type="date" required value={expDate} onChange={(e) => setExpDate(e.target.value)} />
         </Field>
         <div className="actions">
-          <button type="button" disabled={exp.busy || !expDate} onClick={exportCSV}>{exp.busy ? 'Exporting' : 'Export CSV'}</button>
+          <button type="button" disabled={exp.busy || !expDate} onClick={exportCSV}>{exp.busy ? t('maintenance.exporting') : t('globals.buttons.exportCsv')}</button>
         </div>
       </div>
       <Notice error={exp.error} />
@@ -186,12 +187,12 @@ function Database() {
     const out = await save.run(() => api('/api/settings/maintenance.db', { method: 'PUT', body: form }));
     if (out === undefined) return;
     if (out && out.needs_restart) {
-      toast('Settings saved. Pause the running campaigns and reload the app to apply them.');
+      toast(t('maintenance.savedNeedsRestart'));
     } else {
       setRestarting(true);
       const ok = await awaitRestart();
       setRestarting(false);
-      toast(ok ? 'Settings saved.' : 'Settings saved, but the app did not answer after the restart.', ok ? 'ok' : 'error');
+      toast(ok ? t('settings.page.saved') : t('settings.page.savedNoAnswer'), ok ? 'ok' : 'error');
     }
     settings.reload();
     reloadSession();
@@ -200,10 +201,10 @@ function Database() {
   const busy = save.busy || restarting;
   return (
     <form className="box settings-box" onSubmit={onSubmit}>
-      <h3>Database</h3>
-      <h4>VACUUM</h4>
+      <h3>{t('globals.terms.database')}</h3>
+      <h4>{t('maintenance.database.vacuum')}</h4>
       <p className="muted small">
-        Periodically run VACUUM ANALYZE on the database to reclaim space and refresh the query planner statistics.
+        {t('maintenance.vacuumIntro')}
       </p>
       {settings.error ? <Notice error={settings.error} /> : null}
       {form ? (
@@ -211,9 +212,9 @@ function Database() {
           <div className="maint-row">
             <label className="check-field">
               <input type="checkbox" checked={form.vacuum} onChange={(e) => setForm((f) => ({ ...f, vacuum: e.target.checked }))} />
-              <span>Enabled</span>
+              <span>{t('globals.terms.enabled')}</span>
             </label>
-            <Field label="Cron interval">
+            <Field label={t('settings.maintenance.cron')}>
               <input
                 placeholder="0 2 * * *"
                 pattern="((\*|[0-9,\-\/]+)\s+){4}(\*|[0-9,\-\/]+)"
@@ -224,7 +225,7 @@ function Database() {
               />
             </Field>
             <div className="actions">
-              <button type="submit" disabled={busy}>{restarting ? 'Restarting' : (save.busy ? 'Saving' : 'Save')}</button>
+              <button type="submit" disabled={busy}>{restarting ? t('globals.buttons.restarting') : (save.busy ? t('globals.buttons.saving') : t('globals.buttons.save'))}</button>
             </div>
           </div>
         </fieldset>
@@ -241,9 +242,9 @@ export function Maintenance() {
 
   return (
     <>
-      <PageHead title="Maintenance" />
+      <PageHead title={t('globals.terms.maintenance')} />
       <p className="muted">
-        Free up database space by deleting unused data. These actions are permanent and cannot be undone.
+        {t('maintenance.intro')}
       </p>
       {canMaintain ? (
         <>
@@ -251,7 +252,7 @@ export function Maintenance() {
           <Subscriptions />
           <Analytics />
         </>
-      ) : <Notice error="Maintenance needs the settings:maintain permission." />}
+      ) : <Notice error={ts('globals.messages.permissionDenied', { name: 'settings:maintain' })} />}
       {canDB ? <Database /> : null}
     </>
   );

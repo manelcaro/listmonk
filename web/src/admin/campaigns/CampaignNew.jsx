@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api.js';
 import { Notice, PageHead, useAction, useToast } from '../../ui.jsx';
+import { t, ts } from '../../i18n.js';
 import { useSession } from '../session.jsx';
 import {
   CampaignFields, buildPayload, defaultTemplate, formFrom, templatesOf, useCampaignRefs,
@@ -61,7 +62,7 @@ export function CampaignNew() {
       });
     });
     if (out) {
-      toast(`Created ${out.name}.`);
+      toast(ts('globals.messages.created', { name: out.name }));
       navigate(`/admin/campaigns/${out.id}/content`);
     }
   }
@@ -69,16 +70,16 @@ export function CampaignNew() {
   if (!can('campaigns:manage', 'campaigns:manage_all')) {
     return (
       <>
-        <PageHead title="New campaign" />
-        <Notice error="You do not have permission to create campaigns." />
+        <PageHead title={t('campaigns.newCampaign')} />
+        <Notice error={t('campaigns.noPermissionCreate')} />
       </>
     );
   }
 
   return (
     <>
-      <PageHead title="New campaign">
-        <Link to="/admin/campaigns">All campaigns</Link>
+      <PageHead title={t('campaigns.newCampaign')}>
+        <Link to="/admin/campaigns">{t('menu.allCampaigns')}</Link>
       </PageHead>
       <Notice error={refs.error} />
       <form onSubmit={submit}>
@@ -92,9 +93,9 @@ export function CampaignNew() {
         />
         <Notice error={action.error} />
         <div className="row end" style={{ marginTop: '1rem' }}>
-          <button type="submit" disabled={action.busy || !form.lists.length}>{action.busy ? 'Creating' : 'Continue'}</button>
+          <button type="submit" disabled={action.busy || !form.lists.length}>{action.busy ? t('campaigns.creating') : t('globals.buttons.continue')}</button>
         </div>
-        {!form.lists.length ? <p className="muted small right">Choose at least one list.</p> : null}
+        {!form.lists.length ? <p className="muted small right">{t('campaigns.chooseList')}</p> : null}
       </form>
     </>
   );

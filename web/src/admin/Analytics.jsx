@@ -4,18 +4,20 @@ import { api, asRows, qs } from '../api.js';
 import {
   Check, Field, Loading, Notice, PageHead, Pager, Table, Tabs, formatDate, useLoad,
 } from '../ui.jsx';
+import { t, tc, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
 import {
   COLORS, DonutChart, LineChart, LinksTable, groupPoints, isoDaysAgo, nowISO, num, parseTime, sumPoints,
 } from './lists/charts.jsx';
 
 const ACTIVITY_PER_PAGE = 20;
-const PRESETS = [
-  { label: '24 hours', hours: 24 },
-  { label: '7 days', days: 7 },
-  { label: '30 days', days: 30 },
-  { label: '6 months', months: 6 },
-  { label: '12 months', months: 12 },
+// A function, so the labels are translated at render time and not when the module loads.
+const presets = () => [
+  { label: t('analytics.preset24Hours'), hours: 24 },
+  { label: t('analytics.preset7Days'), days: 7 },
+  { label: t('analytics.preset30Days'), days: 30 },
+  { label: t('analytics.preset6Months'), months: 6 },
+  { label: t('analytics.preset12Months'), months: 12 },
 ];
 
 function presetRange(p) {
@@ -69,7 +71,7 @@ function ItemPicker({ resource, items, onChange }) {
   useEffect(() => {
     if (!open) return undefined;
     let alive = true;
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const data = await api(`/api/${resource}${qs({
           query: q.trim(), order_by: 'created_at', order: 'desc', per_page: 10, no_body: resource === 'campaigns' ? 'true' : '',
@@ -87,7 +89,7 @@ function ItemPicker({ resource, items, onChange }) {
     }, 250);
     return () => {
       alive = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [q, open, resource]);
 
@@ -104,7 +106,7 @@ function ItemPicker({ resource, items, onChange }) {
           {items.map((i) => (
             <span key={i.id} className="chip">
               #{i.id}: {i.name}
-              <button type="button" className="link" aria-label={`Remove ${i.name}`} onClick={() => onChange(items.filter((x) => x.id !== i.id))}>×</button>
+              <button type="button" className="link" aria-label={ts('globals.buttons.removeNamed', { name: i.name })} onClick={() => onChange(items.filter((x) => x.id !== i.id))}>×</button>
             </span>
           ))}
         </div>
@@ -112,8 +114,8 @@ function ItemPicker({ resource, items, onChange }) {
       <input
         type="search"
         value={q}
-        placeholder={resource === 'campaigns' ? 'Search campaigns' : 'Search lists'}
-        aria-label={resource === 'campaigns' ? 'Search campaigns' : 'Search lists'}
+        placeholder={resource === 'campaigns' ? t('analytics.searchCampaigns') : t('lists.searchLists')}
+        aria-label={resource === 'campaigns' ? t('analytics.searchCampaigns') : t('lists.searchLists')}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -181,7 +183,7 @@ function useAnalytics(resource, ids, from, to, interval, specs) {
       const errors = {};
       results.forEach((r, i) => {
         if (r.status === 'fulfilled') data[specs[i].key] = r.value || [];
-        else errors[specs[i].key] = r.reason?.message || 'Error';
+        else errors[specs[i].key] = r.reason?.message || t('globals.terms.error');
       });
       setState({ loading: false, data, errors });
     });
@@ -241,7 +243,7 @@ function ChartBox({
           <LineChart series={series} interval={interval} />
           <DonutChart slices={slices} />
         </div>
-      ) : !error ? <p className="muted">No data for this period.</p> : null}
+      ) : !error ? <p className="muted">{t('analytics.noData')}</p> : null}
     </div>
   );
 }
@@ -284,21 +286,21 @@ function StatsView({
     />
   );
 
-  if (state.loading && !Object.keys(state.data).length) return <p className="muted">Loading.</p>;
+  if (state.loading && !Object.keys(state.data).length) return <p className="muted">{t('globals.messages.loading')}</p>;
   return (
     <div className="stack">
-      {isLists ? box('subscriptions', 'Subscriptions', {
-        extraRows: state.data.unsubscriptions, extraLabel: 'Unsubscribed', error: state.errors.subscriptions || state.errors.unsubscriptions,
+      {isLists ? box('subscriptions', tc('globals.terms.subscriptions', 2), {
+        extraRows: state.data.unsubscriptions, extraLabel: t('globals.terms.unsubscribed'), error: state.errors.subscriptions || state.errors.unsubscriptions,
       }) : null}
       {canCampaignCharts ? (
         <>
-          {box('views', 'Views')}
-          {showUnique ? box('unique_views', 'Views (unique)', { sentPct: !isLists }) : null}
-          {box('clicks', 'Clicks')}
-          {showUnique ? box('unique_clicks', 'Clicks (unique)', { sentPct: !isLists }) : null}
-          {box('bounces', 'Bounces', { sentPct: !isLists })}
+          {box('views', t('globals.terms.views'))}
+          {showUnique ? box('unique_views', t('analytics.viewsUnique'), { sentPct: !isLists }) : null}
+          {box('clicks', t('globals.terms.clicks'))}
+          {showUnique ? box('unique_clicks', t('analytics.clicksUnique'), { sentPct: !isLists }) : null}
+          {box('bounces', t('globals.terms.bounces'), { sentPct: !isLists })}
           <div className="box">
-            <h3 style={{ marginTop: 0 }}>Links</h3>
+            <h3 style={{ marginTop: 0 }}>{t('globals.terms.links')}</h3>
             <Notice error={state.errors.links} />
             {!state.errors.links ? <LinksTable links={state.data.links} /> : null}
           </div>
@@ -322,7 +324,7 @@ function ActivityView({
   const subscriberColumns = [
     {
       key: 'email',
-      label: 'Subscriber',
+      label: t('globals.terms.subscriber'),
       render: (r) => (
         <div>
           <button type="button" className="link" onClick={() => onParams({ subscriber_id: r.id, page: '' })}>{r.email}</button>
@@ -330,18 +332,18 @@ function ActivityView({
         </div>
       ),
     },
-    { key: 'views', label: 'Views', className: 'num', render: (r) => num(r.views) },
-    { key: 'clicks', label: 'Clicks', className: 'num', render: (r) => num(r.clicks) },
-    { key: 'last_activity', label: 'Last activity', render: (r) => formatDate(r.last_activity) },
+    { key: 'views', label: t('globals.terms.views'), className: 'num', render: (r) => num(r.views) },
+    { key: 'clicks', label: t('globals.terms.clicks'), className: 'num', render: (r) => num(r.clicks) },
+    { key: 'last_activity', label: t('analytics.lastActivity'), render: (r) => formatDate(r.last_activity) },
     {
-      key: 'actions', label: '', className: 'actions', render: (r) => <Link to={`/admin/subscribers/${r.id}`}>Subscriber</Link>,
+      key: 'actions', label: '', className: 'actions', render: (r) => <Link to={`/admin/subscribers/${r.id}`}>{t('globals.terms.subscriber')}</Link>,
     },
   ];
   const eventColumns = [
-    { key: 'type', label: 'Activity', render: (e) => (e.type === 'click' || e.type === 'clicks' ? 'Click' : e.type === 'view' || e.type === 'views' ? 'View' : e.type) },
+    { key: 'type', label: t('globals.terms.activity'), render: (e) => (e.type === 'click' || e.type === 'clicks' ? t('analytics.eventClick') : e.type === 'view' || e.type === 'views' ? t('globals.buttons.view') : e.type) },
     {
       key: 'campaign',
-      label: 'Campaign',
+      label: t('globals.terms.campaign'),
       render: (e) => (
         <div>
           <Link to={`/admin/campaigns/${e.campaign_id}`}>{e.campaign}</Link>
@@ -351,33 +353,33 @@ function ActivityView({
     },
     {
       key: 'url',
-      label: 'URL',
+      label: t('globals.terms.url'),
       className: 'link-url',
       render: (e) => (e.url ? <a href={e.url} target="_blank" rel="noopener noreferrer">{e.url}</a> : '—'),
     },
-    { key: 'created_at', label: 'Date', render: (e) => formatDate(e.created_at) },
+    { key: 'created_at', label: t('analytics.date'), render: (e) => formatDate(e.created_at) },
   ];
 
   return (
     <div className="stack">
       {!config?.privacy?.individual_tracking ? (
-        <Notice>Individual subscriber tracking is disabled. Activity per subscriber is not recorded.</Notice>
+        <Notice>{t('analytics.individualTrackingDisabled')}</Notice>
       ) : null}
       {subscriberId ? (
         <div className="row">
-          <button type="button" className="secondary small" onClick={() => onParams({ subscriber_id: '', page: '' })}>Back</button>
-          <span>Activity of <Link to={`/admin/subscribers/${subscriberId}`}>subscriber #{subscriberId}</Link></span>
+          <button type="button" className="secondary small" onClick={() => onParams({ subscriber_id: '', page: '' })}>{t('globals.buttons.back')}</button>
+          <span>{t('analytics.activityOf')} <Link to={`/admin/subscribers/${subscriberId}`}>{ts('analytics.subscriberId', { id: subscriberId })}</Link></span>
         </div>
       ) : null}
       <div className="box">
-        <h3 style={{ marginTop: 0 }}>Activity</h3>
+        <h3 style={{ marginTop: 0 }}>{t('globals.terms.activity')}</h3>
         <Loading state={state} />
         {state.data ? (
           <Table
             rows={rows}
             columns={subscriberId ? eventColumns : subscriberColumns}
             rowKey={subscriberId ? (e) => `${e.campaign_id}-${e.type}-${e.created_at}-${e.url}` : undefined}
-            empty="No activity for this period."
+            empty={t('analytics.noActivity')}
           />
         ) : null}
         <Pager page={page} perPage={ACTIVITY_PER_PAGE} total={total} onPage={(p) => onParams({ page: p > 1 ? p : '' })} />
@@ -441,19 +443,19 @@ function AnalyticsPage({ resource }) {
 
   return (
     <>
-      <PageHead title={resource === 'lists' ? 'List analytics' : 'Campaign analytics'}>
-        <Link to={resource === 'lists' ? '/admin/lists' : '/admin/campaigns'}>{resource === 'lists' ? 'All lists' : 'All campaigns'}</Link>
+      <PageHead title={resource === 'lists' ? t('analytics.listAnalytics') : t('analytics.campaignAnalytics')}>
+        <Link to={resource === 'lists' ? '/admin/lists' : '/admin/campaigns'}>{resource === 'lists' ? t('menu.allLists') : t('menu.allCampaigns')}</Link>
       </PageHead>
 
       <form className="box" onSubmit={(e) => { e.preventDefault(); apply({}); }}>
         <div className="analytics-form">
-          <Field label={resource === 'lists' ? 'Lists' : 'Campaigns'}>
+          <Field label={resource === 'lists' ? t('globals.terms.lists') : t('globals.terms.campaigns')}>
             <ItemPicker resource={resource} items={draft.items} onChange={(items) => setDraft((d) => ({ ...d, items }))} />
           </Field>
           <div className="field">
-            <span>Range <span className="muted small">{rangeLabel(draft.from, draft.to)}</span></span>
+            <span>{t('globals.terms.range')} <span className="muted small">{rangeLabel(draft.from, draft.to)}</span></span>
             <div className="range-presets">
-              {PRESETS.map((p) => (
+              {presets().map((p) => (
                 <button
                   key={p.label}
                   type="button"
@@ -469,32 +471,32 @@ function AnalyticsPage({ resource }) {
               ))}
             </div>
             <div className="dates">
-              <label className="small">From
+              <label className="small">{t('globals.fields.fromDate')}
                 <input type="datetime-local" value={toLocalInput(draft.from)} onChange={(e) => setDraft((d) => ({ ...d, from: fromLocalInput(e.target.value) }))} required />
               </label>
-              <label className="small">To
+              <label className="small">{t('globals.fields.toDate')}
                 <input type="datetime-local" value={toLocalInput(draft.to)} min={toLocalInput(draft.from)} onChange={(e) => setDraft((d) => ({ ...d, to: fromLocalInput(e.target.value) }))} required />
               </label>
             </div>
             {config?.privacy?.disable_tracking ? (
-              <p className="small" style={{ color: 'var(--warn)' }}>E-mail tracking is globally disabled. No new views or clicks are being recorded.</p>
+              <p className="small" style={{ color: 'var(--warn)' }}>{t('analytics.trackingDisabled')}</p>
             ) : null}
             {tab !== 'activity' && canCampaignCharts && config?.privacy?.individual_tracking ? (
-              <Check label="Show unique counts" checked={draft.unique} onChange={(v) => setDraft((d) => ({ ...d, unique: v }))} />
+              <Check label={t('analytics.showUnique')} checked={draft.unique} onChange={(v) => setDraft((d) => ({ ...d, unique: v }))} />
             ) : null}
           </div>
           <div>
             {tab !== 'activity' ? (
-              <Field label="Interval">
+              <Field label={t('globals.fields.interval')}>
                 <select value={draft.interval} onChange={(e) => setDraft((d) => ({ ...d, interval: e.target.value }))}>
-                  <option value="day">Day</option>
-                  <option value="hour">Hour</option>
-                  <option value="week">Week</option>
-                  <option value="month">Month</option>
+                  <option value="day">{tc('globals.terms.day', 1)}</option>
+                  <option value="hour">{tc('globals.terms.hour', 1)}</option>
+                  <option value="week">{tc('globals.terms.week', 1)}</option>
+                  <option value="month">{tc('globals.terms.month', 1)}</option>
                 </select>
               </Field>
             ) : null}
-            <button type="submit" disabled={!draft.items.length || !draft.from || !draft.to}>View</button>
+            <button type="submit" disabled={!draft.items.length || !draft.from || !draft.to}>{t('globals.buttons.view')}</button>
           </div>
         </div>
       </form>
@@ -503,9 +505,9 @@ function AnalyticsPage({ resource }) {
         <div style={{ marginTop: '1rem' }}>
           {canActivity ? (
             <Tabs
-              tabs={[{ id: 'stats', label: 'Stats' }, { id: 'activity', label: 'Activity' }]}
+              tabs={[{ id: 'stats', label: t('globals.terms.stats') }, { id: 'activity', label: t('globals.terms.activity') }]}
               active={tab}
-              onChange={(t) => onParams({ tab: t === 'activity' ? 'activity' : '', subscriber_id: '', page: '' })}
+              onChange={(id) => onParams({ tab: id === 'activity' ? 'activity' : '', subscriber_id: '', page: '' })}
             />
           ) : null}
           {tab === 'activity' ? (
@@ -516,7 +518,7 @@ function AnalyticsPage({ resource }) {
         </div>
       ) : (
         <p className="muted" style={{ marginTop: '1rem' }}>
-          Select one or more {resource === 'lists' ? 'lists' : 'campaigns'} and a date range, then click View.
+          {resource === 'lists' ? t('analytics.selectLists') : t('analytics.selectCampaigns')}
         </p>
       )}
     </>

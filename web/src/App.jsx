@@ -37,8 +37,8 @@ function NotFound() {
 function AdminNotFound() {
   return (
     <>
-      <PageHead title="Not found" />
-      <p>The page does not exist.</p>
+      <PageHead title={t('globals.terms.notFound')} />
+      <p>{t('public.pageNotFound')}</p>
     </>
   );
 }

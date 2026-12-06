@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import {
   Field, Modal, Notice, PageHead, Tag, useAction, useToast,
 } from '../ui.jsx';
+import { t, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
 import './settings.css';
 
@@ -18,21 +19,21 @@ function EmailDialog({ onClose }) {
   }
 
   return (
-    <Modal title="Change e-mail" onClose={onClose}>
+    <Modal title={t('users.changeEmail')} onClose={onClose}>
       {sent ? (
         <>
-          <p className="notice">Click the verification link e-mailed to {email}. Once confirmed, refresh this page.</p>
-          <div className="row end"><button type="button" onClick={onClose}>Close</button></div>
+          <p className="notice">{t('users.emailChangeSent')}</p>
+          <div className="row end"><button type="button" onClick={onClose}>{t('globals.buttons.close')}</button></div>
         </>
       ) : (
         <form onSubmit={onSubmit}>
-          <Field label="New e-mail" help="A verification link is sent to the new address. The e-mail changes once the link is opened.">
+          <Field label={t('users.newEmail')} help={t('users.newEmailHelp')}>
             <input type="email" required maxLength={200} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Notice error={act.error} />
           <div className="row end">
-            <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-            <button type="submit" disabled={act.busy}>{act.busy ? 'Sending' : 'Continue'}</button>
+            <button type="button" className="secondary" onClick={onClose}>{t('globals.buttons.cancel')}</button>
+            <button type="submit" disabled={act.busy}>{act.busy ? t('globals.buttons.sending') : t('globals.buttons.continue')}</button>
           </div>
         </form>
       )}
@@ -68,12 +69,12 @@ function TwoFactor({ profile, onChanged }) {
   async function confirmEnable(e) {
     e.preventDefault();
     if (!/^[0-9]{6}$/.test(code)) {
-      act.setError('Enter the 6-digit code from your authenticator app.');
+      act.setError(t('users.totpCodeHelp'));
       return;
     }
     const out = await act.run(() => api(`/api/users/${profile.id}/twofa`, { method: 'PUT', body: { secret: setup.secret, code } }));
     if (out !== undefined) {
-      toast('Two-factor authentication is on.');
+      toast(t('users.twoFAEnabled'));
       cancel();
       onChanged();
     }
@@ -83,7 +84,7 @@ function TwoFactor({ profile, onChanged }) {
     e.preventDefault();
     const out = await act.run(() => api(`/api/users/${profile.id}/twofa`, { method: 'DELETE', body: { password } }));
     if (out !== undefined) {
-      toast('Two-factor authentication is off.');
+      toast(t('users.twoFADisabled'));
       cancel();
       onChanged();
     }
@@ -92,37 +93,37 @@ function TwoFactor({ profile, onChanged }) {
   async function copySecret() {
     try {
       await navigator.clipboard.writeText(setup.secret);
-      toast('Secret copied.');
+      toast(t('globals.messages.copied'));
     } catch {
-      toast('Could not copy to the clipboard.', 'error');
+      toast(t('globals.messages.copyFailed'), 'error');
     }
   }
 
   return (
     <section className="box settings-box">
       <div className="row">
-        <h3>Two-factor authentication</h3>
-        {enabled ? <Tag kind="ok">On (TOTP)</Tag> : <Tag>Off</Tag>}
+        <h3>{t('users.twoFA')}</h3>
+        {enabled ? <Tag kind="ok">{t('users.twoFAOnTotp')}</Tag> : <Tag>{t('users.twoFAOff')}</Tag>}
         <span className="spacer" />
-        {enabled && !disabling ? <button type="button" className="danger small" onClick={() => setDisabling(true)}>Disable</button> : null}
-        {!enabled && !setup ? <button type="button" className="small" disabled={act.busy} onClick={start}>Enable</button> : null}
+        {enabled && !disabling ? <button type="button" className="danger small" onClick={() => setDisabling(true)}>{t('globals.buttons.disable')}</button> : null}
+        {!enabled && !setup ? <button type="button" className="small" disabled={act.busy} onClick={start}>{t('globals.buttons.enable')}</button> : null}
       </div>
       <p className="muted">
-        {enabled ? 'Your account is protected with TOTP 2FA.' : 'Enable 2FA for additional security when logging into your account.'}
+        {enabled ? ts('users.twoFAEnabledDesc', { type: 'TOTP' }) : t('users.twoFANotEnabled')}
       </p>
 
       {setup ? (
         <div className="qr-box">
-          <img src={`data:image/png;base64,${setup.qr}`} alt="TOTP QR code" />
+          <img src={`data:image/png;base64,${setup.qr}`} alt={t('users.totpQR')} />
           <form onSubmit={confirmEnable}>
-            <p className="small">Scan the QR code with your authenticator app such as Ente or Google Authenticator and enter the TOTP code below.</p>
-            <Field label="Secret key">
+            <p className="small">{t('users.totpScanQR')}</p>
+            <Field label={t('globals.fields.secretKey')}>
               <div className="row nowrap">
                 <span className="secret-code">{setup.secret}</span>
-                <button type="button" className="secondary small" onClick={copySecret}>Copy</button>
+                <button type="button" className="secondary small" onClick={copySecret}>{t('globals.buttons.copy')}</button>
               </div>
             </Field>
-            <Field label="TOTP code" help="Enter the 6-digit code from your authenticator app">
+            <Field label={t('users.totpCode')} help={t('users.totpCodeHelp')}>
               <input
                 required
                 inputMode="numeric"
@@ -135,8 +136,8 @@ function TwoFactor({ profile, onChanged }) {
               />
             </Field>
             <div className="row">
-              <button type="submit" disabled={act.busy}>Enable</button>
-              <button type="button" className="secondary" onClick={cancel}>Cancel</button>
+              <button type="submit" disabled={act.busy}>{t('globals.buttons.enable')}</button>
+              <button type="button" className="secondary" onClick={cancel}>{t('globals.buttons.cancel')}</button>
             </div>
           </form>
         </div>
@@ -144,12 +145,12 @@ function TwoFactor({ profile, onChanged }) {
 
       {disabling ? (
         <form onSubmit={confirmDisable}>
-          <Field label="Password" help="Enter your password to turn off two-factor authentication.">
+          <Field label={t('globals.fields.password')} help={t('users.twoFADisablePassword')}>
             <input type="password" required minLength={8} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <div className="row">
-            <button type="submit" className="danger" disabled={act.busy}>Disable</button>
-            <button type="button" className="secondary" onClick={cancel}>Cancel</button>
+            <button type="submit" className="danger" disabled={act.busy}>{t('globals.buttons.disable')}</button>
+            <button type="button" className="secondary" onClick={cancel}>{t('globals.buttons.cancel')}</button>
           </div>
         </form>
       ) : null}
@@ -180,7 +181,7 @@ export function Profile() {
     const body = { name: name.trim() };
     if (password) {
       if (password !== password2) {
-        save.setError("Passwords don't match");
+        save.setError(t('users.passwordMismatch'));
         return;
       }
       body.password = password;
@@ -189,13 +190,13 @@ export function Profile() {
     if (out === undefined) return;
     setPassword('');
     setPassword2('');
-    toast(password ? 'Profile and password updated. Your other sessions were logged out.' : 'Profile updated.');
+    toast(password ? t('users.profilePasswordUpdated') : t('users.profileUpdated'));
     reload();
   }
 
   return (
     <>
-      <PageHead title="Profile">
+      <PageHead title={t('globals.terms.profile')}>
         {profile.user_role?.name ? <Tag kind="info">{profile.user_role.name}</Tag> : null}
         {profile.list_role?.name ? <Tag>{profile.list_role.name}</Tag> : null}
       </PageHead>
@@ -205,24 +206,24 @@ export function Profile() {
           <form className="box settings-box" onSubmit={onSubmit}>
             <h3>@{profile.username}</h3>
             {!isAPI ? (
-              <Field label="E-mail">
+              <Field label={t('globals.fields.email')}>
                 <div className="row nowrap">
                   <input type="email" disabled value={profile.email || ''} />
                   {profile.password_login ? (
-                    <button type="button" className="secondary" onClick={() => setEmailOpen(true)}>Change</button>
+                    <button type="button" className="secondary" onClick={() => setEmailOpen(true)}>{t('globals.buttons.change')}</button>
                   ) : null}
                 </div>
               </Field>
             ) : null}
-            <Field label="Name">
+            <Field label={t('globals.fields.name')}>
               <input maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             {profile.password_login ? (
               <div className="grid two">
-                <Field label="New password" help="Minimum 8 characters. Leave empty to keep the current password.">
+                <Field label={t('globals.fields.newPassword')} help={t('users.passwordMinKeep')}>
                   <input type="password" minLength={8} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
                 </Field>
-                <Field label="Repeat password">
+                <Field label={t('globals.fields.passwordRepeat')}>
                   <input
                     type="password"
                     minLength={8}
@@ -235,11 +236,11 @@ export function Profile() {
                 </Field>
               </div>
             ) : (
-              <p className="muted small">Password login is disabled for this account.</p>
+              <p className="muted small">{t('users.passwordLoginDisabled')}</p>
             )}
             <Notice error={save.error} />
             <div className="row end">
-              <button type="submit" disabled={save.busy}>{save.busy ? 'Saving' : 'Save'}</button>
+              <button type="submit" disabled={save.busy}>{save.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button>
             </div>
           </form>
         </div>

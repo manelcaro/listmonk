@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, asRows, qs } from '../api.js';
 import { Loading, Notice, PageHead, Pager, Table, confirmAction, formatDate, useAction, useLoad, useToast } from '../ui.jsx';
+import { t, tc, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
 import { BounceMetaModal, SortHeader, StatusTag } from './subscribers/common.jsx';
 
@@ -74,33 +75,35 @@ export function Bounces() {
   };
 
   const onDeleteSelected = () => {
-    const what = allMatching ? `all ${total} bounce(s) matching the current filters` : `${count} bounce(s)`;
-    if (!confirmAction(`Delete ${what}? This cannot be undone.`)) return;
+    const message = allMatching
+      ? ts('bounces.confirmDeleteMatching', { num: total })
+      : tc('bounces.confirmDeleteSelected', count);
+    if (!confirmAction(message)) return;
     run(async () => {
       const q = allMatching ? { all: true, ...filterParams() } : { id: ids };
       await api(`/api/bounces${qs(q)}`, { method: 'DELETE' });
-      afterBulk(`${count} bounce(s) deleted.`);
+      afterBulk(tc('bounces.deletedCount', count));
     });
   };
 
   const onBlocklistSelected = () => {
     const subCount = new Set(rows.filter((b) => selected.has(b.id)).map((b) => b.subscriber_id)).size;
-    const what = allMatching
-      ? 'all subscribers with bounces matching the current filters'
-      : `${subCount} subscriber(s) of the selected bounces`;
-    if (!confirmAction(`Blocklist ${what}? They are unsubscribed from all lists.`)) return;
+    const message = allMatching
+      ? t('bounces.confirmBlocklistMatching')
+      : tc('bounces.confirmBlocklistSelected', subCount);
+    if (!confirmAction(message)) return;
     run(async () => {
       const q = allMatching ? filterParams() : { id: ids };
       await api(`/api/bounces/blocklist${qs(q)}`, { method: 'PUT' });
-      afterBulk('Bounced subscribers blocklisted.');
+      afterBulk(t('bounces.blocklisted'));
     });
   };
 
   const onDeleteOne = (b) => {
-    if (!confirmAction(`Delete the bounce #${b.id} of ${b.email}?`)) return;
+    if (!confirmAction(ts('bounces.confirmDeleteOne', { id: b.id, email: b.email }))) return;
     run(async () => {
       await api(`/api/bounces/${b.id}`, { method: 'DELETE' });
-      toast(`Bounce #${b.id} deleted.`);
+      toast(ts('bounces.deletedOne', { id: b.id }));
       state.reload();
     });
   };
@@ -108,8 +111,8 @@ export function Bounces() {
   if (!canRead) {
     return (
       <>
-        <PageHead title="Bounces" />
-        <Notice error="You do not have permission to view bounces." />
+        <PageHead title={t('globals.terms.bounces')} />
+        <Notice error={t('bounces.noPermission')} />
       </>
     );
   }
@@ -122,7 +125,7 @@ export function Bounces() {
   const columns = [
     {
       key: 'email',
-      label: sort('E-mail', 'email'),
+      label: sort(t('globals.fields.email'), 'email'),
       render: (b) => (
         <>
           {canSubs && b.subscriber_id ? (
@@ -135,41 +138,41 @@ export function Bounces() {
     },
     {
       key: 'campaign',
-      label: sort('Campaign', 'campaign_name'),
+      label: sort(t('globals.terms.campaign'), 'campaign_name'),
       render: (b) => {
         const c = parseCampaign(b.campaign);
         if (!c?.id) return <span className="muted">-</span>;
         return (
           <>
             <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link>{' '}
-            <button type="button" className="link small" title={`Filter by ${c.name}`} onClick={() => setFilter({ campaign_id: c.id })}>Filter</button>
+            <button type="button" className="link small" title={ts('globals.messages.filterBy', { name: c.name })} onClick={() => setFilter({ campaign_id: c.id })}>{t('globals.buttons.filter')}</button>
           </>
         );
       },
     },
     {
       key: 'source',
-      label: sort('Source', 'source'),
-      render: (b) => <button type="button" className="link" title={`Filter by ${b.source}`} onClick={() => setFilter({ source: b.source })}>{b.source}</button>,
+      label: sort(t('globals.fields.source'), 'source'),
+      render: (b) => <button type="button" className="link" title={ts('globals.messages.filterBy', { name: b.source })} onClick={() => setFilter({ source: b.source })}>{b.source}</button>,
     },
     {
       key: 'type',
-      label: sort('Type', 'type'),
+      label: sort(t('globals.fields.type'), 'type'),
       render: (b) => (
-        <button type="button" className="link" title={`Filter by ${b.type}`} onClick={() => setFilter({ type: b.type })}>
+        <button type="button" className="link" title={ts('globals.messages.filterBy', { name: b.type })} onClick={() => setFilter({ type: b.type })}>
           <StatusTag status={b.type} />
         </button>
       ),
     },
-    { key: 'created_at', label: sort('Created', 'created_at'), render: (b) => formatDate(b.created_at) },
+    { key: 'created_at', label: sort(t('globals.fields.createdAt'), 'created_at'), render: (b) => formatDate(b.created_at) },
     {
       key: 'actions',
       label: '',
       className: 'actions',
       render: (b) => (
         <>
-          <button type="button" className="small secondary" onClick={() => setMeta(b)}>View</button>{' '}
-          {canManage ? <button type="button" className="small danger" disabled={busy} onClick={() => onDeleteOne(b)}>Delete</button> : null}
+          <button type="button" className="small secondary" onClick={() => setMeta(b)}>{t('globals.buttons.view')}</button>{' '}
+          {canManage ? <button type="button" className="small danger" disabled={busy} onClick={() => onDeleteOne(b)}>{t('globals.buttons.delete')}</button> : null}
         </>
       ),
     },
@@ -177,31 +180,31 @@ export function Bounces() {
 
   return (
     <>
-      <PageHead title={`Bounces${state.data ? ` (${total})` : ''}`}>
-        {canSubs ? <Link to="/admin/subscribers">Subscribers</Link> : null}
+      <PageHead title={`${t('globals.terms.bounces')}${state.data ? ` (${total})` : ''}`}>
+        {canSubs ? <Link to="/admin/subscribers">{t('globals.terms.subscribers')}</Link> : null}
       </PageHead>
 
       <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setFilter({ source: source.trim() }); }}>
-        <select value={filters.type} onChange={(e) => setFilter({ type: e.target.value })} aria-label="Type">
-          <option value="">Any type</option>
-          {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+        <select value={filters.type} onChange={(e) => setFilter({ type: e.target.value })} aria-label={t('globals.fields.type')}>
+          <option value="">{t('bounces.anyType')}</option>
+          {TYPES.map((type) => <option key={type} value={type}>{t(`bounces.${type}`)}</option>)}
         </select>
-        <input list="bounce-sources" value={source} onChange={(e) => setSource(e.target.value)} placeholder="Source" aria-label="Source" />
+        <input list="bounce-sources" value={source} onChange={(e) => setSource(e.target.value)} placeholder={t('globals.fields.source')} aria-label={t('globals.fields.source')} />
         <datalist id="bounce-sources">
           {SOURCES.map((s) => <option key={s} value={s} />)}
         </datalist>
-        <button type="submit">Filter</button>
-        <select value={filters.per_page} onChange={(e) => setFilter({ per_page: e.target.value })} aria-label="Per page">
-          {PER_PAGE.map((n) => <option key={n} value={n}>{n} per page</option>)}
+        <button type="submit">{t('globals.buttons.filter')}</button>
+        <select value={filters.per_page} onChange={(e) => setFilter({ per_page: e.target.value })} aria-label={t('globals.terms.perPage')}>
+          {PER_PAGE.map((n) => <option key={n} value={n}>{ts('globals.terms.numPerPage', { num: n })}</option>)}
         </select>
-        {hasFilters ? <button type="button" className="link" onClick={() => setFilter({ source: '', type: '', campaign_id: '' })}>Clear filters</button> : null}
+        {hasFilters ? <button type="button" className="link" onClick={() => setFilter({ source: '', type: '', campaign_id: '' })}>{t('globals.buttons.clearFilters')}</button> : null}
       </form>
 
       {hasFilters ? (
         <div className="filters-active">
-          {filters.type ? <FilterChip label={`Type: ${filters.type}`} onClear={() => setFilter({ type: '' })} /> : null}
-          {filters.source ? <FilterChip label={`Source: ${filters.source}`} onClear={() => setFilter({ source: '' })} /> : null}
-          {filters.campaign_id ? <FilterChip label={`Campaign #${filters.campaign_id}`} onClear={() => setFilter({ campaign_id: '' })} /> : null}
+          {filters.type ? <FilterChip label={ts('bounces.filterType', { value: filters.type })} onClear={() => setFilter({ type: '' })} /> : null}
+          {filters.source ? <FilterChip label={ts('bounces.filterSource', { value: filters.source })} onClear={() => setFilter({ source: '' })} /> : null}
+          {filters.campaign_id ? <FilterChip label={ts('bounces.filterCampaign', { id: filters.campaign_id })} onClear={() => setFilter({ campaign_id: '' })} /> : null}
         </div>
       ) : null}
 
@@ -210,18 +213,18 @@ export function Bounces() {
 
       {count > 0 ? (
         <div className="bulk-bar">
-          <strong>{allMatching ? `All ${total} matching bounces selected.` : `${selected.size} selected.`}</strong>
+          <strong>{allMatching ? ts('bounces.allSelected', { num: total }) : ts('globals.messages.numSelected', { num: selected.size })}</strong>
           {!allMatching && total > rows.length && selected.size === rows.length ? (
-            <button type="button" className="link" onClick={() => setAllMatching(true)}>Select all {total} matching the filters</button>
+            <button type="button" className="link" onClick={() => setAllMatching(true)}>{ts('bounces.selectAllMatching', { num: total })}</button>
           ) : null}
           <span className="spacer" />
           {canManage ? (
             <>
-              <button type="button" className="small secondary" disabled={busy} onClick={onBlocklistSelected}>Blocklist subscribers</button>
-              <button type="button" className="small danger" disabled={busy} onClick={onDeleteSelected}>Delete {count}</button>
+              <button type="button" className="small secondary" disabled={busy} onClick={onBlocklistSelected}>{t('bounces.blocklistSubscribers')}</button>
+              <button type="button" className="small danger" disabled={busy} onClick={onDeleteSelected}>{ts('bounces.deleteCount', { num: count })}</button>
             </>
           ) : null}
-          <button type="button" className="small link" onClick={clearSelection}>Clear selection</button>
+          <button type="button" className="small link" onClick={clearSelection}>{t('globals.buttons.clearSelection')}</button>
         </div>
       ) : null}
 
@@ -232,14 +235,14 @@ export function Bounces() {
             columns={columns}
             selected={canManage ? selected : undefined}
             onSelect={(s) => { setSelected(s); setAllMatching(false); }}
-            empty="No bounces found."
+            empty={t('bounces.empty')}
           />
           <Pager page={filters.page} perPage={state.data.per_page || filters.per_page} total={total} onPage={(p) => setFilter({ page: p })} />
         </>
       ) : null}
 
       {meta ? (
-        <BounceMetaModal id={meta.id} title={`Bounce #${meta.id}: ${meta.email} (${meta.type}, ${meta.source})`} onClose={() => setMeta(null)} />
+        <BounceMetaModal id={meta.id} title={ts('bounces.metaTitle', { id: meta.id, email: meta.email, type: meta.type, source: meta.source })} onClose={() => setMeta(null)} />
       ) : null}
     </>
   );
@@ -249,7 +252,7 @@ function FilterChip({ label, onClear }) {
   return (
     <span className="tag">
       {label}
-      <button type="button" className="link" aria-label={`Remove filter ${label}`} onClick={onClear}>×</button>
+      <button type="button" className="link" aria-label={ts('bounces.removeFilter', { label })} onClick={onClear}>×</button>
     </span>
   );
 }

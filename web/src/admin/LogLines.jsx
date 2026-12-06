@@ -1,4 +1,5 @@
 import { forwardRef } from 'react';
+import { t } from '../i18n.js';
 import './settings.css';
 
 // 2021/05/01 00:00:00.000000 init.go:99: reading config: config.toml
@@ -11,7 +12,7 @@ export function splitLine(l) {
 }
 
 // Log lines with the time, the source file and the message styled apart.
-export const LogLines = forwardRef(function LogLines({ lines, className = '', empty = 'No log lines.' }, ref) {
+export const LogLines = forwardRef(function LogLines({ lines, className = '', empty }, ref) {
   return (
     <div className={`log ${className}`} ref={ref}>
       {lines.length ? lines.map((line, i) => {
@@ -23,7 +24,7 @@ export const LogLines = forwardRef(function LogLines({ lines, className = '', em
             <span>{l.message}</span>
           </div>
         );
-      }) : <span className="muted">{empty}</span>}
+      }) : <span className="muted">{empty ?? t('logs.empty')}</span>}
     </div>
   );
 });

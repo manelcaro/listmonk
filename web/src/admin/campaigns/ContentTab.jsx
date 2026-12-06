@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { api } from '../../api.js';
+import { t, ts } from '../../i18n.js';
 import {
   Check, Field, HtmlFrame, confirmAction, useToast,
 } from '../../ui.jsx';
@@ -32,7 +33,7 @@ export function ContentTab({
   async function changeFormat(to) {
     const from = type;
     if (to === from) return;
-    if ((form.body || '').trim() && !confirmAction('Switching the format converts the content and can lose formatting. Continue?')) return;
+    if ((form.body || '').trim() && !confirmAction(t('editor.confirmSwitchFormat'))) return;
     setConverting(true);
     try {
       let body;
@@ -63,12 +64,12 @@ export function ContentTab({
 
   async function importVisualTemplate() {
     if (!visualTpl) return;
-    if ((form.body || '').trim() && !confirmAction('Replace the current content with the template?')) return;
+    if ((form.body || '').trim() && !confirmAction(t('globals.messages.confirmOverwriteContent'))) return;
     try {
-      const t = await api(`/api/templates/${visualTpl}`);
-      set({ body: t.body || '', body_source: t.body_source || null });
+      const tpl = await api(`/api/templates/${visualTpl}`);
+      set({ body: tpl.body || '', body_source: tpl.body_source || null });
       onReloadBuilder();
-      toast(`Imported ${t.name}.`);
+      toast(ts('campaigns.contentImported', { name: tpl.name }));
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -93,7 +94,7 @@ export function ContentTab({
       />
     );
   } else if (visual && !editable && !form.body_source) {
-    editor = <HtmlFrame html={form.body} title="Content" />;
+    editor = <HtmlFrame html={form.body} title={t('globals.fields.content')} />;
   } else if (visual && !editable) {
     editor = <EmailBuilder key={builderKey} initialSource={form.body_source} readOnly />;
   } else if (visual) {
@@ -111,7 +112,7 @@ export function ContentTab({
       <>
         {editable && type !== 'plain' ? (
           <div className="row" style={{ marginBottom: '0.4rem' }}>
-            <button type="button" className="secondary small" onClick={insertImage}>Insert image</button>
+            <button type="button" className="secondary small" onClick={insertImage}>{t('editor.insertImage')}</button>
           </div>
         ) : null}
         <textarea
@@ -120,7 +121,7 @@ export function ContentTab({
           value={form.body}
           spellCheck={type === 'plain'}
           disabled={!editable}
-          aria-label="Content"
+          aria-label={t('globals.fields.content')}
           onChange={(e) => set({ body: e.target.value })}
         />
       </>
@@ -130,53 +131,53 @@ export function ContentTab({
   return (
     <>
       <div className="content-bar">
-        <Field label="Format">
+        <Field label={t('globals.fields.format')}>
           <select value={type} disabled={!editable || converting} onChange={(e) => changeFormat(e.target.value)}>
-            {FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+            {FORMATS.map((f) => <option key={f.value} value={f.value}>{t(`editor.contentType.${f.value}`)}</option>)}
           </select>
         </Field>
         {!visual ? (
-          <Field label="Template">
+          <Field label={t('globals.terms.template')}>
             <select
               value={form.template_id ?? ''}
               disabled={!editable}
               onChange={(e) => set({ template_id: e.target.value ? Number(e.target.value) : null })}
             >
-              {!form.template_id ? <option value="">None</option> : null}
-              {templatesOf(templates, 'campaign').map((t) => (
-                <option key={t.id} value={t.id}>{t.name}{t.is_default ? ' (default)' : ''}</option>
+              {!form.template_id ? <option value="">{t('globals.terms.none')}</option> : null}
+              {templatesOf(templates, 'campaign').map((tp) => (
+                <option key={tp.id} value={tp.id}>{tp.name}{tp.is_default ? ` (${t('globals.terms.default')})` : ''}</option>
               ))}
             </select>
           </Field>
         ) : (
           <>
-            <Field label="Visual template">
+            <Field label={t('campaigns.visualTemplate')}>
               <select value={visualTpl} disabled={!editable} onChange={(e) => setVisualTpl(e.target.value)}>
-                <option value="">None</option>
-                {templatesOf(templates, 'campaign_visual').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                <option value="">{t('globals.terms.none')}</option>
+                {templatesOf(templates, 'campaign_visual').map((tp) => <option key={tp.id} value={tp.id}>{tp.name}</option>)}
               </select>
             </Field>
-            <button type="button" className="secondary" disabled={!editable || !visualTpl} onClick={importVisualTemplate}>Import</button>
+            <button type="button" className="secondary" disabled={!editable || !visualTpl} onClick={importVisualTemplate}>{t('globals.terms.import')}</button>
           </>
         )}
         <span className="spacer" />
-        <a className="small" href="https://listmonk.app/docs/templating/#template-expressions" target="_blank" rel="noopener noreferrer">Template expressions</a>
+        <a className="small" href="https://listmonk.app/docs/templating/#template-expressions" target="_blank" rel="noopener noreferrer">{t('campaigns.contentTemplateExpressions')}</a>
       </div>
 
-      {converting ? <p className="muted">Converting the content.</p> : editor}
+      {converting ? <p className="muted">{t('campaigns.contentConverting')}</p> : editor}
 
       {editable && type !== 'plain' ? (
         <div className="box" style={{ marginTop: '1rem' }}>
           <Check
-            label="Add a plain text alternative to the HTML message"
+            label={t('campaigns.addAltText')}
             checked={form.altbody !== null}
             onChange={(on) => {
               if (on) set({ altbody: htmlToText(form.body || '') });
-              else if (confirmAction('Remove the plain text alternative?')) set({ altbody: null });
+              else if (confirmAction(t('campaigns.contentRemoveAlt'))) set({ altbody: null });
             }}
           />
           {form.altbody !== null ? (
-            <textarea rows={10} value={form.altbody} aria-label="Plain text alternative" onChange={(e) => set({ altbody: e.target.value })} />
+            <textarea rows={10} value={form.altbody} aria-label={t('campaigns.addAltText')} onChange={(e) => set({ altbody: e.target.value })} />
           ) : null}
         </div>
       ) : null}

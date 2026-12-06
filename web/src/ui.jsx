@@ -18,7 +18,7 @@ export function useLoad(path) {
       .catch((error) => alive && setState({ loading: false, error: error.message, data: null }));
     return () => { alive = false; };
   }, [path, tick]);
-  const reload = useCallback(() => setTick((t) => t + 1), []);
+  const reload = useCallback(() => setTick((n) => n + 1), []);
   return { ...state, reload };
 }
 
@@ -90,7 +90,7 @@ export function Loading({ state }) {
   return null;
 }
 
-export function Table({ rows, columns, empty = 'No records.', rowKey, selected, onSelect }) {
+export function Table({ rows, columns, empty = t('globals.messages.noRecords'), rowKey, selected, onSelect }) {
   if (!rows.length) return <p className="muted">{empty}</p>;
   const keyOf = (row, i) => (rowKey ? rowKey(row) : row.id ?? row.uuid ?? i);
   const allSelected = selected && rows.every((r, i) => selected.has(keyOf(r, i)));
@@ -105,7 +105,7 @@ export function Table({ rows, columns, empty = 'No records.', rowKey, selected, 
                   type="checkbox"
                   checked={allSelected}
                   onChange={() => onSelect(allSelected ? new Set() : new Set(rows.map(keyOf)))}
-                  aria-label="Select all"
+                  aria-label={t('globals.messages.selectAllRows')}
                 />
               </th>
             ) : null}
@@ -127,7 +127,7 @@ export function Table({ rows, columns, empty = 'No records.', rowKey, selected, 
                         if (next.has(k)) next.delete(k); else next.add(k);
                         onSelect(next);
                       }}
-                      aria-label="Select row"
+                      aria-label={t('globals.messages.selectRow')}
                     />
                   </td>
                 ) : null}
@@ -167,7 +167,7 @@ export function Modal({ title, onClose, children, wide }) {
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-label={title}>
         <header>
           <h2>{title}</h2>
-          <button type="button" className="link" onClick={onClose} aria-label="Close">Close</button>
+          <button type="button" className="link" onClick={onClose} aria-label={t('globals.buttons.close')}>{t('globals.buttons.close')}</button>
         </header>
         {children}
       </div>
@@ -178,16 +178,16 @@ export function Modal({ title, onClose, children, wide }) {
 export function Tabs({ tabs, active, onChange }) {
   return (
     <div className="tabs" role="tablist">
-      {tabs.map((t) => (
+      {tabs.map((tab) => (
         <button
-          key={t.id}
+          key={tab.id}
           type="button"
           role="tab"
-          aria-selected={active === t.id}
-          className={active === t.id ? 'active' : ''}
-          onClick={() => onChange(t.id)}
+          aria-selected={active === tab.id}
+          className={active === tab.id ? 'active' : ''}
+          onClick={() => onChange(tab.id)}
         >
-          {t.label}
+          {tab.label}
         </button>
       ))}
     </div>
@@ -214,7 +214,7 @@ export function Check({ label, checked, onChange, ...rest }) {
 }
 
 // Renders a full HTML document (a composed message) isolated from the page styles.
-export function HtmlFrame({ html, title = 'Preview', className = 'frame', autoHeight }) {
+export function HtmlFrame({ html, title = t('globals.buttons.preview'), className = 'frame', autoHeight }) {
   const ref = useRef(null);
   const onLoad = () => {
     if (!autoHeight || !ref.current) return;

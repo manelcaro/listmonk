@@ -4,6 +4,7 @@ import { api, asRows, qs } from '../api.js';
 import {
   Check, Field, Loading, Modal, Notice, PageHead, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast,
 } from '../ui.jsx';
+import { t, ts, tc } from '../i18n.js';
 import { useSession } from './session.jsx';
 import './settings.css';
 
@@ -52,8 +53,8 @@ export function Users() {
   };
 
   const filterName = (key, value) => {
-    if (key === 'type') return value === 'api' ? 'API' : 'User';
-    if (key === 'status') return value;
+    if (key === 'type') return value === 'api' ? t('users.type.api') : t('users.type.user');
+    if (key === 'status') return t(`globals.terms.${value}`);
     if (key === 'user_role_id') return all.find((u) => String(u.user_role?.id) === value)?.user_role?.name || `#${value}`;
     return all.find((u) => String(u.list_role?.id) === value)?.list_role?.name || `#${value}`;
   };
@@ -66,10 +67,10 @@ export function Users() {
   );
 
   async function deleteOne(u) {
-    if (!confirmAction(`Delete the user "${u.username}"?`)) return;
+    if (!confirmAction(ts('globals.messages.confirmDeleteNamed', { name: u.username }))) return;
     const ok = await del.run(() => api(`/api/users/${u.id}`, { method: 'DELETE' }));
     if (ok !== undefined) {
-      toast(`Deleted ${u.username}.`);
+      toast(ts('globals.messages.deleted', { name: u.username }));
       setSelected(new Set());
       state.reload();
     }
@@ -77,10 +78,10 @@ export function Users() {
 
   async function deleteSelected() {
     const ids = [...selected];
-    if (!ids.length || !confirmAction(`Delete ${ids.length} user(s)?`)) return;
+    if (!ids.length || !confirmAction(ts('globals.messages.confirmDelete', { num: ids.length, name: tc('globals.terms.user', ids.length) }))) return;
     const ok = await del.run(() => api(`/api/users${qs({ id: ids })}`, { method: 'DELETE' }));
     if (ok !== undefined) {
-      toast(`Deleted ${ids.length} user(s).`);
+      toast(ts('globals.messages.deletedCount', { name: t('globals.terms.users'), num: ids.length }));
       setSelected(new Set());
       state.reload();
     }
@@ -93,35 +94,35 @@ export function Users() {
   const columns = [
     {
       key: 'username',
-      label: sortLabel('username', 'Username'),
+      label: sortLabel('username', t('globals.fields.username')),
       render: (u) => (
         <>
           {canManage ? <Link to={`/admin/users/${u.id}`}>{u.username}</Link> : <span>{u.username}</span>}{' '}
-          {u.type === 'api' ? <button type="button" className="link" onClick={() => setFilter('type', 'api')}><Tag kind="info">API</Tag></button> : null}
-          {u.status === 'disabled' ? <button type="button" className="link" onClick={() => setFilter('status', 'disabled')}><Tag kind="danger">Disabled</Tag></button> : null}
+          {u.type === 'api' ? <button type="button" className="link" onClick={() => setFilter('type', 'api')}><Tag kind="info">{t('users.type.api')}</Tag></button> : null}
+          {u.status === 'disabled' ? <button type="button" className="link" onClick={() => setFilter('status', 'disabled')}><Tag kind="danger">{t('globals.terms.disabled')}</Tag></button> : null}
           {u.twofa_type === 'totp' ? <Tag kind="ok">2FA</Tag> : null}
           {u.name && u.name !== u.username ? <div className="muted small">{u.name}</div> : null}
         </>
       ),
     },
-    { key: 'email', label: sortLabel('email', 'E-mail'), className: 'muted', render: (u) => u.email || '—' },
+    { key: 'email', label: sortLabel('email', t('globals.fields.email')), className: 'muted', render: (u) => u.email || '—' },
     {
       key: 'user_role',
-      label: 'User role',
+      label: tc('users.userRole', 1),
       render: (u) => (u.user_role?.name ? (
         <button type="button" className="link" onClick={() => setFilter('user_role_id', String(u.user_role.id))}>{u.user_role.name}</button>
       ) : '—'),
     },
     {
       key: 'list_role',
-      label: 'List role',
+      label: tc('users.listRole', 1),
       render: (u) => (u.list_role ? (
         <button type="button" className="link" onClick={() => setFilter('list_role_id', String(u.list_role.id))}>{u.list_role.name}</button>
       ) : <span className="muted">—</span>),
     },
-    { key: 'created_at', label: sortLabel('created_at', 'Created'), render: (u) => formatDate(u.created_at) },
-    { key: 'updated_at', label: sortLabel('updated_at', 'Updated'), render: (u) => formatDate(u.updated_at) },
-    { key: 'loggedin_at', label: sortLabel('loggedin_at', 'Last login'), render: (u) => (u.loggedin_at ? formatDate(u.loggedin_at) : '—') },
+    { key: 'created_at', label: sortLabel('created_at', t('globals.fields.createdAt')), render: (u) => formatDate(u.created_at) },
+    { key: 'updated_at', label: sortLabel('updated_at', t('globals.fields.updatedAt')), render: (u) => formatDate(u.updated_at) },
+    { key: 'loggedin_at', label: sortLabel('loggedin_at', t('globals.fields.lastLogin')), render: (u) => (u.loggedin_at ? formatDate(u.loggedin_at) : '—') },
   ];
   if (canManage) {
     columns.push({
@@ -130,8 +131,8 @@ export function Users() {
       className: 'actions',
       render: (u) => (
         <>
-          <Link to={`/admin/users/${u.id}`}>Edit</Link>
-          <button type="button" className="danger small" disabled={del.busy} onClick={() => deleteOne(u)}>Delete</button>
+          <Link to={`/admin/users/${u.id}`}>{t('globals.buttons.edit')}</Link>
+          <button type="button" className="danger small" disabled={del.busy} onClick={() => deleteOne(u)}>{t('globals.buttons.delete')}</button>
         </>
       ),
     });
@@ -141,30 +142,30 @@ export function Users() {
 
   return (
     <>
-      <PageHead title={`Users (${rows.length})`}>
-        {canManage ? <button type="button" onClick={() => navigate('/admin/users/new')}>New user</button> : null}
+      <PageHead title={`${t('globals.terms.users')} (${rows.length})`}>
+        {canManage ? <button type="button" onClick={() => navigate('/admin/users/new')}>{t('users.newUser')}</button> : null}
       </PageHead>
       <div className="toolbar">
-        <select value={params.get('type') || ''} onChange={(e) => setFilter('type', e.target.value)} aria-label="Type">
-          <option value="">All types</option>
-          <option value="user">User</option>
-          <option value="api">API</option>
+        <select value={params.get('type') || ''} onChange={(e) => setFilter('type', e.target.value)} aria-label={t('globals.fields.type')}>
+          <option value="">{t('globals.terms.allTypes')}</option>
+          <option value="user">{t('users.type.user')}</option>
+          <option value="api">{t('users.type.api')}</option>
         </select>
-        <select value={params.get('status') || ''} onChange={(e) => setFilter('status', e.target.value)} aria-label="Status">
-          <option value="">All statuses</option>
-          <option value="enabled">Enabled</option>
-          <option value="disabled">Disabled</option>
+        <select value={params.get('status') || ''} onChange={(e) => setFilter('status', e.target.value)} aria-label={t('globals.fields.status')}>
+          <option value="">{t('globals.terms.allStatuses')}</option>
+          <option value="enabled">{t('globals.terms.enabled')}</option>
+          <option value="disabled">{t('globals.terms.disabled')}</option>
         </select>
         {active.filter((k) => k.endsWith('role_id')).map((k) => (
           <Tag key={k} kind="info">
-            {k === 'user_role_id' ? 'User role' : 'List role'}: {filterName(k, params.get(k))}{' '}
-            <button type="button" className="link" aria-label="Remove filter" onClick={() => setFilter(k, '')}>×</button>
+            {k === 'user_role_id' ? tc('users.userRole', 1) : tc('users.listRole', 1)}: {filterName(k, params.get(k))}{' '}
+            <button type="button" className="link" aria-label={t('globals.buttons.removeFilter')} onClick={() => setFilter(k, '')}>×</button>
           </Tag>
         ))}
-        {active.length ? <button type="button" className="link" onClick={() => setParams(new URLSearchParams())}>Clear filters</button> : null}
+        {active.length ? <button type="button" className="link" onClick={() => setParams(new URLSearchParams())}>{t('globals.buttons.clearFilters')}</button> : null}
         <span className="spacer" />
         {canManage && selected.size ? (
-          <button type="button" className="danger" disabled={del.busy} onClick={deleteSelected}>Delete {selected.size} selected</button>
+          <button type="button" className="danger" disabled={del.busy} onClick={deleteSelected}>{ts('users.deleteSelected', { num: selected.size })}</button>
         ) : null}
       </div>
       <Loading state={state} />
@@ -174,7 +175,7 @@ export function Users() {
           columns={columns}
           selected={canManage ? selected : undefined}
           onSelect={setSelected}
-          empty="No users."
+          empty={t('globals.messages.emptyState')}
         />
       ) : null}
     </>
@@ -249,7 +250,7 @@ export function User() {
     const f = form;
     const withPassword = f.type !== 'api' && f.password_login;
     if (withPassword && f.password && f.password !== f.password2) {
-      save.setError("Passwords don't match");
+      save.setError(t('users.passwordMismatch'));
       return;
     }
     const body = {
@@ -271,11 +272,11 @@ export function User() {
         setToken({ value: out.password, name: out.name || out.username });
         return;
       }
-      toast(`Created ${out.name || out.username}.`);
+      toast(ts('globals.messages.created', { name: out.name || out.username }));
       navigate(`/admin/users/${out.id}`);
       return;
     }
-    toast(`Updated ${out.name || out.username}.`);
+    toast(ts('globals.messages.updated', { name: out.name || out.username }));
     setForm((cur) => ({ ...cur, password: '', password2: '' }));
     user.reload();
   }
@@ -283,44 +284,44 @@ export function User() {
   async function copyToken() {
     try {
       await navigator.clipboard.writeText(token.value);
-      toast('Token copied.');
+      toast(t('globals.messages.copied'));
     } catch {
-      toast('Could not copy to the clipboard. Select the token and copy it by hand.', 'error');
+      toast(t('users.copyTokenFailed'), 'error');
     }
   }
 
   function closeToken() {
-    toast(`Created ${token.name}.`);
+    toast(ts('globals.messages.created', { name: token.name }));
     setToken(null);
     navigate('/admin/users');
   }
 
-  const title = isNew ? 'New user' : (user.data ? (user.data.name || user.data.username) : 'User');
+  const title = isNew ? t('users.newUser') : (user.data ? (user.data.name || user.data.username) : tc('globals.terms.user', 1));
 
   return (
     <>
       <PageHead title={title}>
-        <Link to="/admin/users">Back to users</Link>
+        <Link to="/admin/users">{t('users.backToUsers')}</Link>
       </PageHead>
       {!isNew ? <Loading state={user} /> : null}
-      {userRoles.error ? <Notice error={`User roles: ${userRoles.error}`} /> : null}
-      {listRoles.error ? <Notice error={`List roles: ${listRoles.error}`} /> : null}
+      {userRoles.error ? <Notice error={`${t('users.userRoles')}: ${userRoles.error}`} /> : null}
+      {listRoles.error ? <Notice error={`${t('users.listRoles')}: ${listRoles.error}`} /> : null}
 
       {form ? (
         <form onSubmit={onSubmit}>
           <fieldset className="plain-fieldset" disabled={!canManage || save.busy}>
             <div className="grid two">
               <section className="box">
-                <h3>Profile</h3>
-                {!isNew && form.status === 'disabled' ? <Tag kind="danger">Disabled</Tag> : null}
-                {!isNew && form.twofa_type === 'totp' ? <Tag kind="ok">2FA on</Tag> : null}
-                <Field label="Type">
+                <h3>{t('globals.terms.profile')}</h3>
+                {!isNew && form.status === 'disabled' ? <Tag kind="danger">{t('globals.terms.disabled')}</Tag> : null}
+                {!isNew && form.twofa_type === 'totp' ? <Tag kind="ok">{t('users.twoFAOn')}</Tag> : null}
+                <Field label={t('globals.fields.type')}>
                   <select value={form.type} onChange={onInput('type')} disabled={!isNew}>
-                    <option value="user">User</option>
-                    <option value="api">API</option>
+                    <option value="user">{t('users.type.user')}</option>
+                    <option value="api">{t('users.type.api')}</option>
                   </select>
                 </Field>
-                <Field label="Username" help="Used with password login. Letters, numbers and _ - . @ only.">
+                <Field label={t('globals.fields.username')} help={t('users.usernameRules')}>
                   <input
                     required
                     minLength={3}
@@ -331,18 +332,18 @@ export function User() {
                     onChange={onInput('username')}
                   />
                 </Field>
-                <Field label="Name">
+                <Field label={t('globals.fields.name')}>
                   <input maxLength={200} value={form.name} onChange={onInput('name')} />
                 </Field>
                 {form.type !== 'api' ? (
-                  <Field label="E-mail">
+                  <Field label={t('globals.fields.email')}>
                     <input type="email" required maxLength={200} value={form.email} onChange={onInput('email')} />
                   </Field>
                 ) : null}
-                <Field label="Status">
+                <Field label={t('globals.fields.status')}>
                   <select value={form.status} onChange={onInput('status')}>
-                    <option value="enabled">Enabled</option>
-                    <option value="disabled">Disabled</option>
+                    <option value="enabled">{t('globals.terms.enabled')}</option>
+                    <option value="disabled">{t('globals.terms.disabled')}</option>
                   </select>
                 </Field>
               </section>
@@ -350,9 +351,9 @@ export function User() {
               <div>
                 {form.type !== 'api' ? (
                   <section className="box settings-box">
-                    <h3>Password</h3>
-                    <Check label="Enable password login" checked={form.password_login} onChange={set('password_login')} />
-                    <Field label="Password" help={isNew ? 'Minimum 8 characters.' : 'Leave empty to keep the current password.'}>
+                    <h3>{t('globals.fields.password')}</h3>
+                    <Check label={t('users.passwordEnable')} checked={form.password_login} onChange={set('password_login')} />
+                    <Field label={t('globals.fields.password')} help={isNew ? t('users.passwordMin') : t('users.passwordKeep')}>
                       <input
                         type="password"
                         minLength={8}
@@ -364,7 +365,7 @@ export function User() {
                         onChange={onInput('password')}
                       />
                     </Field>
-                    <Field label="Repeat password">
+                    <Field label={t('globals.fields.passwordRepeat')}>
                       <input
                         type="password"
                         minLength={8}
@@ -379,51 +380,51 @@ export function User() {
                   </section>
                 ) : (
                   <section className="box settings-box">
-                    <h3>API access</h3>
+                    <h3>{t('users.apiAccess')}</h3>
                     <p className="muted small">
                       {isNew
-                        ? 'An access token is generated when the user is created. It is shown only once.'
-                        : 'The access token was shown once when the user was created. It cannot be shown again.'}
+                        ? t('users.apiTokenNew')
+                        : t('users.apiTokenShown')}
                     </p>
                   </section>
                 )}
 
                 <section className="box settings-box">
-                  <h3>Roles</h3>
-                  <Field label="User role">
+                  <h3>{t('globals.terms.roles')}</h3>
+                  <Field label={tc('users.userRole', 1)}>
                     <select required value={String(form.user_role_id ?? '')} onChange={onInput('user_role_id')}>
                       {!userRoleOpts.length ? <option value="">—</option> : null}
                       {userRoleOpts.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
                     </select>
                   </Field>
-                  <Field label="List role">
+                  <Field label={tc('users.listRole', 1)}>
                     <select value={String(form.list_role_id ?? '')} onChange={onInput('list_role_id')}>
-                      <option value="">— None —</option>
+                      <option value="">— {t('globals.terms.none')} —</option>
                       {listRoleOpts.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
                     </select>
                   </Field>
-                  {!canRoles ? <p className="muted small">The full role lists need the roles:get permission.</p> : null}
+                  {!canRoles ? <p className="muted small">{t('users.rolesGetNeeded')}</p> : null}
                 </section>
               </div>
             </div>
 
             <Notice error={save.error} />
             <div className="row">
-              {!isNew ? <span className="muted small">ID {form.id}</span> : null}
+              {!isNew ? <span className="muted small">{t('globals.fields.id')} {form.id}</span> : null}
               <span className="spacer" />
-              {canManage ? <button type="submit" disabled={save.busy}>{save.busy ? 'Saving' : 'Save'}</button> : null}
+              {canManage ? <button type="submit" disabled={save.busy}>{save.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button> : null}
             </div>
           </fieldset>
         </form>
       ) : null}
 
       {token ? (
-        <Modal title="API user token" onClose={closeToken}>
-          <p className="notice error">Copy the API access token now. It will not be shown again.</p>
+        <Modal title={t('users.apiTokenTitle')} onClose={closeToken}>
+          <p className="notice error">{t('users.apiOneTimeToken')}</p>
           <p className="token-box">{token.value}</p>
           <div className="row end">
-            <button type="button" className="secondary" onClick={copyToken}>Copy</button>
-            <button type="button" onClick={closeToken}>Close</button>
+            <button type="button" className="secondary" onClick={copyToken}>{t('globals.buttons.copy')}</button>
+            <button type="button" onClick={closeToken}>{t('globals.buttons.close')}</button>
           </div>
         </Modal>
       ) : null}

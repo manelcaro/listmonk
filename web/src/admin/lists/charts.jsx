@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
+import { locale, t, ts } from '../../i18n.js';
 import '../lists.css';
 
 export const COLORS = ['#0055d4', '#ffb50d', '#41ac9c', '#ee7d5b', '#7fc7bc', '#3a82d6', '#688ed9', '#ffc43d'];
@@ -6,7 +7,7 @@ export const COLORS = ['#0055d4', '#ffb50d', '#41ac9c', '#ee7d5b', '#7fc7bc', '#
 const STEP = { hour: 3600e3, day: 86400e3, week: 7 * 86400e3 };
 const MAX_BUCKETS = 1500;
 
-export const num = (n) => Number(n || 0).toLocaleString();
+export const num = (n) => Number(n || 0).toLocaleString(locale);
 
 // Date-only strings ("2026-12-01") are local calendar days, not UTC midnight.
 export function parseTime(value) {
@@ -39,8 +40,8 @@ export function sumPoints(points) {
 
 // DATE_TRUNC('month') returns the 1st at midnight in the server time zone. Three days later is
 // inside the same month in every browser time zone.
-function monthKey(t) {
-  const d = new Date(t + 3 * 86400e3);
+function monthKey(ms) {
+  const d = new Date(ms + 3 * 86400e3);
   return d.getFullYear() * 12 + d.getMonth();
 }
 
@@ -57,18 +58,18 @@ function alignSeries(series, interval) {
   if (interval === 'month') {
     const m0 = monthKey(start);
     const base = new Date(start + 3 * 86400e3);
-    indexOf = (t) => monthKey(t) - m0;
+    indexOf = (ms) => monthKey(ms) - m0;
     timeAt = (i) => new Date(base.getFullYear(), base.getMonth() + i, 1).getTime();
   } else {
     const step = STEP[interval] || STEP.day;
-    indexOf = (t) => Math.round((t - start) / step);
+    indexOf = (ms) => Math.round((ms - start) / step);
     timeAt = (i) => start + i * step;
   }
   let n = indexOf(end) + 1;
   if (n > MAX_BUCKETS) {
     const xs = [...new Set(all)].sort((a, b) => a - b);
-    const pos = new Map(xs.map((t, i) => [t, i]));
-    indexOf = (t) => pos.get(t);
+    const pos = new Map(xs.map((ms, i) => [ms, i]));
+    indexOf = (ms) => pos.get(ms);
     timeAt = (i) => xs[i];
     n = xs.length;
   }
@@ -85,11 +86,11 @@ function alignSeries(series, interval) {
   return { xs, rows };
 }
 
-export function formatBucket(t, interval) {
-  const d = new Date(t);
-  if (interval === 'hour') return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  if (interval === 'month') return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+export function formatBucket(ms, interval) {
+  const d = new Date(ms);
+  if (interval === 'hour') return d.toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  if (interval === 'month') return d.toLocaleDateString(locale, { month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
 function niceStep(raw) {
@@ -101,7 +102,7 @@ function niceStep(raw) {
 }
 
 // Multi-series line chart. series: [{label, color, points: [{t, y}], dashed, note}].
-export function LineChart({ series, interval = 'day', height = 220, legend = true, empty = 'No data for this period.' }) {
+export function LineChart({ series, interval = 'day', height = 220, legend = true, empty = t('analytics.noData') }) {
   const { xs, rows } = useMemo(() => alignSeries(series, interval), [series, interval]);
   const [hover, setHover] = useState(null);
 
@@ -156,9 +157,9 @@ export function LineChart({ series, interval = 'day', height = 220, legend = tru
               </g>
             );
           })}
-          {xs.map((t, i) => (
+          {xs.map((ms, i) => (
             <rect
-              key={t}
+              key={ms}
               x={x(i) - slot / 2}
               y={T}
               width={slot}
@@ -232,7 +233,7 @@ export function DonutChart({ slices }) {
           ) : null))}
         </g>
         <text x="70" y="68" textAnchor="middle" className="donut-value">{active ? (active.note ?? num(active.value)) : num(total)}</text>
-        <text x="70" y="84" textAnchor="middle" className="donut-label">{active ? `${(((active.value || 0) / total) * 100).toFixed(1)}% of total` : 'Total'}</text>
+        <text x="70" y="84" textAnchor="middle" className="donut-label">{active ? ts('analytics.chartPctTotal', { pct: (((active.value || 0) / total) * 100).toFixed(1) }) : t('analytics.chartTotal')}</text>
       </svg>
       {active ? <div className="donut-name">{active.label}</div> : null}
     </div>
@@ -242,15 +243,15 @@ export function DonutChart({ slices }) {
 // Link click counts as a table with a proportional bar.
 export function LinksTable({ links }) {
   const rows = links || [];
-  if (!rows.length) return <p className="muted">No link clicks for this period.</p>;
+  if (!rows.length) return <p className="muted">{t('analytics.chartNoLinks')}</p>;
   const max = Math.max(1, ...rows.map((l) => l.count));
   return (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>URL</th>
-            <th className="num">Clicks</th>
+            <th>{t('globals.terms.url')}</th>
+            <th className="num">{t('globals.terms.clicks')}</th>
             <th className="link-bar-col" />
           </tr>
         </thead>

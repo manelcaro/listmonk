@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, asRows, qs } from '../api.js';
+import { t, ts, tc } from '../i18n.js';
 import {
   Field, Loading, Modal, Notice, PageHead, Pager, confirmAction, formatDate, useAction, useLoad, useToast,
 } from '../ui.jsx';
@@ -29,7 +30,7 @@ function Upload({ onDone }) {
     const results = await Promise.all(files.map(async (file) => {
       const body = new FormData();
       body.set('file', file);
-      tags.forEach((t) => body.append('tags', t));
+      tags.forEach((tag) => body.append('tags', tag));
       try {
         await api('/api/media', { method: 'POST', body });
         return '';
@@ -41,7 +42,7 @@ function Upload({ onDone }) {
     const errors = results.filter(Boolean);
     const ok = files.length - errors.length;
     if (errors.length) setError(errors.join('\n'));
-    if (ok) toast(`Uploaded ${ok} file${ok === 1 ? '' : 's'}.`);
+    if (ok) toast(tc('media.uploaded', ok));
     setFiles([]);
     setInputKey((k) => k + 1);
     if (ok) onDone();
@@ -52,9 +53,9 @@ function Upload({ onDone }) {
       <div className="row">
         <input key={inputKey} type="file" multiple onChange={(e) => setFiles([...e.target.files])} style={{ width: 'auto' }} />
         <div style={{ flex: 1, minWidth: '12rem' }}>
-          <TagsInput value={tags} onChange={setTags} placeholder="Tags for the uploaded files (comma separated)" />
+          <TagsInput value={tags} onChange={setTags} placeholder={t('media.tagsPlaceholder')} />
         </div>
-        <button type="submit" disabled={!files.length || busy}>{busy ? 'Uploading' : `Upload${files.length ? ` ${files.length}` : ''}`}</button>
+        <button type="submit" disabled={!files.length || busy}>{busy ? t('media.uploading') : `${t('globals.buttons.upload')}${files.length ? ` ${files.length}` : ''}`}</button>
       </div>
       {error ? <pre className="error small">{error}</pre> : null}
     </form>
@@ -78,12 +79,12 @@ function MediaItem({ m, picking, selected, onPick, onOpen, onDelete, canManage }
       )}
       <strong>{m.filename}</strong>
       <span className="muted">{formatDate(m.created_at)}</span>
-      {m.tags?.length ? <span className="tags">{m.tags.map((t) => <span key={t} className="tag">#{t}</span>)}</span> : null}
+      {m.tags?.length ? <span className="tags">{m.tags.map((tag) => <span key={tag} className="tag">#{tag}</span>)}</span> : null}
       {!picking ? (
         <span className="actions">
-          <button type="button" className="secondary small" onClick={() => copyText(m.url, toast)}>Copy URL</button>
-          {canManage ? <button type="button" className="secondary small" onClick={() => onOpen(m)}>Edit</button> : null}
-          {canManage ? <button type="button" className="danger small" onClick={() => onDelete(m)}>Delete</button> : null}
+          <button type="button" className="secondary small" onClick={() => copyText(m.url, toast)}>{t('media.copyUrl')}</button>
+          {canManage ? <button type="button" className="secondary small" onClick={() => onOpen(m)}>{t('globals.buttons.edit')}</button> : null}
+          {canManage ? <button type="button" className="danger small" onClick={() => onDelete(m)}>{t('globals.buttons.delete')}</button> : null}
         </span>
       ) : null}
     </div>
@@ -100,7 +101,7 @@ function MediaDetails({ media, canManage, onClose, onSaved }) {
     e.preventDefault();
     const out = await action.run(() => api(`/api/media/${media.id}`, { method: 'PUT', body: { tags } }));
     if (out !== undefined) {
-      toast(`Updated ${media.filename}.`);
+      toast(ts('globals.messages.updated', { name: media.filename }));
       onSaved();
     }
   }
@@ -116,17 +117,17 @@ function MediaDetails({ media, canManage, onClose, onSaved }) {
         {' · '}
         {formatDate(media.created_at)}
       </p>
-      <Field label="URL">
+      <Field label={t('globals.terms.url')}>
         <input readOnly value={media.url} onFocus={(e) => e.target.select()} />
       </Field>
       <form onSubmit={save}>
-        <Field label="Tags">
+        <Field label={t('globals.terms.tags')}>
           <TagsInput value={tags} onChange={setTags} disabled={!canManage} />
         </Field>
         <Notice error={action.error} />
         <div className="row end">
-          <button type="button" className="secondary" onClick={() => copyText(media.url, toast)}>Copy URL</button>
-          {canManage ? <button type="submit" disabled={!changed || action.busy}>Save tags</button> : null}
+          <button type="button" className="secondary" onClick={() => copyText(media.url, toast)}>{t('media.copyUrl')}</button>
+          {canManage ? <button type="submit" disabled={!changed || action.busy}>{t('media.saveTags')}</button> : null}
         </div>
       </form>
     </Modal>
@@ -154,10 +155,10 @@ function Gallery({ picking, selectedIds, onPick }) {
   }
 
   async function remove(m) {
-    if (!confirmAction(`Delete ${m.filename}? Campaigns that use it will lose the file.`)) return;
+    if (!confirmAction(ts('media.confirmDelete', { name: m.filename }))) return;
     try {
       await api(`/api/media/${m.id}`, { method: 'DELETE' });
-      toast(`Deleted ${m.filename}.`);
+      toast(ts('globals.messages.deleted', { name: m.filename }));
       reload();
     } catch (err) {
       toast(err.message, 'error');
@@ -168,27 +169,27 @@ function Gallery({ picking, selectedIds, onPick }) {
     <>
       <div className="toolbar">
         <form className="row" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search.trim()); }}>
-          <input placeholder="Search files" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button type="submit" className="secondary">Search</button>
-          {query ? <button type="button" className="link" onClick={() => { setSearch(''); setQuery(''); setPage(1); }}>Clear</button> : null}
+          <input placeholder={t('media.searchFiles')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <button type="submit" className="secondary">{t('globals.buttons.search')}</button>
+          {query ? <button type="button" className="link" onClick={() => { setSearch(''); setQuery(''); setPage(1); }}>{t('globals.buttons.clear')}</button> : null}
         </form>
         <span className="spacer" />
-        {config?.media_provider ? <span className="muted small">Storage: {config.media_provider}</span> : null}
-        {canManage ? <button type="button" className="secondary" onClick={() => setShowUpload((v) => !v)}>{showUpload ? 'Hide upload' : 'Upload'}</button> : null}
+        {config?.media_provider ? <span className="muted small">{ts('media.storage', { provider: config.media_provider })}</span> : null}
+        {canManage ? <button type="button" className="secondary" onClick={() => setShowUpload((v) => !v)}>{showUpload ? t('media.hideUpload') : t('globals.buttons.upload')}</button> : null}
       </div>
       {canManage && showUpload ? <Upload onDone={() => { setPage(1); reload(); }} /> : null}
       <div className="media-layout">
-        <nav className="media-tags-nav" aria-label="Tags">
-          <button type="button" className={`link${!tag ? ' active' : ''}`} onClick={() => { setTag(''); setPage(1); }}>All</button>
-          {asRows(tags.data).map((t) => (
-            <button key={t.tag} type="button" className={`link${tag === t.tag ? ' active' : ''}`} onClick={() => { setTag(t.tag); setPage(1); }}>
-              #{t.tag} <span className="muted">({t.count})</span>
+        <nav className="media-tags-nav" aria-label={t('globals.terms.tags')}>
+          <button type="button" className={`link${!tag ? ' active' : ''}`} onClick={() => { setTag(''); setPage(1); }}>{t('globals.terms.all')}</button>
+          {asRows(tags.data).map((tg) => (
+            <button key={tg.tag} type="button" className={`link${tag === tg.tag ? ' active' : ''}`} onClick={() => { setTag(tg.tag); setPage(1); }}>
+              #{tg.tag} <span className="muted">({tg.count})</span>
             </button>
           ))}
         </nav>
         <div>
           <Loading state={state} />
-          {state.data && !rows.length ? <p className="muted">No files.</p> : null}
+          {state.data && !rows.length ? <p className="muted">{t('media.noFiles')}</p> : null}
           <div className="media-grid">
             {rows.map((m) => (
               <MediaItem
@@ -221,7 +222,7 @@ function Gallery({ picking, selectedIds, onPick }) {
 export function Media() {
   return (
     <>
-      <PageHead title="Media" />
+      <PageHead title={t('globals.terms.media')} />
       <Gallery />
     </>
   );
@@ -241,13 +242,13 @@ export function MediaPicker({ onPick, onClose, multiple }) {
   }
 
   return (
-    <Modal title={multiple ? 'Select media' : 'Select a file'} onClose={onClose} wide>
+    <Modal title={multiple ? t('media.selectMedia') : t('media.selectFile')} onClose={onClose} wide>
       <Gallery picking selectedIds={ids} onPick={pick} />
       {multiple ? (
         <div className="picker-foot">
-          <span className="muted">{chosen.length} selected.</span>
-          <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-          <button type="button" disabled={!chosen.length} onClick={() => onPick(chosen)}>Add selected</button>
+          <span className="muted">{ts('globals.messages.numSelected', { num: chosen.length })}</span>
+          <button type="button" className="secondary" onClick={onClose}>{t('globals.buttons.cancel')}</button>
+          <button type="button" disabled={!chosen.length} onClick={() => onPick(chosen)}>{t('media.addSelected')}</button>
         </div>
       ) : null}
     </Modal>

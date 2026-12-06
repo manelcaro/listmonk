@@ -1,3 +1,4 @@
+import { t } from '../../i18n.js';
 import { Field } from '../../ui.jsx';
 
 export const MASK = '•';
@@ -44,6 +45,11 @@ export function setIn(obj, path, value) {
 export const lines = (s) => (s || '').split('\n').map((v) => v.trim()).filter(Boolean);
 export const commas = (s) => (s || '').split(',').map((v) => v.trim()).filter(Boolean);
 
+// PASSWORD_HELP is the translation key of the hint. Help and placeholder props that carry it render translated,
+// so tabs can pass it as a constant.
+export const PASSWORD_HELP = 'globals.messages.passwordChange';
+const tr = (v) => (v === PASSWORD_HELP ? t(PASSWORD_HELP) : v);
+
 // Inputs bound to a path in the settings form. ctx is { form, set }.
 export function Text({ ctx, path, label, help, type = 'text', ...rest }) {
   const input = (
@@ -54,20 +60,22 @@ export function Text({ ctx, path, label, help, type = 'text', ...rest }) {
       onFocus={type === 'password' ? (e) => e.target.select() : undefined}
       autoComplete={type === 'password' ? 'new-password' : undefined}
       {...rest}
+      placeholder={tr(rest.placeholder)}
     />
   );
-  return label ? <Field label={label} help={help}>{input}</Field> : input;
+  return label ? <Field label={label} help={tr(help)}>{input}</Field> : input;
 }
 
 export function Num({ ctx, path, label, help, ...rest }) {
   const v = getIn(ctx.form, path);
   return (
-    <Field label={label} help={help}>
+    <Field label={label} help={tr(help)}>
       <input
         type="number"
         value={v ?? ''}
         onChange={(e) => ctx.set(path, e.target.value === '' ? 0 : Number(e.target.value))}
         {...rest}
+        placeholder={tr(rest.placeholder)}
       />
     </Field>
   );
@@ -75,15 +83,15 @@ export function Num({ ctx, path, label, help, ...rest }) {
 
 export function Area({ ctx, path, label, help, ...rest }) {
   return (
-    <Field label={label} help={help}>
-      <textarea value={getIn(ctx.form, path) ?? ''} onChange={(e) => ctx.set(path, e.target.value)} {...rest} />
+    <Field label={label} help={tr(help)}>
+      <textarea value={getIn(ctx.form, path) ?? ''} onChange={(e) => ctx.set(path, e.target.value)} {...rest} placeholder={tr(rest.placeholder)} />
     </Field>
   );
 }
 
 export function Select({ ctx, path, label, help, options, ...rest }) {
   return (
-    <Field label={label} help={help}>
+    <Field label={label} help={tr(help)}>
       <select value={getIn(ctx.form, path) ?? ''} onChange={(e) => ctx.set(path, e.target.value)} {...rest}>
         {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>
@@ -104,7 +112,7 @@ export function Switch({ ctx, path, label, help, checked, onChange, ...rest }) {
         />
         <span>{label}</span>
       </label>
-      {help ? <small className="muted">{help}</small> : null}
+      {help ? <small className="muted">{tr(help)}</small> : null}
     </div>
   );
 }
@@ -113,10 +121,8 @@ export function Section({ title, children, help }) {
   return (
     <section className="box settings-box">
       {title ? <h3>{title}</h3> : null}
-      {help ? <p className="muted small">{help}</p> : null}
+      {help ? <p className="muted small">{tr(help)}</p> : null}
       {children}
     </section>
   );
 }
-
-export const PASSWORD_HELP = 'Enter a value to change';

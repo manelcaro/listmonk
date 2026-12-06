@@ -1,8 +1,9 @@
+import { t } from '../../i18n.js';
 import { Area, Num, PASSWORD_HELP, Section, Select, Switch, Text } from './common.jsx';
 
 export const BOUNCE_TYPES = [['soft', 'Soft'], ['hard', 'Hard'], ['complaint', 'Complaint']];
 
-const ACTIONS = [['none', 'None'], ['unsubscribe', 'Unsubscribe'], ['blocklist', 'Blocklist'], ['delete', 'Delete']];
+const actions = () => [['none', t('globals.terms.none')], ['unsubscribe', t('globals.buttons.unsubscribe')], ['blocklist', t('globals.terms.blocklist')], ['delete', t('globals.buttons.delete')]];
 
 function Mailbox({ ctx, n }) {
   const item = ctx.form['bounce.mailboxes'][n];
@@ -10,33 +11,33 @@ function Mailbox({ ctx, n }) {
   const noAuth = item.auth_protocol === 'none';
   return (
     <Section>
-      <Select ctx={ctx} path={p('type')} label="Type" options={[['pop', 'POP']]} />
+      <Select ctx={ctx} path={p('type')} label={t('globals.fields.type')} options={[['pop', 'POP']]} />
       <div className="grid two">
-        <Text ctx={ctx} path={p('host')} label="Host" maxLength={200} placeholder="bounce.yourmailserver.net" help="Mail server's host address." />
-        <Num ctx={ctx} path={p('port')} label="Port" min={1} max={65535} placeholder="995" help="Mail server's port." />
+        <Text ctx={ctx} path={p('host')} label={t('globals.fields.host')} maxLength={200} placeholder="bounce.yourmailserver.net" help={t('settings.bounces.mailboxHostHelp')} />
+        <Num ctx={ctx} path={p('port')} label={t('globals.fields.port')} min={1} max={65535} placeholder="995" help={t('settings.bounces.mailboxPortHelp')} />
       </div>
-      <Select ctx={ctx} path={p('auth_protocol')} label="Auth protocol" options={[['none', 'none'], ['userpass', 'userpass']]} />
+      <Select ctx={ctx} path={p('auth_protocol')} label={t('globals.fields.authProtocol')} options={[['none', 'none'], ['userpass', 'userpass']]} />
       <div className="grid two">
-        <Text ctx={ctx} path={p('username')} label="Username" maxLength={200} placeholder="mysmtp" disabled={noAuth} />
-        <Text ctx={ctx} path={p('password')} label="Password" type="password" maxLength={200} disabled={noAuth} help={PASSWORD_HELP} />
+        <Text ctx={ctx} path={p('username')} label={t('globals.fields.username')} maxLength={200} placeholder="mysmtp" disabled={noAuth} />
+        <Text ctx={ctx} path={p('password')} label={t('globals.fields.password')} type="password" maxLength={200} disabled={noAuth} help={PASSWORD_HELP} />
       </div>
       <div className="grid two">
-        <Switch ctx={ctx} path={p('tls_enabled')} label="TLS" help="TLS/SSL encryption." />
+        <Switch ctx={ctx} path={p('tls_enabled')} label={t('settings.mailserver.tls')} help={t('settings.bounces.mailboxTLSHelp')} />
         <Switch
           ctx={ctx}
           path={p('tls_skip_verify')}
-          label="Skip TLS verification"
+          label={t('settings.mailserver.skipTLS')}
           disabled={!item.tls_enabled}
-          help="Skip hostname check on the TLS certificate."
+          help={t('settings.mailserver.skipTLSHelp')}
         />
       </div>
       <Text
         ctx={ctx}
         path={p('scan_interval')}
-        label="Scan interval"
+        label={t('settings.bounces.scanInterval')}
         maxLength={10}
         placeholder="15m"
-        help="Interval at which the bounce mailbox should be scanned for bounces (s for second, m for minute)."
+        help={t('settings.bounces.scanIntervalHelp')}
       />
     </Section>
   );
@@ -46,7 +47,7 @@ function Webhook({ ctx, keyName, title, children }) {
   const on = Boolean(ctx.form[keyName]?.enabled);
   return (
     <Section title={title}>
-      <Switch ctx={ctx} path={[keyName, 'enabled']} label="Enable" />
+      <Switch ctx={ctx} path={[keyName, 'enabled']} label={t('globals.buttons.enable')} />
       {on ? children : null}
     </Section>
   );
@@ -58,30 +59,30 @@ export function BouncesTab({ ctx }) {
   return (
     <>
       <Section>
-        <Switch ctx={ctx} path="bounce.enabled" label="Enable bounce processing" />
+        <Switch ctx={ctx} path="bounce.enabled" label={t('settings.bounces.enable')} />
       </Section>
 
       {f['bounce.enabled'] ? (
         <>
           <div className="grid">
-            {BOUNCE_TYPES.map(([typ, label]) => (
-              <Section key={typ} title={label}>
+            {BOUNCE_TYPES.map(([typ]) => (
+              <Section key={typ} title={t(`bounces.${typ}`)}>
                 <Num
                   ctx={ctx}
                   path={['bounce.actions', typ, 'count']}
-                  label="Bounce count"
+                  label={t('settings.bounces.count')}
                   min={1}
                   max={1000}
                   placeholder="3"
-                  help="Number of bounces per subscriber"
+                  help={t('settings.bounces.countHelp')}
                 />
-                <Select ctx={ctx} path={['bounce.actions', typ, 'action']} label="Action" options={ACTIONS} />
+                <Select ctx={ctx} path={['bounce.actions', typ, 'action']} label={t('globals.fields.action')} options={actions()} />
               </Section>
             ))}
           </div>
 
           <Section>
-            <Switch ctx={ctx} path={['bounce.mailboxes', 0, 'enabled']} label="Enable bounce mailbox" />
+            <Switch ctx={ctx} path={['bounce.mailboxes', 0, 'enabled']} label={t('settings.bounces.enableMailbox')} />
           </Section>
           {mailboxes[0]?.enabled ? mailboxes.map((m, n) => <Mailbox key={m.uuid || n} ctx={ctx} n={n} />) : null}
 
@@ -89,48 +90,48 @@ export function BouncesTab({ ctx }) {
             <Switch
               ctx={ctx}
               path="bounce.webhooks_enabled"
-              label="Enable bounce webhooks"
-              help={<a href="https://listmonk.app/docs/bounces" target="_blank" rel="noopener noreferrer">Learn more</a>}
+              label={t('settings.bounces.enableWebhooks')}
+              help={<a href="https://listmonk.app/docs/bounces" target="_blank" rel="noopener noreferrer">{t('globals.buttons.learnMore')}</a>}
             />
           </Section>
 
           {f['bounce.webhooks_enabled'] ? (
             <div className="grid two">
               <Webhook ctx={ctx} keyName="bounce.ses" title="SES">
-                <Area ctx={ctx} path={['bounce.ses', 'topic_arns']} label="Allowed SNS topic ARNs" rows={3} help="One per line." />
+                <Area ctx={ctx} path={['bounce.ses', 'topic_arns']} label={t('settings.bounces.sesTopicARNs')} rows={3} help={t('globals.messages.onePerLine')} />
               </Webhook>
               <Webhook ctx={ctx} keyName="bounce.azure" title="Azure ACS">
                 <Text
                   ctx={ctx}
                   path={['bounce.azure', 'shared_secret']}
-                  label="Azure Event Grid Shared Secret"
+                  label={t('settings.bounces.azureSharedSecret')}
                   type="password"
-                  help="Provide the shared secret configured for your Azure Event Grid webhook endpoint."
+                  help={t('settings.bounces.azureSharedSecretHelp')}
                 />
                 <Text
                   ctx={ctx}
                   path={['bounce.azure', 'shared_secret_header']}
-                  label="Azure Shared Secret Header Name"
-                  help="Optional HTTP header name to read the Azure shared secret from. If empty, listmonk uses X-Listmonk-Webhook-Secret."
+                  label={t('settings.bounces.azureSharedSecretHeader')}
+                  help={t('settings.bounces.azureSharedSecretHeaderHelp')}
                 />
               </Webhook>
               <Webhook ctx={ctx} keyName="bounce.sendgrid" title="SendGrid">
-                <Text ctx={ctx} path={['bounce.sendgrid', 'key']} label="SendGrid Key" type="password" help={PASSWORD_HELP} />
+                <Text ctx={ctx} path={['bounce.sendgrid', 'key']} label={t('settings.bounces.sendgridKey')} type="password" help={PASSWORD_HELP} />
               </Webhook>
               <Webhook ctx={ctx} keyName="bounce.postmark" title="Postmark">
                 <Text
                   ctx={ctx}
                   path={['bounce.postmark', 'username']}
-                  label="Postmark Username"
-                  help="Postmark allows you to enable basic authorization for webhooks. Make sure to enter the same credentials here and in your Postmark webhook settings."
+                  label={t('settings.bounces.postmarkUsername')}
+                  help={t('settings.bounces.postmarkUsernameHelp')}
                 />
-                <Text ctx={ctx} path={['bounce.postmark', 'password']} label="Postmark Password" type="password" help={PASSWORD_HELP} />
+                <Text ctx={ctx} path={['bounce.postmark', 'password']} label={t('settings.bounces.postmarkPassword')} type="password" help={PASSWORD_HELP} />
               </Webhook>
               <Webhook ctx={ctx} keyName="bounce.forwardemail" title="Forward Email">
-                <Text ctx={ctx} path={['bounce.forwardemail', 'key']} label="Forward Email Key" type="password" help={PASSWORD_HELP} />
+                <Text ctx={ctx} path={['bounce.forwardemail', 'key']} label={t('settings.bounces.forwardemailKey')} type="password" help={PASSWORD_HELP} />
               </Webhook>
               <Webhook ctx={ctx} keyName="bounce.lettermint" title="Lettermint">
-                <Text ctx={ctx} path={['bounce.lettermint', 'key']} label="Lettermint Webhook Secret" type="password" help={PASSWORD_HELP} />
+                <Text ctx={ctx} path={['bounce.lettermint', 'key']} label={t('settings.bounces.lettermintKey')} type="password" help={PASSWORD_HELP} />
               </Webhook>
             </div>
           ) : null}

@@ -4,14 +4,15 @@ import { api, asRows, qs } from '../api.js';
 import {
   Check, Field, Loading, Notice, PageHead, Table, confirmAction, formatDate, useAction, useLoad, useToast,
 } from '../ui.jsx';
+import { t, ts, tc } from '../i18n.js';
 import { useSession } from './session.jsx';
 import './settings.css';
 
 const SUPER_ADMIN_ROLE_ID = 1;
 
 const KINDS = {
-  user: { api: '/api/roles/users', base: '/admin/users/roles', title: 'User roles', one: 'user role' },
-  list: { api: '/api/roles/lists', base: '/admin/users/roles/lists', title: 'List roles', one: 'list role' },
+  user: { api: '/api/roles/users', base: '/admin/users/roles', title: 'users.userRoles' },
+  list: { api: '/api/roles/lists', base: '/admin/users/roles/lists', title: 'users.listRoles' },
 };
 
 const RISKY = {
@@ -35,23 +36,23 @@ function RolesList({ kind }) {
   }, [act.error, toast]);
 
   async function remove(r) {
-    if (!confirmAction(`Delete the ${k.one} "${r.name}"?`)) return;
+    if (!confirmAction(ts('globals.messages.confirmDeleteNamed', { name: r.name }))) return;
     const ok = await act.run(() => api(`/api/roles/${r.id}`, { method: 'DELETE' }));
     if (ok !== undefined) {
-      toast(`Deleted ${r.name}.`);
+      toast(ts('globals.messages.deleted', { name: r.name }));
       state.reload();
     }
   }
 
   async function clone(r) {
-    const name = window.prompt('Name', `Copy of ${r.name}`);
+    const name = window.prompt(t('globals.fields.name'), ts('globals.messages.copyOf', { name: r.name }));
     if (!name) return;
     const body = kind === 'list'
       ? { name, lists: (r.lists || []).map((l) => ({ id: l.id, permissions: l.permissions || [] })) }
       : { name, permissions: r.permissions || [] };
     const out = await act.run(() => api(k.api, { method: 'POST', body }));
     if (out !== undefined) {
-      toast(`Created ${name}.`);
+      toast(ts('globals.messages.created', { name }));
       state.reload();
     }
   }
@@ -59,19 +60,19 @@ function RolesList({ kind }) {
   const columns = [
     {
       key: 'name',
-      label: 'Role',
+      label: tc('globals.terms.role', 1),
       render: (r) => (
         <Link to={`${k.base}/${r.id}`} style={r.id === SUPER_ADMIN_ROLE_ID ? { fontWeight: 700 } : undefined}>{r.name}</Link>
       ),
     },
     {
       key: 'perms',
-      label: kind === 'list' ? 'Lists' : 'Permissions',
+      label: kind === 'list' ? t('globals.terms.lists') : t('globals.terms.permissions'),
       className: 'muted small',
       render: (r) => (kind === 'list' ? (r.lists || []).map((l) => l.name).join(', ') : `${(r.permissions || []).length}`),
     },
-    { key: 'created_at', label: 'Created', render: (r) => formatDate(r.created_at) },
-    { key: 'updated_at', label: 'Updated', render: (r) => formatDate(r.updated_at) },
+    { key: 'created_at', label: t('globals.fields.createdAt'), render: (r) => formatDate(r.created_at) },
+    { key: 'updated_at', label: t('globals.fields.updatedAt'), render: (r) => formatDate(r.updated_at) },
   ];
   if (canManage) {
     columns.push({
@@ -80,10 +81,10 @@ function RolesList({ kind }) {
       className: 'actions',
       render: (r) => (
         <>
-          <Link to={`${k.base}/${r.id}`}>Edit</Link>
-          <button type="button" className="secondary small" disabled={act.busy} onClick={() => clone(r)}>Clone</button>
+          <Link to={`${k.base}/${r.id}`}>{t('globals.buttons.edit')}</Link>
+          <button type="button" className="secondary small" disabled={act.busy} onClick={() => clone(r)}>{t('globals.buttons.clone')}</button>
           {r.id !== SUPER_ADMIN_ROLE_ID ? (
-            <button type="button" className="danger small" disabled={act.busy} onClick={() => remove(r)}>Delete</button>
+            <button type="button" className="danger small" disabled={act.busy} onClick={() => remove(r)}>{t('globals.buttons.delete')}</button>
           ) : null}
         </>
       ),
@@ -93,17 +94,17 @@ function RolesList({ kind }) {
   const rows = asRows(state.data);
   return (
     <>
-      <PageHead title={`${k.title} (${rows.length})`}>
-        {canManage ? <button type="button" onClick={() => navigate(`${k.base}/new`)}>New</button> : null}
+      <PageHead title={`${t(k.title)} (${rows.length})`}>
+        {canManage ? <button type="button" onClick={() => navigate(`${k.base}/new`)}>{t('globals.buttons.new')}</button> : null}
       </PageHead>
       <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setSearch(query.trim()); }}>
-        <input type="search" placeholder="Search" aria-label="Search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button type="submit" className="secondary">Search</button>
+        <input type="search" placeholder={t('globals.buttons.search')} aria-label={t('globals.buttons.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button type="submit" className="secondary">{t('globals.buttons.search')}</button>
         <span className="spacer" />
-        <Link to={kind === 'list' ? KINDS.user.base : KINDS.list.base}>{kind === 'list' ? 'User roles' : 'List roles'}</Link>
+        <Link to={kind === 'list' ? KINDS.user.base : KINDS.list.base}>{kind === 'list' ? t('users.userRoles') : t('users.listRoles')}</Link>
       </form>
       <Loading state={state} />
-      {state.data ? <Table rows={rows} columns={columns} empty="No roles." /> : null}
+      {state.data ? <Table rows={rows} columns={columns} empty={t('globals.messages.emptyState')} /> : null}
     </>
   );
 }
@@ -137,10 +138,10 @@ function useRole(kind, id) {
 function FormFooter({ isNew, id, disabled, busy }) {
   return (
     <div className="row">
-      {!isNew ? <span className="muted small">ID {id}</span> : null}
-      <a className="small" href="https://listmonk.app/docs/roles-and-permissions" target="_blank" rel="noopener noreferrer">Learn more about roles</a>
+      {!isNew ? <span className="muted small">{t('globals.fields.id')} {id}</span> : null}
+      <a className="small" href="https://listmonk.app/docs/roles-and-permissions" target="_blank" rel="noopener noreferrer">{t('roles.learnMore')}</a>
       <span className="spacer" />
-      {!disabled ? <button type="submit" disabled={busy}>{busy ? 'Saving' : 'Save'}</button> : null}
+      {!disabled ? <button type="submit" disabled={busy}>{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button> : null}
     </div>
   );
 }
@@ -179,7 +180,7 @@ export function UserRole() {
     const body = { name: name.trim(), permissions: allPerms.filter((p) => perms.has(p)) };
     const out = await save.run(() => api(isNew ? KINDS.user.api : `${KINDS.user.api}/${id}`, { method: isNew ? 'POST' : 'PUT', body }));
     if (out === undefined) return;
-    toast(`${isNew ? 'Created' : 'Updated'} ${out.name || body.name}.`);
+    toast(ts(isNew ? 'globals.messages.created' : 'globals.messages.updated', { name: out.name || body.name }));
     reloadSession();
     if (isNew) navigate(KINDS.user.base);
     else all.reload();
@@ -187,34 +188,34 @@ export function UserRole() {
 
   return (
     <>
-      <PageHead title={isNew ? 'New user role' : (role?.name || 'User role')}>
-        <Link to={KINDS.user.base}>Back to user roles</Link>
+      <PageHead title={isNew ? t('users.newUserRole') : (role?.name || tc('users.userRole', 1))}>
+        <Link to={KINDS.user.base}>{t('roles.backToUserRoles')}</Link>
       </PageHead>
       {!isNew ? <Loading state={all} /> : null}
-      {notFound ? <Notice error="The role does not exist." /> : null}
-      {Number(id) === SUPER_ADMIN_ROLE_ID ? <Notice>The Super Admin role has every permission and cannot be edited.</Notice> : null}
+      {notFound ? <Notice error={ts('globals.messages.notFound', { name: tc('globals.terms.role', 1) })} /> : null}
+      {Number(id) === SUPER_ADMIN_ROLE_ID ? <Notice>{t('roles.superAdminLocked')}</Notice> : null}
       {isNew || role ? (
         <form onSubmit={onSubmit}>
           <fieldset className="plain-fieldset" disabled={disabled || save.busy}>
             <section className="box settings-box">
-              <Field label="Name">
+              <Field label={t('globals.fields.name')}>
                 <input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
               <div className="row">
-                <h3>Permissions</h3>
+                <h3>{t('globals.terms.permissions')}</h3>
                 <span className="spacer" />
                 <button
                   type="button"
                   className="secondary small"
                   onClick={() => setPerms(perms.size ? new Set() : new Set(allPerms))}
                 >
-                  Toggle all
+                  {t('roles.toggleAll')}
                 </button>
               </div>
               <div className="table-wrap">
                 <table className="perm-table">
                   <thead>
-                    <tr><th>Group</th><th>Permissions</th></tr>
+                    <tr><th>{t('globals.fields.group')}</th><th>{t('globals.terms.permissions')}</th></tr>
                   </thead>
                   <tbody>
                     {groups.map((g) => (
@@ -228,7 +229,7 @@ export function UserRole() {
                                 {RISKY[p] ? (
                                   <span className="perm-risk">
                                     {p}{' '}
-                                    <a href={RISKY[p]} target="_blank" rel="noopener noreferrer" className="perm-risk" title="High risk permission">(high risk)</a>
+                                    <a href={RISKY[p]} target="_blank" rel="noopener noreferrer" className="perm-risk" title={t('roles.highRiskTitle')}>{t('roles.highRisk')}</a>
                                   </span>
                                 ) : <span>{p}</span>}
                               </label>
@@ -296,7 +297,7 @@ export function ListRole() {
     const body = { name: name.trim(), lists: rows.map((r) => ({ id: r.id, permissions: r.permissions })) };
     const out = await save.run(() => api(isNew ? KINDS.list.api : `${KINDS.list.api}/${id}`, { method: isNew ? 'POST' : 'PUT', body }));
     if (out === undefined) return;
-    toast(`${isNew ? 'Created' : 'Updated'} ${out.name || body.name}.`);
+    toast(ts(isNew ? 'globals.messages.created' : 'globals.messages.updated', { name: out.name || body.name }));
     reloadSession();
     if (isNew) navigate(KINDS.list.base);
     else all.reload();
@@ -304,41 +305,41 @@ export function ListRole() {
 
   return (
     <>
-      <PageHead title={isNew ? 'New list role' : (role?.name || 'List role')}>
-        <Link to={KINDS.list.base}>Back to list roles</Link>
+      <PageHead title={isNew ? t('users.newListRole') : (role?.name || tc('users.listRole', 1))}>
+        <Link to={KINDS.list.base}>{t('roles.backToListRoles')}</Link>
       </PageHead>
       {!isNew ? <Loading state={all} /> : null}
-      {notFound ? <Notice error="The role does not exist." /> : null}
-      {listsState.error ? <Notice error={`Lists: ${listsState.error}`} /> : null}
+      {notFound ? <Notice error={ts('globals.messages.notFound', { name: tc('globals.terms.role', 1) })} /> : null}
+      {listsState.error ? <Notice error={`${t('globals.terms.lists')}: ${listsState.error}`} /> : null}
       {isNew || role ? (
         <form onSubmit={onSubmit}>
           <fieldset className="plain-fieldset" disabled={disabled || save.busy}>
             <section className="box settings-box">
-              <Field label="Name">
+              <Field label={t('globals.fields.name')}>
                 <input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
             </section>
             <section className="box settings-box">
-              <h3>Lists</h3>
+              <h3>{t('globals.terms.lists')}</h3>
               <div className="toolbar">
-                <select aria-label="List" value={curID} disabled={!available.length} onChange={(e) => setCur(e.target.value)}>
-                  {!available.length ? <option value="">No more lists</option> : null}
+                <select aria-label={tc('globals.terms.list', 1)} value={curID} disabled={!available.length} onChange={(e) => setCur(e.target.value)}>
+                  {!available.length ? <option value="">{t('globals.messages.noMoreLists')}</option> : null}
                   {available.map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
                 </select>
-                <button type="button" className="secondary" disabled={!curID} onClick={addList}>Add</button>
+                <button type="button" className="secondary" disabled={!curID} onClick={addList}>{t('globals.buttons.add')}</button>
               </div>
               <Table
                 rows={rows}
-                empty="No lists in this role."
+                empty={t('roles.noListsInRole')}
                 columns={[
-                  { key: 'name', label: 'List', render: (r) => <Link to={`/admin/lists/${r.id}`}>{r.name}</Link> },
+                  { key: 'name', label: tc('globals.terms.list', 1), render: (r) => <Link to={`/admin/lists/${r.id}`}>{r.name}</Link> },
                   {
                     key: 'permissions',
-                    label: 'Permissions',
+                    label: t('globals.terms.permissions'),
                     render: (r) => (
                       <div className="row">
-                        <Check label="View" checked={r.permissions.includes('list:get')} onChange={(on) => togglePerm(r.id, 'list:get', on)} />
-                        <Check label="Manage" checked={r.permissions.includes('list:manage')} onChange={(on) => togglePerm(r.id, 'list:manage', on)} />
+                        <Check label={t('globals.buttons.view')} checked={r.permissions.includes('list:get')} onChange={(on) => togglePerm(r.id, 'list:get', on)} />
+                        <Check label={t('globals.buttons.manage')} checked={r.permissions.includes('list:manage')} onChange={(on) => togglePerm(r.id, 'list:manage', on)} />
                       </div>
                     ),
                   },
@@ -347,7 +348,7 @@ export function ListRole() {
                     label: '',
                     className: 'actions',
                     render: (r) => (
-                      <button type="button" className="danger small" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>Remove</button>
+                      <button type="button" className="danger small" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>{t('globals.buttons.remove')}</button>
                     ),
                   },
                 ]}

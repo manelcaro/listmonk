@@ -1,3 +1,4 @@
+import { t, ts } from '../../i18n.js';
 import { useState } from 'react';
 import { api } from '../../api.js';
 import { Field, confirmAction, useAction, useToast } from '../../ui.jsx';
@@ -52,9 +53,9 @@ export function smtpPayload(item, n) {
     try {
       headers = JSON.parse(raw);
     } catch {
-      throw new Error(`SMTP #${n + 1}: custom headers are not valid JSON.`);
+      throw new Error(ts('settings.smtp.headersInvalidJSON', { num: n + 1 }));
     }
-    if (!Array.isArray(headers)) throw new Error(`SMTP #${n + 1}: custom headers must be a JSON array.`);
+    if (!Array.isArray(headers)) throw new Error(ts('settings.smtp.headersNotArray', { num: n + 1 }));
   }
   return {
     ...rest,
@@ -77,31 +78,31 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
   const set = (key, value) => ctx.set(p(key), value);
 
   function remove() {
-    if (!confirmAction(`Remove SMTP server #${n + 1}?`)) return;
+    if (!confirmAction(ts('settings.smtp.confirmRemove', { num: n + 1 }))) return;
     ctx.set('smtp', ctx.form.smtp.filter((_, i) => i !== n));
   }
 
   function fill(name) {
-    const t = SMTP_TEMPLATES[name];
+    const tpl = SMTP_TEMPLATES[name];
     let helo = '';
-    if (t.hello_hostname) {
+    if (tpl.hello_hostname) {
       try {
         helo = new URL(config?.root_url || window.location.origin).hostname;
       } catch {
         helo = '';
       }
     }
-    ctx.set(base, { ...item, ...t, username: '', password: '', hello_hostname: helo, tls_skip_verify: false });
+    ctx.set(base, { ...item, ...tpl, username: '', password: '', hello_hostname: helo, tls_skip_verify: false });
   }
 
   async function runTest() {
     if (!item.host || !item.port) {
-      test.setError('Enter the host and port first.');
+      test.setError(t('settings.smtp.enterHostPort'));
       return;
     }
     if (item.auth_protocol !== 'none' && hasDummy(item.password)) {
       set('password', '');
-      toast('Re-enter password to test', 'error');
+      toast(t('settings.smtp.testEnterEmail'), 'error');
       return;
     }
     let payload;
@@ -112,7 +113,7 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
       return;
     }
     const out = await test.run(() => api('/api/settings/smtp/test', { method: 'POST', body: { ...payload, email: testEmail } }));
-    if (out !== undefined) toast('Test e-mail sent.');
+    if (out !== undefined) toast(t('settings.smtp.testSent'));
   }
 
   const off = !item.enabled;
@@ -126,27 +127,27 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
         <span className="row" onClick={(e) => e.stopPropagation()} role="presentation">
           <label className="check-field">
             <input type="checkbox" checked={Boolean(item.enabled)} onChange={(e) => set('enabled', e.target.checked)} />
-            <span>Enabled</span>
+            <span>{t('globals.terms.enabled')}</span>
           </label>
           <button
             type="button"
             className="secondary small"
             disabled={off}
-            onClick={() => { setTesting((t) => !t); setOpen(true); test.setError(''); }}
+            onClick={() => { setTesting((v) => !v); setOpen(true); test.setError(''); }}
           >
-            Test connection
+            {t('globals.buttons.testConnection')}
           </button>
-          {count > 1 ? <button type="button" className="danger small" onClick={remove}>Delete</button> : null}
+          {count > 1 ? <button type="button" className="danger small" onClick={remove}>{t('globals.buttons.delete')}</button> : null}
         </span>
       </summary>
 
       {testing ? (
         <div className="box settings-sub">
-          <p className="small"><strong>&apos;From&apos; e-mail:</strong> {fromEmail}</p>
-          <Field label="To e-mail">
+          <p className="small"><strong>{t('settings.smtp.fromEmail')}</strong> {fromEmail}</p>
+          <Field label={t('settings.smtp.toEmail')}>
             <div className="row nowrap">
               <input type="email" required placeholder="email@site.com" value={testEmail} onChange={(e) => setTestEmail(e.target.value)} />
-              <button type="button" disabled={test.busy || !testEmail} onClick={runTest}>{test.busy ? 'Sending' : 'Send e-mail'}</button>
+              <button type="button" disabled={test.busy || !testEmail} onClick={runTest}>{test.busy ? t('globals.buttons.sending') : t('settings.smtp.sendTest')}</button>
             </div>
           </Field>
           {test.error ? <textarea className="test-error" readOnly rows={4} value={test.error} /> : null}
@@ -154,10 +155,10 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
       ) : null}
 
       <fieldset className="plain-fieldset" disabled={off}>
-        <h4>Host</h4>
+        <h4>{t('globals.fields.host')}</h4>
         <div className="grid two">
-          <Text ctx={ctx} path={p('host')} label="Host" maxLength={200} placeholder="smtp.yourmailserver.net" help="SMTP server's host address." />
-          <Num ctx={ctx} path={p('port')} label="Port" min={1} max={65535} placeholder="25" help="SMTP server's port." />
+          <Text ctx={ctx} path={p('host')} label={t('globals.fields.host')} maxLength={200} placeholder="smtp.yourmailserver.net" help={t('settings.mailserver.hostHelp')} />
+          <Num ctx={ctx} path={p('port')} label={t('globals.fields.port')} min={1} max={65535} placeholder="25" help={t('settings.mailserver.portHelp')} />
         </div>
         <div className="row small">
           {Object.keys(SMTP_TEMPLATES).map((name) => (
@@ -165,105 +166,105 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
           ))}
         </div>
 
-        <h4>Auth protocol</h4>
+        <h4>{t('globals.fields.authProtocol')}</h4>
         <Select
           ctx={ctx}
           path={p('auth_protocol')}
-          label="Auth protocol"
-          options={[['login', 'LOGIN'], ['cram', 'CRAM'], ['plain', 'PLAIN'], ['none', 'None']]}
+          label={t('globals.fields.authProtocol')}
+          options={[['login', 'LOGIN'], ['cram', 'CRAM'], ['plain', 'PLAIN'], ['none', t('globals.terms.none')]]}
         />
         <div className="grid two">
-          <Text ctx={ctx} path={p('username')} label="Username" maxLength={200} placeholder="mysmtp" disabled={noAuth} />
-          <Text ctx={ctx} path={p('password')} label="Password" type="password" maxLength={200} disabled={noAuth} help={PASSWORD_HELP} />
+          <Text ctx={ctx} path={p('username')} label={t('globals.fields.username')} maxLength={200} placeholder="mysmtp" disabled={noAuth} />
+          <Text ctx={ctx} path={p('password')} label={t('globals.fields.password')} type="password" maxLength={200} disabled={noAuth} help={PASSWORD_HELP} />
         </div>
 
-        <h4>TLS</h4>
+        <h4>{t('settings.mailserver.tls')}</h4>
         <Text
           ctx={ctx}
           path={p('hello_hostname')}
-          label="HELO hostname"
+          label={t('settings.smtp.heloHost')}
           maxLength={200}
-          help="Optional. Some SMTP servers require a FQDN in the hostname. By default, HELLOs go with `localhost`. Set this if a custom hostname should be used."
+          help={t('settings.smtp.heloHostHelp')}
         />
         <div className="grid two">
           <Select
             ctx={ctx}
             path={p('tls_type')}
-            label="TLS"
-            options={[['none', 'Off'], ['STARTTLS', 'STARTTLS'], ['TLS', 'SSL/TLS']]}
-            help="TLS/SSL encryption. STARTTLS is commonly used."
+            label={t('settings.mailserver.tls')}
+            options={[['none', t('globals.states.off')], ['STARTTLS', 'STARTTLS'], ['TLS', 'SSL/TLS']]}
+            help={t('settings.mailserver.tlsHelp')}
           />
           <Switch
             ctx={ctx}
             path={p('tls_skip_verify')}
-            label="Skip TLS verification"
+            label={t('settings.mailserver.skipTLS')}
             disabled={item.tls_type === 'none'}
-            help="Skip hostname check on the TLS certificate."
+            help={t('settings.mailserver.skipTLSHelp')}
           />
         </div>
 
-        <h4>Connection</h4>
+        <h4>{t('globals.terms.connection')}</h4>
         <div className="grid two">
-          <Num ctx={ctx} path={p('max_conns')} label="Max. connections" min={1} max={65535} placeholder="25" help="Maximum concurrent connections to the server." />
+          <Num ctx={ctx} path={p('max_conns')} label={t('globals.fields.maxConns')} min={1} max={65535} placeholder="25" help={t('settings.mailserver.maxConnsHelp')} />
           <Text
             ctx={ctx}
             path={p('idle_timeout')}
-            label="Idle timeout"
+            label={t('globals.fields.idleTimeout')}
             maxLength={10}
             placeholder="15s"
-            help="Time to wait for new activity on a connection before closing it and removing it from the pool (s for second, m for minute)."
+            help={t('settings.mailserver.idleTimeoutHelp')}
           />
           <Text
             ctx={ctx}
             path={p('wait_timeout')}
-            label="Wait timeout"
+            label={t('globals.fields.waitTimeout')}
             maxLength={10}
             placeholder="5s"
-            help="Time to wait for new activity on a connection before closing it and removing it from the pool (s for second, m for minute)."
+            help={t('settings.mailserver.waitTimeoutHelp')}
           />
-          <Num ctx={ctx} path={p('max_msg_retries')} label="Retries" min={1} max={1000} placeholder="2" help="Number of times to retry when a message fails." />
+          <Num ctx={ctx} path={p('max_msg_retries')} label={t('globals.fields.retries')} min={1} max={1000} placeholder="2" help={t('settings.mailserver.retriesHelp')} />
           <Text
             ctx={ctx}
             path={p('msg_retry_delay')}
-            label="Retry delay"
+            label={t('globals.fields.retryDelay')}
             maxLength={10}
             placeholder="0s"
-            help="Time to wait before retrying after an error (s for second, m for minute). 0s disables the delay."
+            help={t('settings.smtp.retryDelayHelp')}
           />
         </div>
 
-        <h4>Name</h4>
+        <h4>{t('globals.fields.name')}</h4>
         <Text
           ctx={ctx}
           path={p('name')}
-          label="Name"
+          label={t('globals.fields.name')}
           maxLength={100}
           placeholder="email-primary"
           required={Boolean(item.exclude_from_default)}
-          help="Optional unique name for the SMTP server. Must have the prefix email-. Setting this allows the server to be specifically selected for a campaign. eg: email-primary-server. Alphanumeric / dash."
+          help={t('settings.mailserver.nameHelp')}
         />
         <Text
           ctx={ctx}
           path={p('from_addresses')}
-          label="From addresses/domains"
+          label={t('settings.smtp.fromAddresses')}
           placeholder="user@example.com, anothersite.com"
-          help="Comma-separated. Optional list of e-mail addresses (user@example.com) or domains (example.com) to route through this SMTP server. If multiple servers specify the same entry, they are used round robin."
+          help={t('settings.smtp.fromAddressesHelp')}
         />
         <Switch
           ctx={ctx}
-          label="Exclude from default"
+          label={t('settings.smtp.excludeFromDefault')}
           checked={Boolean(item.exclude_from_default && item.name)}
           disabled={!item.name}
           onChange={(v) => set('exclude_from_default', v)}
-          help="Exclude this server from the default 'email' messenger and From-address routing. Use it explicitly for campaigns or transactional emails by its name."
+          help={t('settings.smtp.excludeFromDefaultHelp')}
         />
 
         {(item.email_headers || []).length === 0 && !item.showHeaders ? (
-          <p><button type="button" className="link" onClick={() => set('showHeaders', true)}>Set custom headers</button></p>
+          <p><button type="button" className="link" onClick={() => set('showHeaders', true)}>{t('settings.smtp.setCustomHeaders')}</button></p>
         ) : (
           <Field
-            label="Custom headers"
-            help={'Optional array of e-mail headers to include in all messages sent from this server. eg: [{"X-Custom": "value"}, {"X-Custom2": "value"}]'}
+            label={t('globals.fields.customHeaders')}
+            help={t('settings.smtp.customHeadersHelp')}
           >
             <textarea
               rows={4}
@@ -287,7 +288,7 @@ export function SmtpTab({ ctx }) {
       {items.map((item, n) => (
         <SmtpItem key={item._key} ctx={ctx} item={item} n={n} count={items.length} fromEmail={fromEmail} />
       ))}
-      <button type="button" onClick={() => ctx.set('smtp', [...items, newSMTP()])}>Add SMTP server</button>
+      <button type="button" onClick={() => ctx.set('smtp', [...items, newSMTP()])}>{t('settings.smtp.addServer')}</button>
     </>
   );
 }

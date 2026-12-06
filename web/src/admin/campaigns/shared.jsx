@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { HtmlFrame, Loading, Modal, Tag } from '../../ui.jsx';
+import { t, ts } from '../../i18n.js';
 
 export function parseTags(text) {
   const seen = new Set();
   return String(text || '')
     .split(',')
-    .map((t) => t.trim())
-    .filter((t) => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase()));
+    .map((tag) => tag.trim())
+    .filter((tag) => tag && !seen.has(tag.toLowerCase()) && seen.add(tag.toLowerCase()));
 }
 
 // Comma separated tags edited as text. value is an array of strings.
-export function TagsInput({ value, onChange, placeholder = 'Comma separated tags', disabled }) {
+export function TagsInput({ value, onChange, placeholder, disabled }) {
   const [text, setText] = useState((value || []).join(', '));
   useEffect(() => {
     if (parseTags(text).join(',') !== (value || []).join(',')) setText((value || []).join(', '));
@@ -20,7 +21,7 @@ export function TagsInput({ value, onChange, placeholder = 'Comma separated tags
   return (
     <input
       value={text}
-      placeholder={placeholder}
+      placeholder={placeholder ?? t('campaigns.tagsPlaceholder')}
       disabled={disabled}
       onChange={(e) => {
         setText(e.target.value);
@@ -38,9 +39,9 @@ export function fileExt(name) {
 export async function copyText(text, toast) {
   try {
     await navigator.clipboard.writeText(String(text));
-    toast('Copied to the clipboard.');
+    toast(t('globals.messages.copied'));
   } catch {
-    toast('The browser did not allow copying to the clipboard.', 'error');
+    toast(t('globals.messages.clipboardUnavailable'), 'error');
   }
 }
 
@@ -63,7 +64,7 @@ export const STATUS_KIND = {
 };
 
 export function StatusTag({ status }) {
-  return <Tag kind={STATUS_KIND[status]}>{status}</Tag>;
+  return <Tag kind={STATUS_KIND[status]}>{t(`globals.terms.${status}`)}</Tag>;
 }
 
 // Shows an HTML (or plain text) preview returned by load().
@@ -79,10 +80,10 @@ export function PreviewModal({ title, load, plain, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <Modal title={title || 'Preview'} onClose={onClose} wide>
+    <Modal title={title || t('globals.buttons.preview')} onClose={onClose} wide>
       <Loading state={state} />
       {state.data !== null && !state.error ? (
-        plain ? <pre className="preview-text">{state.data}</pre> : <HtmlFrame html={state.data} title={title || 'Preview'} />
+        plain ? <pre className="preview-text">{state.data}</pre> : <HtmlFrame html={state.data} title={title || t('globals.buttons.preview')} />
       ) : null}
     </Modal>
   );
@@ -100,13 +101,13 @@ export function ListPicker({ lists, value, onChange, disabled }) {
         <div className="chosen">
           {value.map((id) => (
             <Tag key={id} kind="info">
-              {byId.get(id)?.name || `List ${id}`}
-              {!disabled ? <button type="button" className="link" aria-label="Remove" onClick={() => toggle(id)}> ×</button> : null}
+              {byId.get(id)?.name || ts('campaigns.listId', { id })}
+              {!disabled ? <button type="button" className="link" aria-label={t('globals.buttons.remove')} onClick={() => toggle(id)}> ×</button> : null}
             </Tag>
           ))}
         </div>
       ) : null}
-      <input className="filter" placeholder="Filter lists" value={filter} onChange={(e) => setFilter(e.target.value)} disabled={disabled} />
+      <input className="filter" placeholder={t('campaigns.filterLists')} value={filter} onChange={(e) => setFilter(e.target.value)} disabled={disabled} />
       <div className="options">
         {shown.length ? shown.map((l) => (
           <label key={l.id} className="check-field">
@@ -114,10 +115,10 @@ export function ListPicker({ lists, value, onChange, disabled }) {
             <span>
               {l.name}
               {l.subscriber_count !== undefined ? <span className="muted small"> ({l.subscriber_count})</span> : null}
-              {l.optin === 'double' ? <span className="muted small"> double opt-in</span> : null}
+              {l.optin === 'double' ? <span className="muted small"> {t('lists.optins.double')}</span> : null}
             </span>
           </label>
-        )) : <p className="muted small">No lists.</p>}
+        )) : <p className="muted small">{t('campaigns.noLists')}</p>}
       </div>
     </div>
   );
