@@ -70,8 +70,6 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 
 		// Authenticated endpoints. As views are ported to the SSR admin, register
 		// their routes here. Unported /admin/* paths fall through to the 404 handler.
-		g.GET(path.Join(uriAdmin, "/custom.css"), serveCustomAppearance("admin.custom_css"))
-		g.GET(path.Join(uriAdmin, "/custom.js"), serveCustomAppearance("admin.custom_js"))
 		g.GET(uriAdmin, a.adminPage(a.ViewDashboard))
 		g.GET(path.Join(uriAdmin, "/lists"), a.adminPage(a.ViewLists))
 		g.GET(path.Join(uriAdmin, "/lists/analytics"), a.adminPage(a.ViewListAnalytics))
@@ -331,6 +329,7 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.POST("/api/login/reset", a.ResetJSON)
 		g.POST("/api/profile/email/verify", a.VerifyEmailJSON)
 		g.GET("/api/public/captcha/altcha", a.AltchaChallenge)
+		g.GET("/api/public/appearance", a.GetPublicAppearance)
 		if a.cfg.EnablePublicArchive {
 			g.GET("/api/public/archive", a.GetCampaignArchives)
 			g.GET("/api/public/archive/latest", a.GetLatestArchive)
@@ -359,9 +358,6 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 			g.GET("/archive/:id", a.CampaignArchivePage)
 			g.GET("/archive/latest", a.CampaignArchivePageLatest)
 		}
-
-		g.GET("/public/custom.css", serveCustomAppearance("public.custom_css"))
-		g.GET("/public/custom.js", serveCustomAppearance("public.custom_js"))
 
 		// Public health API endpoint.
 		g.GET("/health", a.HealthCheck)
@@ -395,37 +391,13 @@ func (a *App) RobotsTxt(c *echo.Context) error {
 	return c.Blob(http.StatusOK, "text/plain; charset=utf-8", b)
 }
 
-// serveCustomAppearance serves the given custom CSS/JS appearance blob
-// meant for customizing public and admin pages from the admin settings UI.
-func serveCustomAppearance(name string) echo.HandlerFunc {
-	return func(c *echo.Context) error {
-		var (
-			app = c.Get("app").(*App)
-
-			out []byte
-			hdr string
-		)
-
-		switch name {
-		case "admin.custom_css":
-			out = app.cfg.Appearance.AdminCSS
-			hdr = "text/css; charset=utf-8"
-
-		case "admin.custom_js":
-			out = app.cfg.Appearance.AdminJS
-			hdr = "application/javascript; charset=utf-8"
-
-		case "public.custom_css":
-			out = app.cfg.Appearance.PublicCSS
-			hdr = "text/css; charset=utf-8"
-
-		case "public.custom_js":
-			out = app.cfg.Appearance.PublicJS
-			hdr = "application/javascript; charset=utf-8"
-		}
-
-		return c.Blob(http.StatusOK, hdr, out)
-	}
+// GetPublicAppearance returns the custom CSS and JS that the admin settings set
+// for the public pages. The admin CSS and JS are read from /api/settings.
+func (a *App) GetPublicAppearance(c *echo.Context) error {
+	return c.JSON(http.StatusOK, okResp{map[string]string{
+		"custom_css": string(a.cfg.Appearance.PublicCSS),
+		"custom_js":  string(a.cfg.Appearance.PublicJS),
+	}})
 }
 
 // hasUUID middleware validates the UUID string format for a given set of params.
@@ -562,6 +534,5 @@ func renderSandboxedHTML(c *echo.Context, body string) error {
 func skipAdminTrailingSlash(c *echo.Context) bool {
 	p := strings.TrimRight(c.Request().URL.Path, "/")
 	return (p != uriAdmin && !strings.HasPrefix(p, uriAdmin+"/")) ||
-		p == uriAdmin+"/static" || strings.HasPrefix(p, uriAdmin+"/static/") ||
-		p == uriAdmin+"/custom.css" || p == uriAdmin+"/custom.js"
+		p == uriAdmin+"/static" || strings.HasPrefix(p, uriAdmin+"/static/")
 }

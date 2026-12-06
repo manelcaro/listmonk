@@ -12,8 +12,10 @@ import Subscription from './public/Subscription.jsx';
 import OptIn from './public/OptIn.jsx';
 import { ArchiveItem, ArchiveLatest, ArchiveList } from './public/Archive.jsx';
 import PublicLayout from './public/Layout.jsx';
+import { useAdminAppearance } from './appearance.js';
 
 function Admin({ children }) {
+  useAdminAppearance(true);
   return (
     <div className="shell">
       <nav>

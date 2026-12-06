@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
+import { usePublicAppearance } from '../appearance.js';
 
 export default function PublicLayout({ children, wide }) {
+  usePublicAppearance();
   return (
     <div className="public">
       <header className="public-header">
