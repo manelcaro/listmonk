@@ -98,6 +98,34 @@ func (a *App) GetCampaignArchivesFeed(c *echo.Context) error {
 	return nil
 }
 
+// GetPublicArchive returns one archived campaign. Go still composes the message HTML.
+func (a *App) GetPublicArchive(c *echo.Context) error {
+	idStr := c.Param("id")
+	var uuid, slug string
+	if reUUID.MatchString(idStr) {
+		uuid = idStr
+	} else {
+		slug = idStr
+	}
+	pubCamp, err := a.core.GetArchivedCampaign(0, uuid, slug)
+	if err != nil || pubCamp.Type != models.CampaignTypeRegular {
+		return echo.NewHTTPError(http.StatusNotFound, a.i18n.T("public.campaignNotFound"))
+	}
+	out, err := a.compileArchiveCampaigns([]models.Campaign{pubCamp})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, a.i18n.T("public.errorFetchingCampaign"))
+	}
+	camp := out[0].Campaign
+	msg, err := a.manager.NewCampaignMessage(camp, out[0].Subscriber)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, a.i18n.T("public.errorFetchingCampaign"))
+	}
+	return c.JSON(http.StatusOK, okResp{map[string]string{
+		"subject": camp.Subject,
+		"html":    transformArchiveToTxt(msg),
+	}})
+}
+
 // CampaignArchivesPage renders the public campaign archives page.
 func (a *App) CampaignArchivesPage(c *echo.Context) error {
 	// Get archives from the DB.

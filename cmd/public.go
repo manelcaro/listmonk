@@ -303,6 +303,22 @@ func (a *App) ViewCampaignMessage(c *echo.Context) error {
 	return renderSandboxedHTML(c, string(msg.Body()))
 }
 
+// wantsJSON reports whether the caller asked for a JSON body instead of an HTML page.
+func wantsJSON(c *echo.Context) bool {
+	return strings.Contains(c.Request().Header.Get("Accept"), "application/json")
+}
+
+// publicMessage returns the same outcome as an HTML message page, as JSON when asked.
+func publicMessage(c *echo.Context, status int, title, message string) error {
+	if wantsJSON(c) {
+		if status >= 400 {
+			return echo.NewHTTPError(status, message)
+		}
+		return c.JSON(status, okResp{map[string]string{"title": title, "message": message}})
+	}
+	return c.Render(status, tplMessage, makeMsgTpl(title, "", message))
+}
+
 // SubscriptionPage renders the subscription management page and handles unsubscriptions.
 // This is the view that {{ UnsubscribeURL }} in campaigns link to.
 func (a *App) SubscriptionPage(c *echo.Context) error {
@@ -338,7 +354,7 @@ func (a *App) SubscriptionPage(c *echo.Context) error {
 
 	// If the subscriber is blocklisted, throw an error.
 	if !showManage && s.Status == models.SubscriberStatusBlockListed {
-		return c.Render(http.StatusOK, tplMessage, makeMsgTpl(a.i18n.T("public.noSubTitle"), "", a.i18n.Ts("public.blocklisted")))
+		return publicMessage(c, http.StatusOK, a.i18n.T("public.noSubTitle"), a.i18n.Ts("public.blocklisted"))
 	}
 
 	// Managing prefs and data requires the link e-mailed to the subscriber.
@@ -349,8 +365,7 @@ func (a *App) SubscriptionPage(c *echo.Context) error {
 			out.WipeURL = a.urlCfg.Signer.SignAuth(a.urlCfg.RootURL+"/subscription/wipe/"+subUUID, authExp)
 		} else if c.Request().URL.Query().Has("auth") {
 			// Invalid or expired e-mailed link.
-			return c.Render(http.StatusForbidden, tplMessage,
-				makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("users.invalidRequest")))
+			return publicMessage(c, http.StatusForbidden, a.i18n.T("globals.terms.error"), a.i18n.T("users.invalidRequest"))
 		} else {
 			out.ShowManageReq = true
 		}
@@ -375,6 +390,9 @@ func (a *App) SubscriptionPage(c *echo.Context) error {
 		}
 	}
 
+	if wantsJSON(c) {
+		return c.JSON(http.StatusOK, okResp{out})
+	}
 	return c.Render(http.StatusOK, "subscription", out)
 }
 
@@ -392,8 +410,7 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 		Blocklist bool     `form:"blocklist" json:"blocklist"`
 	}
 	if err := c.Bind(&req); err != nil {
-		return c.Render(http.StatusBadRequest, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("globals.messages.invalidData")))
+		return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("globals.messages.invalidData"))
 	}
 
 	// Simple unsubscribe.
@@ -403,8 +420,7 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 		blocklist = a.cfg.Privacy.AllowBlocklist && req.Blocklist
 	)
 	if (manage || blocklist) && !a.hasManageAuth(c) {
-		return c.Render(http.StatusForbidden, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("users.invalidRequest")))
+		return publicMessage(c, http.StatusForbidden, a.i18n.T("globals.terms.error"), a.i18n.T("users.invalidRequest"))
 	}
 
 	if !manage || blocklist {
@@ -417,25 +433,21 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 		}
 
 		if err != nil {
-			return c.Render(http.StatusInternalServerError, tplMessage,
-				makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.errorProcessingRequest")))
+			return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.T("public.errorProcessingRequest"))
 		}
 
-		return c.Render(http.StatusOK, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.unsubscribed"), "", a.i18n.T("public.unsubbedInfo")))
+		return publicMessage(c, http.StatusOK, a.i18n.T("globals.terms.unsubscribed"), a.i18n.T("public.unsubbedInfo"))
 	}
 
 	// Is preference management enabled?
 	if !a.cfg.Privacy.AllowPreferences {
-		return c.Render(http.StatusBadRequest, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.invalidFeature")))
+		return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("public.invalidFeature"))
 	}
 
 	// Manage preferences.
 	req.Name = strings.TrimSpace(req.Name)
 	if req.Name == "" || len(req.Name) > 256 {
-		return c.Render(http.StatusBadRequest, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("globals.messages.invalidName")))
+		return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("globals.messages.invalidName"))
 	}
 
 	sub := c.Get("subscriber").(models.Subscriber)
@@ -443,8 +455,7 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 
 	// Update the subscriber properties in the DB.
 	if _, err := a.core.UpdateSubscriber(sub.ID, sub); err != nil {
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.errorProcessingRequest")))
+		return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.T("public.errorProcessingRequest"))
 	}
 
 	// Get the subscriber's lists and whatever is not sent in the request (unchecked),
@@ -473,13 +484,10 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 
 	// Unsubscribe from lists.
 	if err := a.core.UnsubscribeLists([]int{sub.ID}, nil, unsubUUIDs); err != nil {
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("public.errorProcessingRequest")))
-
+		return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.T("public.errorProcessingRequest"))
 	}
 
-	return c.Render(http.StatusOK, tplMessage,
-		makeMsgTpl(a.i18n.T("globals.messages.done"), "", a.i18n.T("public.prefsSaved")))
+	return publicMessage(c, http.StatusOK, a.i18n.T("globals.messages.done"), a.i18n.T("public.prefsSaved"))
 }
 
 // OptinPage renders the double opt-in confirmation page that subscribers
@@ -487,10 +495,21 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 // notifications.
 func (a *App) OptinPage(c *echo.Context) error {
 	var (
-		subUUID    = c.Param("subUUID")
-		confirm, _ = strconv.ParseBool(c.FormValue("confirm"))
-		req        = optinReq{ListUUIDs: c.QueryParams()["l"]}
+		subUUID = c.Param("subUUID")
+		confirm bool
+		req     = optinReq{ListUUIDs: c.QueryParams()["l"]}
 	)
+	if wantsJSON(c) && c.Request().Method == http.MethodPost {
+		var body struct {
+			Confirm bool `json:"confirm"`
+		}
+		if err := c.Bind(&body); err != nil {
+			return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("globals.messages.invalidData"))
+		}
+		confirm = body.Confirm
+	} else {
+		confirm, _ = strconv.ParseBool(c.FormValue("confirm"))
+	}
 
 	// Older opt-in forms submit list IDs in the body while signed links must
 	// use only the list IDs covered by the URL signature.
@@ -506,8 +525,7 @@ func (a *App) OptinPage(c *echo.Context) error {
 	if len(req.ListUUIDs) > 0 {
 		for _, l := range req.ListUUIDs {
 			if !reUUID.MatchString(l) {
-				return c.Render(http.StatusBadRequest, tplMessage,
-					makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.T("globals.messages.invalidUUID")))
+				return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("globals.messages.invalidUUID"))
 			}
 		}
 	}
@@ -515,14 +533,12 @@ func (a *App) OptinPage(c *echo.Context) error {
 	// Get the list of subscription lists where the subscriber hasn't confirmed.
 	lists, err := a.core.GetSubscriberLists(0, subUUID, nil, req.ListUUIDs, models.SubscriptionStatusUnconfirmed, "")
 	if err != nil {
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.errorFetchingLists")))
+		return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.Ts("public.errorFetchingLists"))
 	}
 
 	// There are no lists to confirm.
 	if len(lists) == 0 {
-		return c.Render(http.StatusOK, tplMessage,
-			makeMsgTpl(a.i18n.T("public.noSubTitle"), "", a.i18n.Ts("public.noSubInfo")))
+		return publicMessage(c, http.StatusOK, a.i18n.T("public.noSubTitle"), a.i18n.Ts("public.noSubInfo"))
 	}
 
 	if confirm || !a.cfg.ShowOptinPage {
@@ -534,6 +550,9 @@ func (a *App) OptinPage(c *echo.Context) error {
 	out.SubUUID = subUUID
 	out.Title = a.i18n.T("globals.buttons.confirmSubscription")
 
+	if wantsJSON(c) {
+		return c.JSON(http.StatusOK, okResp{out})
+	}
 	return c.Render(http.StatusOK, "optin", out)
 }
 
@@ -556,12 +575,10 @@ func (a *App) confirmOptinSubscription(c *echo.Context, subUUID string, listUUID
 
 	if err := a.core.ConfirmOptionSubscription(subUUID, listUUIDs, meta); err != nil {
 		a.log.Printf("error confirming opt-in subscription: %v", err)
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.errorProcessingRequest")))
+		return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.Ts("public.errorProcessingRequest"))
 	}
 
-	return c.Render(http.StatusOK, tplMessage,
-		makeMsgTpl(a.i18n.T("globals.terms.confirmed"), "", a.i18n.Ts("public.subConfirmed")))
+	return publicMessage(c, http.StatusOK, a.i18n.T("globals.terms.confirmed"), a.i18n.Ts("public.subConfirmed"))
 }
 
 // SubscriptionFormPage handles subscription requests coming from public

@@ -114,6 +114,28 @@ func (a *App) LoginPage(c *echo.Context) error {
 	return a.renderLoginPage(c, loginErr)
 }
 
+// LoginJSON authenticates a user and returns JSON. The session cookie is the same one the HTML form sets.
+func (a *App) LoginJSON(c *echo.Context) error {
+	var req struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidData"))
+	}
+	c.Request().Header.Set("Accept", "application/json")
+	c.Request().Form = url.Values{
+		"username": {req.Username},
+		"password": {req.Password},
+		"next":     {"/admin"},
+	}
+	c.Request().PostForm = c.Request().Form
+	if err := a.doLogin(c); err != nil {
+		return err
+	}
+	return nil
+}
+
 // LoginSetupPage renders the first time user login page and handles the login form.
 func (a *App) LoginSetupPage(c *echo.Context) error {
 	// Process POST login request.
@@ -569,6 +591,7 @@ func (a *App) doLogin(c *echo.Context) error {
 // is redirected to the next page.
 func (a *App) finishPasswordLogin(c *echo.Context, user auth.User, next string) error {
 	next = utils.SanitizeURI(next)
+	jsonClient := strings.Contains(c.Request().Header.Get("Accept"), "application/json")
 
 	// If TOTP is enabled for the user, create a temp token and redirect to the 2FA page.
 	if user.TwofaType == models.TwofaTypeTOTP {
@@ -582,6 +605,9 @@ func (a *App) finishPasswordLogin(c *echo.Context, user auth.User, next string) 
 		// Set the token.
 		tmptokens.Set(token, twofaTokenTTL, user.ID)
 
+		if jsonClient {
+			return c.JSON(http.StatusOK, okResp{map[string]string{"twofa_token": token, "next": next}})
+		}
 		// Redirect to 2FA page.
 		return c.Redirect(http.StatusFound, fmt.Sprintf("%s/login/twofa?token=%s&next=%s", uriAdmin, token, url.QueryEscape(next)))
 	}
@@ -589,6 +615,9 @@ func (a *App) finishPasswordLogin(c *echo.Context, user auth.User, next string) 
 	// Set the session in the DB and cookie.
 	if err := a.auth.SaveSession(user, "", c); err != nil {
 		return err
+	}
+	if jsonClient {
+		return c.JSON(http.StatusOK, okResp{map[string]bool{"ok": true}})
 	}
 
 	return c.Redirect(http.StatusFound, next)

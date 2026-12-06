@@ -1,0 +1,75 @@
+import { Link, Route, Routes } from 'react-router-dom';
+import {
+  Analytics, Archive, ArchiveItem, Bounces, CampaignDetail, Campaigns, Dashboard,
+  Forgot, Forms, Home, ImportPage, ListAnalytics, ListDetail, Lists, Login, Logs,
+  Maintenance, Media, OptIn, Profile, Reset, Roles, Settings, SubscribeForm,
+  SubscriberDetail, Subscribers, SubscriptionManage, Templates, TwoFactor, Users, VerifyEmail,
+} from './pages.jsx';
+
+function Admin({ children }) {
+  return (
+    <div className="shell">
+      <nav>
+        <strong>listmonk</strong>
+        <Link to="/admin">Dashboard</Link>
+        <Link to="/admin/lists">Lists</Link>
+        <Link to="/admin/lists/analytics">List analytics</Link>
+        <Link to="/admin/lists/forms">Forms</Link>
+        <Link to="/admin/campaigns">Campaigns</Link>
+        <Link to="/admin/campaigns/analytics">Campaign analytics</Link>
+        <Link to="/admin/campaigns/media">Media</Link>
+        <Link to="/admin/templates">Templates</Link>
+        <Link to="/admin/subscribers">Subscribers</Link>
+        <Link to="/admin/subscribers/import">Import</Link>
+        <Link to="/admin/subscribers/bounces">Bounces</Link>
+        <Link to="/admin/users">Users</Link>
+        <Link to="/admin/users/roles">Roles</Link>
+        <Link to="/admin/user/profile">Profile</Link>
+        <Link to="/admin/settings">Settings</Link>
+        <Link to="/admin/settings/logs">Logs</Link>
+        <Link to="/admin/settings/maintenance">Maintenance</Link>
+      </nav>
+      <main>{children}</main>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/subscription/form" element={<SubscribeForm />} />
+      <Route path="/subscription/optin/:subUUID" element={<OptIn />} />
+      <Route path="/subscription/:campUUID/:subUUID" element={<SubscriptionManage />} />
+      <Route path="/archive" element={<Archive />} />
+      <Route path="/archive/:id" element={<ArchiveItem />} />
+      <Route path="/admin/login" element={<Login />} />
+      <Route path="/admin/login/twofa" element={<TwoFactor />} />
+      <Route path="/admin/forgot" element={<Forgot />} />
+      <Route path="/admin/reset" element={<Reset />} />
+      <Route path="/admin/verify-email" element={<VerifyEmail />} />
+      <Route path="/admin" element={<Admin><Dashboard /></Admin>} />
+      <Route path="/admin/lists" element={<Admin><Lists /></Admin>} />
+      <Route path="/admin/lists/new" element={<Admin><Lists /></Admin>} />
+      <Route path="/admin/lists/analytics" element={<Admin><ListAnalytics /></Admin>} />
+      <Route path="/admin/lists/forms" element={<Admin><Forms /></Admin>} />
+      <Route path="/admin/lists/:id" element={<Admin><ListDetail /></Admin>} />
+      <Route path="/admin/campaigns" element={<Admin><Campaigns /></Admin>} />
+      <Route path="/admin/campaigns/new" element={<Admin><Campaigns /></Admin>} />
+      <Route path="/admin/campaigns/analytics" element={<Admin><Analytics /></Admin>} />
+      <Route path="/admin/campaigns/media" element={<Admin><Media /></Admin>} />
+      <Route path="/admin/campaigns/:id" element={<Admin><CampaignDetail /></Admin>} />
+      <Route path="/admin/templates" element={<Admin><Templates /></Admin>} />
+      <Route path="/admin/subscribers" element={<Admin><Subscribers /></Admin>} />
+      <Route path="/admin/subscribers/import" element={<Admin><ImportPage /></Admin>} />
+      <Route path="/admin/subscribers/bounces" element={<Admin><Bounces /></Admin>} />
+      <Route path="/admin/subscribers/:id" element={<Admin><SubscriberDetail /></Admin>} />
+      <Route path="/admin/users" element={<Admin><Users /></Admin>} />
+      <Route path="/admin/users/roles" element={<Admin><Roles /></Admin>} />
+      <Route path="/admin/user/profile" element={<Admin><Profile /></Admin>} />
+      <Route path="/admin/settings" element={<Admin><Settings /></Admin>} />
+      <Route path="/admin/settings/logs" element={<Admin><Logs /></Admin>} />
+      <Route path="/admin/settings/maintenance" element={<Admin><Maintenance /></Admin>} />
+    </Routes>
+  );
+}
