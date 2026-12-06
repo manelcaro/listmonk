@@ -34,7 +34,7 @@ def unique_object(pairs):
 
 
 def read_json(path):
-    return json.loads(path.read_text(), object_pairs_hook=unique_object)
+    return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_object)
 
 
 def main():
@@ -82,19 +82,20 @@ def main():
     files = subprocess.check_output(['git', 'ls-files'], cwd=ROOT, text=True).splitlines()
     source_count = 0
     for name in files:
-        if not name.startswith(('cmd/', 'internal/', 'static/')):
+        if not name.startswith(('cmd/', 'internal/', 'static/', 'web/src/')):
             continue
 
-        # Third-party bundles are not listmonk translation consumers.
-        if '/assets/static/' in name or '/vendor/' in name:
+        # Third-party bundles are not listmonk translation consumers. The email builder
+        # comes from upstream with its own English UI.
+        if '/assets/static/' in name or '/vendor/' in name or name.startswith('web/src/email-builder/'):
             continue
 
         path = ROOT / name
-        if path.suffix not in ('.go', '.js', '.html', '.tpl', '.txt', '.json'):
+        if path.suffix not in ('.go', '.js', '.jsx', '.html', '.tpl', '.txt', '.json'):
             continue
 
         source_count += 1
-        text = path.read_text()
+        text = path.read_text(encoding='utf-8')
         if path.suffix == '.json':
             def strings(value):
                 if isinstance(value, str):
@@ -106,6 +107,16 @@ def main():
                     for item in value:
                         yield from strings(item)
             text = '\n'.join(strings(read_json(path)))
+
+        # In React, {name.key} is a JSX expression, and keys are only referenced through t() calls.
+        if name.startswith('web/src/'):
+            refs = set(CALL.findall(text))
+            for key in refs:
+                if key not in base:
+                    errors.append(f'{name}: unknown translation {key}')
+            used.update(refs)
+            continue
+
         refs = set(CALL.findall(text)) | set(NESTED.findall(text))
 
         for key in refs:
