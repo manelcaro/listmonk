@@ -1,6 +1,7 @@
 // Build pipeline for the listmonk SSR admin frontend (Bun).
 // Output (dist/) is stuffed into the Go binary and served at /admin/static/*.
 // Run: `bun run build` (one-shot) or `bun run watch` (rebuild on change).
+// `--debug` keeps the bundle readable and writes linked source maps.
 
 import { readdir, rm, mkdir, cp, readFile, writeFile, unlink } from 'node:fs/promises';
 import { watch as fsWatch } from 'node:fs';
@@ -11,6 +12,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const srcJS = path.join(root, 'assets/js');
 const dist = path.join(root, 'dist');
 const watch = process.argv.includes('--watch');
+const debug = process.argv.includes('--debug');
 
 // Types to always compress and bundle as .gz.
 const COMPRESS_EXT = ['.js', '.css', '.svg'];
@@ -54,7 +56,8 @@ async function build() {
     root: srcJS,
     splitting: true,
     format: 'esm',
-    minify: true,
+    minify: !debug,
+    sourcemap: debug ? 'linked' : 'none',
     target: 'browser',
     naming: { entry: '[dir]/[name].[ext]', chunk: 'chunks/[name]-[hash].[ext]' },
   });
