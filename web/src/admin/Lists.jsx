@@ -115,7 +115,7 @@ export function Lists() {
     const data = await action.run(() => createOptinCampaign(l, config?.from_email));
     if (data) {
       toast(`Campaign "${data.name}" created.`);
-      navigate(`/admin/campaigns/${data.id}`);
+      navigate(`/admin/campaigns/${data.id}/content`);
     }
   }
 
@@ -440,7 +440,7 @@ export function ListView() {
     const data = await action.run(() => createOptinCampaign(l, config?.from_email));
     if (data) {
       toast(`Campaign "${data.name}" created.`);
-      navigate(`/admin/campaigns/${data.id}`);
+      navigate(`/admin/campaigns/${data.id}/content`);
     }
   }
 
