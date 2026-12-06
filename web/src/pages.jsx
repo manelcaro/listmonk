@@ -2,16 +2,6 @@
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, asRows } from './api.js';
 
-// The 2FA, forgot and reset handlers still read form fields and set the session cookie.
-async function postForm(path, fields) {
-  return fetch(path, {
-    method: 'POST',
-    credentials: 'include',
-    redirect: 'manual',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(fields),
-  });
-}
 
 function useLoad(path) {
   const [state, setState] = useState({ loading: true, error: '', data: null });
@@ -53,113 +43,6 @@ export function Resource({ title, path, columns, extra }) {
       {state.error ? <p className="error">{state.error}</p> : null}
       {state.data ? <Table rows={asRows(state.data)} columns={columns} /> : null}
     </section>
-  );
-}
-
-export function Login() {
-  const navigate = useNavigate();
-  const [error, setError] = useState('');
-  async function onSubmit(event) {
-    event.preventDefault();
-    const form = new FormData(event.target);
-    try {
-      const data = await api('/api/login', {
-        method: 'POST',
-        body: { username: form.get('username'), password: form.get('password') },
-      });
-      if (data?.twofa_token) {
-        navigate(`/admin/login/twofa?token=${data.twofa_token}`);
-        return;
-      }
-      navigate('/admin');
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-  return (
-    <main className="card">
-      <h1>Login</h1>
-      <form onSubmit={onSubmit}>
-        <label>Username<input name="username" required /></label>
-        <label>Password<input name="password" type="password" required /></label>
-        <button type="submit">Login</button>
-      </form>
-      <p><Link to="/admin/forgot">Forgot password</Link></p>
-      {error ? <p className="error">{error}</p> : null}
-    </main>
-  );
-}
-
-export function TwoFactor() {
-  const [params] = useSearchParams();
-  const [error, setError] = useState('');
-  async function onSubmit(event) {
-    event.preventDefault();
-    const form = new FormData(event.target);
-    const response = await postForm('/admin/login/twofa', { token: params.get('token') || '', code: form.get('code') });
-    if (response.status >= 400) setError('The code was rejected.');
-    else window.location.assign('/admin');
-  }
-  return (
-    <main className="card">
-      <h1>Two-factor authentication</h1>
-      <form onSubmit={onSubmit}>
-        <label>Code<input name="code" required /></label>
-        <button type="submit">Continue</button>
-      </form>
-      {error ? <p className="error">{error}</p> : null}
-    </main>
-  );
-}
-
-export function Forgot() {
-  const [message, setMessage] = useState('');
-  async function onSubmit(event) {
-    event.preventDefault();
-    const form = new FormData(event.target);
-    await postForm('/admin/forgot', { email: form.get('email') });
-    setMessage('If the account exists, a reset link has been sent.');
-  }
-  return (
-    <main className="card">
-      <h1>Forgot password</h1>
-      <form onSubmit={onSubmit}>
-        <label>Email<input name="email" type="email" required /></label>
-        <button type="submit">Send link</button>
-      </form>
-      {message ? <p>{message}</p> : null}
-    </main>
-  );
-}
-
-export function Reset() {
-  const [params] = useSearchParams();
-  const [message, setMessage] = useState('');
-  async function onSubmit(event) {
-    event.preventDefault();
-    const form = new FormData(event.target);
-    await postForm('/admin/reset', { token: params.get('token') || '', password: form.get('password') });
-    setMessage('Password updated.');
-  }
-  return (
-    <main className="card">
-      <h1>Reset password</h1>
-      <form onSubmit={onSubmit}>
-        <label>New password<input name="password" type="password" required /></label>
-        <button type="submit">Save</button>
-      </form>
-      {message ? <p>{message}</p> : null}
-    </main>
-  );
-}
-
-export function VerifyEmail() {
-  const [params] = useSearchParams();
-  return (
-    <main className="card">
-      <h1>Verify email</h1>
-      <p>Token {params.get('token') || ''}</p>
-    </main>
   );
 }
 

@@ -553,6 +553,34 @@ func (a *App) VerifyEmail(c *echo.Context) error {
 	return c.Render(http.StatusOK, tplMessage, makeMsgTpl(a.i18n.T("users.verifyEmail"), "", a.i18n.T("users.emailChanged")))
 }
 
+// VerifyEmailJSON consumes an e-mail change token from the verification link and
+// sets the new e-mail. It does not need a session.
+func (a *App) VerifyEmailJSON(c *echo.Context) error {
+	c.Response().Header().Set("Cache-Control", "no-store")
+
+	var req struct {
+		Token string `json:"token"`
+	}
+	if err := c.Bind(&req); err != nil || req.Token == "" {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+
+	data, err := tmptokens.Get("email-change:" + req.Token)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+	change, ok := data.(emailChange)
+	if !ok {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+
+	if err := a.core.UpdateUserEmail(change.UserID, change.OldEmail, change.Email); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+
+	return c.JSON(http.StatusOK, okResp{map[string]string{"message": a.i18n.T("users.emailChanged")}})
+}
+
 // EnableTOTP enables TOTP 2FA for a user after verifying the code.
 func (a *App) EnableTOTP(c *echo.Context) error {
 	u := c.Get(auth.UserHTTPCtxKey).(auth.User)

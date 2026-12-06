@@ -20,10 +20,6 @@ export default defineConfig({
       '/auth': goApp,
       '/public/static': goApp,
       '/uploads': goApp,
-      '/admin/login': goApp,
-      '/admin/forgot': goApp,
-      '/admin/reset': goApp,
-      '/admin/verify-email': goApp,
     },
   },
 });

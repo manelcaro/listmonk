@@ -119,15 +119,19 @@ func (a *App) LoginJSON(c *echo.Context) error {
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Next     string `json:"next"`
 	}
 	if err := c.Bind(&req); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidData"))
+	}
+	if req.Next == "" {
+		req.Next = uriAdmin
 	}
 	c.Request().Header.Set("Accept", "application/json")
 	c.Request().Form = url.Values{
 		"username": {req.Username},
 		"password": {req.Password},
-		"next":     {"/admin"},
+		"next":     {req.Next},
 	}
 	c.Request().PostForm = c.Request().Form
 	if err := a.doLogin(c); err != nil {
@@ -413,6 +417,307 @@ func (a *App) ResetPage(c *echo.Context) error {
 	return a.renderResetPasswordPage(c, token, email, "")
 }
 
+// oidcProviderInfo returns the OIDC provider name and the logo file name in
+// /public/static/auth, or empty strings when OIDC is disabled.
+func (a *App) oidcProviderInfo() (string, string) {
+	if !a.cfg.Security.OIDC.Enabled {
+		return "", ""
+	}
+
+	// Defaults.
+	name := a.cfg.Security.OIDC.ProviderName
+	logo := "oidc.png"
+
+	u, err := url.Parse(a.cfg.Security.OIDC.ProviderURL)
+	if err == nil {
+		h := strings.Split(u.Hostname(), ".")
+
+		// Get the last two h for the root domain
+		prov := ""
+		if len(h) >= 2 {
+			prov = h[len(h)-2] + "." + h[len(h)-1]
+		} else {
+			prov = u.Hostname()
+		}
+
+		if name == "" {
+			name = prov
+		}
+
+		// Lookup the logo in the known providers map.
+		if _, ok := oidcProviders[prov]; ok {
+			logo = prov + ".png"
+		}
+	}
+
+	return name, logo
+}
+
+// setLoginNonce generates and sets a nonce cookie for preventing CSRF requests.
+// The OIDC login request must post the same value.
+func (a *App) setLoginNonce(c *echo.Context) (string, error) {
+	nonce, err := utils.GenerateRandomString(16)
+	if err != nil {
+		a.log.Printf("error generating OIDC nonce: %v", err)
+		return "", echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.internalError"))
+	}
+	c.SetCookie(&http.Cookie{
+		Name:     "nonce",
+		Value:    nonce,
+		HttpOnly: true,
+		Path:     "/",
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	return nonce, nil
+}
+
+// GetLoginInfo returns what the login page needs: whether the first user must be
+// created, the OIDC provider, and a fresh nonce that is also set as a cookie.
+func (a *App) GetLoginInfo(c *echo.Context) error {
+	a.Lock()
+	needsUserSetup := a.needsUserSetup
+	a.Unlock()
+
+	name, logo := a.oidcProviderInfo()
+	nonce, err := a.setLoginNonce(c)
+	if err != nil {
+		return err
+	}
+
+	out := struct {
+		NeedsSetup       bool   `json:"needs_setup"`
+		PasswordEnabled  bool   `json:"password_enabled"`
+		OIDCProvider     string `json:"oidc_provider"`
+		OIDCProviderLogo string `json:"oidc_provider_logo"`
+		Nonce            string `json:"nonce"`
+	}{needsUserSetup, true, name, "", nonce}
+	if logo != "" {
+		out.OIDCProviderLogo = "/public/static/auth/" + logo
+	}
+
+	return c.JSON(http.StatusOK, okResp{out})
+}
+
+// GetLoginSetup reports whether the first user still has to be created.
+func (a *App) GetLoginSetup(c *echo.Context) error {
+	a.Lock()
+	needsUserSetup := a.needsUserSetup
+	a.Unlock()
+
+	return c.JSON(http.StatusOK, okResp{map[string]bool{"needs_setup": needsUserSetup}})
+}
+
+// LoginSetupJSON creates the first super admin user and logs it in.
+func (a *App) LoginSetupJSON(c *echo.Context) error {
+	a.Lock()
+	needsUserSetup := a.needsUserSetup
+	a.Unlock()
+	if !needsUserSetup {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+
+	var req struct {
+		Email     string `json:"email"`
+		Username  string `json:"username"`
+		Password  string `json:"password"`
+		Password2 string `json:"password2"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidData"))
+	}
+
+	if err := a.createFirstUser(c, req.Email, req.Username, req.Password, req.Password2); err != nil {
+		return err
+	}
+
+	a.Lock()
+	a.needsUserSetup = false
+	a.Unlock()
+
+	return c.JSON(http.StatusOK, okResp{true})
+}
+
+// LoginTwofaJSON verifies the TOTP code for a login token issued by the password login.
+func (a *App) LoginTwofaJSON(c *echo.Context) error {
+	var req struct {
+		Token string `json:"token"`
+		Code  string `json:"code"`
+		Next  string `json:"next"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidData"))
+	}
+
+	token := strings.TrimSpace(req.Token)
+	if len(token) < tmpAuthTokenLen {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+
+	data, err := tmptokens.Check(token)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+	userID, ok := data.(int)
+	if !ok {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+
+	user, err := a.verifyTwofaCode(token, userID, req.Code)
+	if err != nil {
+		return err
+	}
+
+	if err := a.auth.SaveSession(user, "", c); err != nil {
+		return err
+	}
+
+	next := utils.SanitizeURI(req.Next)
+	if next == "" || next == "/" {
+		next = uriAdmin
+	}
+
+	return c.JSON(http.StatusOK, okResp{map[string]string{"next": next}})
+}
+
+// verifyTwofaCode checks the TOTP code of a user against a 2FA login token and
+// consumes the token when the code is valid.
+func (a *App) verifyTwofaCode(token string, userID int, code string) (auth.User, error) {
+	// Share a budget across all login tokens for this user. Only requests with a
+	// valid password-authenticated token reach here. New logins do not reset it.
+	attemptKey := fmt.Sprintf("twofa-attempts:%d", userID)
+	tmptokens.SetNX(attemptKey, twofaTokenTTL, nil)
+	if _, err := tmptokens.Check(attemptKey); err != nil {
+		return auth.User{}, echo.NewHTTPError(http.StatusTooManyRequests, a.i18n.T("globals.messages.invalidValue"))
+	}
+
+	code = strings.TrimSpace(code)
+	if !strHasLen(code, 6, 6) {
+		return auth.User{}, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidValue"))
+	}
+
+	user, err := a.core.GetUser(userID, "", "")
+	if err != nil {
+		return auth.User{}, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+
+	if user.TwofaType != models.TwofaTypeTOTP {
+		return auth.User{}, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.twoFANotEnabled"))
+	}
+
+	if !totp.Validate(code, user.TwofaKey.String) {
+		return auth.User{}, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidValue"))
+	}
+
+	// Invalidate the token atomically to prevent concurrency/replay.
+	if _, err := tmptokens.Get(token); err != nil {
+		return auth.User{}, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
+	}
+
+	return user, nil
+}
+
+// ForgotJSON e-mails a password reset link. The response is the same whether
+// or not the account exists, to prevent e-mail enumeration.
+func (a *App) ForgotJSON(c *echo.Context) error {
+	var req struct {
+		Email string `json:"email"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidData"))
+	}
+
+	if err := a.sendPasswordReset(c, req.Email); err != nil {
+		return err
+	}
+
+	return c.JSON(http.StatusOK, okResp{map[string]string{"message": a.i18n.T("users.resetLinkSent")}})
+}
+
+// CheckResetJSON reports whether a password reset link is still valid.
+func (a *App) CheckResetJSON(c *echo.Context) error {
+	var (
+		token = strings.TrimSpace(c.QueryParam("token"))
+		email = strings.ToLower(strings.TrimSpace(c.QueryParam("email")))
+	)
+	if !tmptokens.Match(email, token, false) {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidResetLink"))
+	}
+	if _, err := a.core.GetUser(0, "", email); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidResetLink"))
+	}
+
+	return c.JSON(http.StatusOK, okResp{true})
+}
+
+// ResetJSON sets a new password with a reset link token and logs the user in.
+// When the user has 2FA, the response carries a twofa_token instead of a session.
+func (a *App) ResetJSON(c *echo.Context) error {
+	var req struct {
+		Token     string `json:"token"`
+		Email     string `json:"email"`
+		Password  string `json:"password"`
+		Password2 string `json:"password2"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidData"))
+	}
+	var (
+		token = strings.TrimSpace(req.Token)
+		email = strings.ToLower(strings.TrimSpace(req.Email))
+	)
+
+	// Validate the link before the password so that an expired link is reported first.
+	if !tmptokens.Match(email, token, false) {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidResetLink"))
+	}
+	if !strHasLen(req.Password, 8, stdInputMaxLen) {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "password"))
+	}
+	if req.Password != req.Password2 {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.passwordMismatch"))
+	}
+
+	user, err := a.resetPassword(token, email, req.Password)
+	if err != nil {
+		return err
+	}
+
+	c.Request().Header.Set("Accept", "application/json")
+	return a.finishPasswordLogin(c, user, uriAdmin)
+}
+
+// resetPassword consumes a reset token and sets the user's new password.
+func (a *App) resetPassword(token, email, password string) (auth.User, error) {
+	// Atomically consume only the matching token.
+	if !tmptokens.Match(email, token, true) {
+		return auth.User{}, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidResetLink"))
+	}
+
+	user, err := a.core.GetUser(0, "", email)
+	if err != nil {
+		return auth.User{}, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidResetLink"))
+	}
+
+	// Password login is disabled for the user.
+	if !user.PasswordLogin {
+		return auth.User{}, echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("public.invalidFeature"))
+	}
+
+	user.Password = null.NewString(password, true)
+	if _, err := a.core.UpdateUserProfile(user.ID, user); err != nil {
+		a.log.Printf("error updating user password: %v", err)
+		return auth.User{}, echo.NewHTTPError(http.StatusInternalServerError, a.i18n.T("globals.messages.internalError"))
+	}
+
+	// Invalidate all existing sessions for the user after password reset.
+	if err := a.core.DeleteUserSessions(user.ID, ""); err != nil {
+		a.log.Printf("error destroying sessions after password reset for user_id=%d: %v", user.ID, err)
+	}
+
+	return user, nil
+}
+
 // renderLoginPage renders the login page and handles the login form.
 func (a *App) renderLoginPage(c *echo.Context, loginErr error) error {
 	next := utils.SanitizeURI(c.FormValue("next"))
@@ -420,37 +725,7 @@ func (a *App) renderLoginPage(c *echo.Context, loginErr error) error {
 		next = uriAdmin
 	}
 
-	var (
-		oidcProviderName = ""
-		oidcLogo         = ""
-	)
-	if a.cfg.Security.OIDC.Enabled {
-		// Defaults.
-		oidcProviderName = a.cfg.Security.OIDC.ProviderName
-		oidcLogo = "oidc.png"
-
-		u, err := url.Parse(a.cfg.Security.OIDC.ProviderURL)
-		if err == nil {
-			h := strings.Split(u.Hostname(), ".")
-
-			// Get the last two h for the root domain
-			prov := ""
-			if len(h) >= 2 {
-				prov = h[len(h)-2] + "." + h[len(h)-1]
-			} else {
-				prov = u.Hostname()
-			}
-
-			if oidcProviderName == "" {
-				oidcProviderName = prov
-			}
-
-			// Lookup the logo in the known providers map.
-			if _, ok := oidcProviders[prov]; ok {
-				oidcLogo = prov + ".png"
-			}
-		}
-	}
+	oidcProviderName, oidcLogo := a.oidcProviderInfo()
 
 	out := loginTpl{
 		Title:            a.i18n.T("globals.buttons.login"),
@@ -470,18 +745,10 @@ func (a *App) renderLoginPage(c *echo.Context, loginErr error) error {
 	}
 
 	// Generate and set a nonce for preventing CSRF requests that will be valided in the subsequent requests.
-	nonce, err := utils.GenerateRandomString(16)
+	nonce, err := a.setLoginNonce(c)
 	if err != nil {
-		a.log.Printf("error generating OIDC nonce: %v", err)
-		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.internalError"))
+		return err
 	}
-	c.SetCookie(&http.Cookie{
-		Name:     "nonce",
-		Value:    nonce,
-		HttpOnly: true,
-		Path:     "/",
-		SameSite: http.SameSiteLaxMode,
-	})
 	out.Nonce = nonce
 
 	// Render the login page.
@@ -617,7 +884,7 @@ func (a *App) finishPasswordLogin(c *echo.Context, user auth.User, next string) 
 		return err
 	}
 	if jsonClient {
-		return c.JSON(http.StatusOK, okResp{map[string]bool{"ok": true}})
+		return c.JSON(http.StatusOK, okResp{map[string]string{"next": next}})
 	}
 
 	return c.Redirect(http.StatusFound, next)
@@ -625,12 +892,16 @@ func (a *App) finishPasswordLogin(c *echo.Context, user auth.User, next string) 
 
 // doFirstTimeSetup sets a user up for the first time.
 func (a *App) doFirstTimeSetup(c *echo.Context) error {
-	var (
-		email     = strings.TrimSpace(c.FormValue("email"))
-		username  = strings.TrimSpace(c.FormValue("username"))
-		password  = strings.TrimSpace(c.FormValue("password"))
-		password2 = strings.TrimSpace(c.FormValue("password2"))
-	)
+	return a.createFirstUser(c, c.FormValue("email"), c.FormValue("username"), c.FormValue("password"), c.FormValue("password2"))
+}
+
+// createFirstUser creates the Super Admin role when it is missing and the first
+// user with it, then logs that user in.
+func (a *App) createFirstUser(c *echo.Context, email, username, password, password2 string) error {
+	email = strings.TrimSpace(email)
+	username = strings.TrimSpace(username)
+	password = strings.TrimSpace(password)
+	password2 = strings.TrimSpace(password2)
 	if !utils.ValidateEmail(email) {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "email"))
 	}
@@ -703,24 +974,33 @@ func (a *App) renderResetPasswordPage(c *echo.Context, token, email, errMsg stri
 
 // doForgotPassword handles the forgot password form submission.
 func (a *App) doForgotPassword(c *echo.Context) error {
-	var (
-		email = strings.ToLower(strings.TrimSpace(c.FormValue("email")))
-	)
+	if err := a.sendPasswordReset(c, c.FormValue("email")); err != nil {
+		return err
+	}
+
+	return c.Render(http.StatusOK, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("users.resetLinkSent")))
+}
+
+// sendPasswordReset e-mails a reset link when the address belongs to a user with
+// password login. It returns an error only for internal failures, so the caller
+// shows the same message whether or not the account exists.
+func (a *App) sendPasswordReset(c *echo.Context, email string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
 
 	// Validate email format.
 	if !utils.ValidateEmail(email) {
-		return c.Render(http.StatusOK, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("users.resetLinkSent")))
+		return nil
 	}
 
 	// Get the user by email.
 	user, err := a.core.GetUser(0, "", email)
 	if err != nil {
-		return c.Render(http.StatusOK, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("users.resetLinkSent")))
+		return nil
 	}
 
-	// If the password login is disabled, do not proceed, but show success message to prevent email enumeration.
+	// If the password login is disabled, do not proceed.
 	if !user.PasswordLogin {
-		return c.Render(http.StatusOK, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("users.resetLinkSent")))
+		return nil
 	}
 
 	// Generate a random token.
@@ -768,8 +1048,8 @@ func (a *App) doForgotPassword(c *echo.Context) error {
 		a.log.Printf("error sending reset email: %s", err)
 	}
 
-	// Show the success e-mail nonetheless to prevent e-mail enumeration.
-	return c.Render(http.StatusOK, tplMessage, makeMsgTpl(a.i18n.T("users.resetPassword"), "", a.i18n.T("users.resetLinkSent")))
+	// The caller shows the success message nonetheless to prevent e-mail enumeration.
+	return nil
 }
 
 // doResetPassword handles the reset password form submission.

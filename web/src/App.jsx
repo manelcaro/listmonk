@@ -1,10 +1,11 @@
 import { Link, Route, Routes } from 'react-router-dom';
 import {
   Analytics, Bounces, CampaignDetail, Campaigns, Dashboard,
-  Forgot, Forms, ImportPage, ListAnalytics, ListDetail, Lists, Login, Logs,
-  Maintenance, Media, Profile, Reset, Roles, Settings,
-  SubscriberDetail, Subscribers, Templates, TwoFactor, Users, VerifyEmail,
+  Forms, ImportPage, ListAnalytics, ListDetail, Lists, Logs,
+  Maintenance, Media, Profile, Roles, Settings,
+  SubscriberDetail, Subscribers, Templates, Users,
 } from './pages.jsx';
+import { Forgot, Login, Reset, TwoFactor, VerifyEmail } from './auth/Auth.jsx';
 import Home from './public/Home.jsx';
 import SubscribeForm from './public/SubscribeForm.jsx';
 import Subscription from './public/Subscription.jsx';
