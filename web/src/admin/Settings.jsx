@@ -1,0 +1,225 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { api, asRows } from '../api.js';
+import { Loading, Notice, PageHead, Tabs, useLoad, useToast } from '../ui.jsx';
+import { useSession } from './session.jsx';
+import { AppearanceTab, GeneralTab, MediaTab, PerformanceTab, PrivacyTab } from './settings/BasicTabs.jsx';
+import { BOUNCE_TYPES, BouncesTab } from './settings/BouncesTab.jsx';
+import { MessengersTab } from './settings/MessengersTab.jsx';
+import { SecurityTab } from './settings/SecurityTab.jsx';
+import { SmtpTab, smtpPayload } from './settings/SmtpTab.jsx';
+import { awaitRestart, commas, hasDummy, isDummy, lines, setIn } from './settings/common.jsx';
+import './settings.css';
+
+const TABS = [
+  { id: 'general', label: 'General' },
+  { id: 'performance', label: 'Performance' },
+  { id: 'privacy', label: 'Privacy' },
+  { id: 'security', label: 'Security' },
+  { id: 'media', label: 'Media uploads' },
+  { id: 'smtp', label: 'SMTP' },
+  { id: 'bounces', label: 'Bounces' },
+  { id: 'messengers', label: 'Messengers' },
+  { id: 'appearance', label: 'Appearance' },
+];
+
+const randKey = () => Math.random().toString(36).slice(2);
+const idStr = (v) => (v === null || v === undefined || v === '' ? '' : String(v));
+const idNum = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
+
+// Converts the API settings into form state: lists become editable text.
+function toForm(data) {
+  const d = JSON.parse(JSON.stringify(data));
+  d['app.from_email'] = (d['app.from_email'] || []).join('\n');
+  d['app.notify_emails'] = (d['app.notify_emails'] || []).join(', ');
+  d['privacy.domain_blocklist'] = (d['privacy.domain_blocklist'] || []).join('\n');
+  d['privacy.domain_allowlist'] = (d['privacy.domain_allowlist'] || []).join('\n');
+  d['security.trusted_urls'] = (d['security.trusted_urls'] || []).join('\n');
+  d['upload.extensions'] = (d['upload.extensions'] || []).join(', ');
+  d['bounce.ses'] = { ...(d['bounce.ses'] || {}), topic_arns: (d['bounce.ses']?.topic_arns || []).join('\n') };
+
+  const oidc = d['security.oidc'] || {};
+  d['security.oidc'] = {
+    ...oidc,
+    default_user_role_id: idStr(oidc.default_user_role_id),
+    default_list_role_id: idStr(oidc.default_list_role_id),
+    roles: (oidc.roles || []).map((r) => ({ ...r, user_role_id: idStr(r.user_role_id), list_role_id: idStr(r.list_role_id) })),
+  };
+
+  const captcha = d['security.captcha'] || {};
+  d['security.captcha'] = { altcha: { enabled: false, complexity: 300000, ...captcha.altcha }, hcaptcha: { enabled: false, key: '', secret: '', ...captcha.hcaptcha } };
+
+  d.smtp = (d.smtp || []).map((s) => ({
+    ...s,
+    _key: s.uuid || randKey(),
+    from_addresses: (s.from_addresses || []).join(', '),
+    strEmailHeaders: JSON.stringify(s.email_headers || [], null, 4),
+    showHeaders: false,
+  }));
+  d.messengers = (d.messengers || []).map((m) => ({ ...m, _key: m.uuid || randKey() }));
+
+  if (!Array.isArray(d['bounce.mailboxes']) || d['bounce.mailboxes'].length === 0) {
+    d['bounce.mailboxes'] = [{
+      enabled: false,
+      type: 'pop',
+      host: '',
+      port: 995,
+      auth_protocol: 'userpass',
+      username: '',
+      password: '',
+      return_path: '',
+      tls_enabled: true,
+      tls_skip_verify: false,
+      scan_interval: '15m',
+    }];
+  }
+  const actions = d['bounce.actions'] || {};
+  BOUNCE_TYPES.forEach(([typ]) => {
+    actions[typ] = { count: 2, action: 'none', ...actions[typ] };
+  });
+  d['bounce.actions'] = actions;
+  return d;
+}
+
+// Masked secrets are sent as '' so the API keeps the stored value. Throws on partly edited secrets.
+function toPayload(form) {
+  const d = JSON.parse(JSON.stringify(form));
+  const secret = (value, name) => {
+    if (isDummy(value)) return '';
+    if (hasDummy(value)) throw new Error(`Clear and re-enter the full password in '${name}'.`);
+    return value;
+  };
+
+  d.smtp = d.smtp.map((s, i) => {
+    const out = smtpPayload(s, i);
+    out.password = secret(out.password, `SMTP #${i + 1}`);
+    return out;
+  });
+  d['bounce.mailboxes'] = d['bounce.mailboxes'].map((b, i) => ({
+    ...b,
+    host: (b.host || '').trim(),
+    password: secret(b.password, `bounce mailbox #${i + 1}`),
+  }));
+  d.messengers = d.messengers.map(({ _key, ...m }, i) => ({ ...m, password: secret(m.password, `messenger #${i + 1}`) }));
+
+  d['upload.s3'].aws_secret_access_key = secret(d['upload.s3'].aws_secret_access_key, 'S3');
+  d['bounce.sendgrid'].key = secret(d['bounce.sendgrid'].key, 'SendGrid');
+  d['bounce.azure'].shared_secret = secret(d['bounce.azure'].shared_secret, 'Azure shared secret');
+  d['bounce.postmark'].password = secret(d['bounce.postmark'].password, 'Postmark');
+  d['bounce.forwardemail'].key = secret(d['bounce.forwardemail'].key, 'Forward Email');
+  d['bounce.lettermint'].key = secret(d['bounce.lettermint'].key, 'Lettermint');
+  d['security.captcha'].hcaptcha.secret = secret(d['security.captcha'].hcaptcha.secret, 'hCaptcha');
+  d['security.oidc'].client_secret = secret(d['security.oidc'].client_secret, 'OIDC');
+
+  d['app.from_email'] = lines(d['app.from_email']);
+  d['app.notify_emails'] = commas(d['app.notify_emails']);
+  d['privacy.domain_blocklist'] = lines(d['privacy.domain_blocklist']).map((v) => v.toLowerCase());
+  d['privacy.domain_allowlist'] = lines(d['privacy.domain_allowlist']).map((v) => v.toLowerCase());
+  d['security.trusted_urls'] = lines(d['security.trusted_urls']);
+  d['upload.extensions'] = commas(d['upload.extensions']);
+  d['bounce.ses'].topic_arns = lines(d['bounce.ses'].topic_arns);
+
+  const oidc = d['security.oidc'];
+  oidc.default_user_role_id = idNum(oidc.default_user_role_id);
+  oidc.default_list_role_id = idNum(oidc.default_list_role_id);
+  oidc.roles = oidc.roles.map((r) => ({ ...r, user_role_id: idNum(r.user_role_id), list_role_id: idNum(r.list_role_id) }));
+  return d;
+}
+
+export function Settings() {
+  const { tab: tabParam } = useParams();
+  const tab = TABS.some((t) => t.id === tabParam) ? tabParam : 'general';
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { can, config, reload: reloadSession } = useSession();
+  const canManage = can('settings:manage');
+  const canRoles = can('roles:get');
+
+  const state = useLoad('/api/settings');
+  const userRoles = useLoad(canRoles ? '/api/roles/users' : null);
+  const listRoles = useLoad(canRoles ? '/api/roles/lists' : null);
+
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (state.data) setForm(toForm(state.data));
+  }, [state.data]);
+
+  const set = useCallback((path, value) => setForm((f) => setIn(f, path, value)), []);
+  const ctx = useMemo(() => ({ form, set }), [form, set]);
+
+  const roleOpts = (rows) => asRows(rows).map((r) => ({ id: r.id, name: r.name }));
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    if (!canManage || busy) return;
+    setError('');
+    let payload;
+    try {
+      payload = toPayload(form);
+    } catch (err) {
+      setError(err.message);
+      toast(err.message, 'error');
+      return;
+    }
+
+    setBusy('Saving');
+    let out;
+    try {
+      out = await api('/api/settings', { method: 'PUT', body: payload });
+    } catch (err) {
+      setBusy('');
+      setError(err.message);
+      toast(err.message, 'error');
+      return;
+    }
+
+    if (out && out.needs_restart) {
+      toast('Settings saved. Pause the running campaigns and reload the app to apply them.');
+    } else {
+      setBusy('Restarting');
+      const ok = await awaitRestart();
+      toast(ok ? 'Settings saved.' : 'Settings saved, but the app did not answer after the restart.', ok ? 'ok' : 'error');
+    }
+    setBusy('');
+    state.reload();
+    reloadSession();
+  }
+
+  const body = () => {
+    switch (tab) {
+      case 'performance': return <PerformanceTab ctx={ctx} />;
+      case 'privacy': return <PrivacyTab ctx={ctx} />;
+      case 'security': return <SecurityTab ctx={ctx} userRoles={roleOpts(userRoles.data)} listRoles={roleOpts(listRoles.data)} />;
+      case 'media': return <MediaTab ctx={ctx} />;
+      case 'smtp': return <SmtpTab ctx={ctx} />;
+      case 'bounces': return <BouncesTab ctx={ctx} />;
+      case 'messengers': return <MessengersTab ctx={ctx} />;
+      case 'appearance': return <AppearanceTab ctx={ctx} />;
+      default: return <GeneralTab ctx={ctx} />;
+    }
+  };
+
+  return (
+    <form className="settings-form" onSubmit={onSubmit}>
+      <PageHead title={config?.version ? `Settings (${config.version})` : 'Settings'}>
+        {canManage ? (
+          <button type="submit" disabled={!form || Boolean(busy)}>{busy || 'Save'}</button>
+        ) : null}
+      </PageHead>
+      <Loading state={state} />
+      <Notice error={error} />
+      {!canManage && form ? <Notice>You can view the settings. Saving them needs the settings:manage permission.</Notice> : null}
+      {form ? (
+        <>
+          <Tabs tabs={TABS} active={tab} onChange={(id) => navigate(`/admin/settings/${id}`)} />
+          <fieldset className="plain-fieldset" disabled={!canManage || Boolean(busy)}>
+            {body()}
+          </fieldset>
+        </>
+      ) : null}
+    </form>
+  );
+}

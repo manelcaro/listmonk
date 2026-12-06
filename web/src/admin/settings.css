@@ -1,0 +1,35 @@
+.plain-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-box { margin-bottom: 1rem; }
+.settings-box > h3:first-child { margin-top: 0; }
+.settings-sub { margin: 0.75rem 0; background: #fafbfc; }
+.settings-item { margin-bottom: 1rem; }
+.settings-item > summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; flex-wrap: wrap; }
+.settings-item[open] > summary { margin-bottom: 0.75rem; border-bottom: 1px solid var(--line); padding-bottom: 0.6rem; }
+.settings-item h4, .plain-fieldset h4 { margin: 1rem 0 0.25rem; font-size: 0.95rem; }
+.switch-field { margin: 0.6rem 0; }
+.switch-field .check-field { margin: 0; font-weight: 600; font-size: 0.9rem; }
+.switch-field > small { display: block; margin-left: 1.5rem; }
+.row.nowrap { flex-wrap: nowrap; }
+.row.nowrap input { flex: 1; }
+.row.nowrap button { white-space: nowrap; }
+textarea.mono, textarea.test-error { font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }
+textarea.test-error { color: var(--danger); margin-top: 0.5rem; }
+
+.qr-box { display: flex; gap: 1.25rem; flex-wrap: wrap; align-items: flex-start; margin-top: 0.75rem; }
+.qr-box img { width: 200px; height: 200px; border: 1px solid var(--line); border-radius: 6px; background: white; }
+.secret-code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; background: #f7f9fb; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 4px; }
+.token-box { font-family: ui-monospace, Consolas, monospace; word-break: break-all; background: #fffaeb; border: 1px solid #f5d38a; padding: 0.6rem; border-radius: 4px; }
+
+.perm-table td:first-child { width: 12rem; font-weight: 600; text-transform: capitalize; }
+.perm-table .perms { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.perm-table .perms .check-field { margin: 0.15rem 0; }
+.perm-risk { color: var(--danger); }
+
+.log .line.error { color: #fca5a5; }
+.log .ts { color: #94a3b8; }
+.log .file { color: #93c5fd; }
+
+.maint-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; align-items: end; }
+.maint-row .actions { display: flex; gap: 0.5rem; justify-content: flex-end; padding-bottom: 0.7rem; }
+
+th button.link { color: var(--muted); font-weight: 600; font-size: inherit; }

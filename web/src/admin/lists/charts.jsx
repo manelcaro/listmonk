@@ -1,0 +1,244 @@
+import { useMemo, useState } from 'react';
+import '../lists.css';
+
+export const COLORS = ['#0055d4', '#ffb50d', '#41ac9c', '#ee7d5b', '#7fc7bc', '#3a82d6', '#688ed9', '#ffc43d'];
+
+const STEP = { hour: 3600e3, day: 86400e3, week: 7 * 86400e3 };
+const MAX_BUCKETS = 1500;
+
+export const num = (n) => Number(n || 0).toLocaleString();
+
+// Date-only strings ("2026-12-01") are local calendar days, not UTC midnight.
+export function parseTime(value) {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split('-').map(Number);
+    return new Date(y, m - 1, d).getTime();
+  }
+  return new Date(value).getTime();
+}
+
+// Converts API rows ({timestamp|date, count}) to chart points.
+export function toPoints(rows, timeKey = 'timestamp') {
+  return (rows || []).map((r) => ({ t: parseTime(r[timeKey]), y: Number(r.count) || 0 })).filter((p) => Number.isFinite(p.t));
+}
+
+// Splits analytics rows into one point list per item ID.
+export function groupPoints(rows, idKey) {
+  const out = new Map();
+  (rows || []).forEach((r) => {
+    const id = r[idKey];
+    if (!out.has(id)) out.set(id, []);
+    out.get(id).push({ t: parseTime(r.timestamp), y: Number(r.count) || 0 });
+  });
+  return out;
+}
+
+export function sumPoints(points) {
+  return (points || []).reduce((acc, p) => acc + p.y, 0);
+}
+
+// DATE_TRUNC('month') returns the 1st at midnight in the server time zone. Three days later is
+// inside the same month in every browser time zone.
+function monthKey(t) {
+  const d = new Date(t + 3 * 86400e3);
+  return d.getFullYear() * 12 + d.getMonth();
+}
+
+// The API only returns buckets with data. This places every series on one evenly spaced axis
+// and fills the missing buckets with zero.
+function alignSeries(series, interval) {
+  const all = series.flatMap((s) => s.points.map((p) => p.t));
+  if (!all.length) return { xs: [], rows: series.map(() => []) };
+  const start = Math.min(...all);
+  const end = Math.max(...all);
+
+  let indexOf;
+  let timeAt;
+  if (interval === 'month') {
+    const m0 = monthKey(start);
+    const base = new Date(start + 3 * 86400e3);
+    indexOf = (t) => monthKey(t) - m0;
+    timeAt = (i) => new Date(base.getFullYear(), base.getMonth() + i, 1).getTime();
+  } else {
+    const step = STEP[interval] || STEP.day;
+    indexOf = (t) => Math.round((t - start) / step);
+    timeAt = (i) => start + i * step;
+  }
+  let n = indexOf(end) + 1;
+  if (n > MAX_BUCKETS) {
+    const xs = [...new Set(all)].sort((a, b) => a - b);
+    const pos = new Map(xs.map((t, i) => [t, i]));
+    indexOf = (t) => pos.get(t);
+    timeAt = (i) => xs[i];
+    n = xs.length;
+  }
+
+  const xs = Array.from({ length: n }, (_, i) => timeAt(i));
+  const rows = series.map((s) => {
+    const ys = new Array(n).fill(0);
+    s.points.forEach((p) => {
+      const i = indexOf(p.t);
+      if (i >= 0 && i < n) ys[i] += p.y;
+    });
+    return ys;
+  });
+  return { xs, rows };
+}
+
+export function formatBucket(t, interval) {
+  const d = new Date(t);
+  if (interval === 'hour') return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  if (interval === 'month') return d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function niceStep(raw) {
+  if (raw <= 1) return 1;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const n = raw / p;
+  const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+  return m * p;
+}
+
+// Multi-series line chart. series: [{label, color, points: [{t, y}], dashed, note}].
+export function LineChart({ series, interval = 'day', height = 220, legend = true, empty = 'No data for this period.' }) {
+  const { xs, rows } = useMemo(() => alignSeries(series, interval), [series, interval]);
+  const [hover, setHover] = useState(null);
+
+  if (!xs.length) return <p className="muted">{empty}</p>;
+
+  const W = 640;
+  const H = height;
+  const L = 46;
+  const R = 14;
+  const T = 12;
+  const B = 26;
+  const top = Math.max(1, ...rows.flat());
+  const step = niceStep(top / 4);
+  const max = step * Math.ceil(top / step);
+  const ticks = [];
+  for (let v = 0; v <= max; v += step) ticks.push(v);
+
+  const n = xs.length;
+  const span = W - L - R;
+  const x = (i) => (n === 1 ? L + span / 2 : L + (i * span) / (n - 1));
+  const y = (v) => T + (H - T - B) * (1 - v / max);
+  const labelCount = Math.min(6, n);
+  const labelIdx = labelCount === 1 ? [0] : Array.from({ length: labelCount }, (_, k) => Math.round((k * (n - 1)) / (labelCount - 1)));
+  const slot = n === 1 ? span : span / (n - 1);
+
+  return (
+    <div className="chart">
+      <div className="chart-area">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={series.map((s) => s.label).join(', ')} onMouseLeave={() => setHover(null)}>
+          {ticks.map((v) => (
+            <g key={v}>
+              <line className="grid-line" x1={L} x2={W - R} y1={y(v)} y2={y(v)} />
+              <text x={L - 6} y={y(v) + 4} textAnchor="end">{num(v)}</text>
+            </g>
+          ))}
+          {labelIdx.map((i) => (
+            <text key={i} x={x(i)} y={H - 6} textAnchor={n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>
+              {formatBucket(xs[i], interval)}
+            </text>
+          ))}
+          {hover !== null ? <line className="hover-line" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} /> : null}
+          {rows.map((ys, si) => {
+            const s = series[si];
+            const color = s.color || COLORS[si % COLORS.length];
+            const d = ys.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+            return (
+              <g key={si}>
+                {n > 1 ? <path d={d} fill="none" stroke={color} strokeWidth="2" strokeDasharray={s.dashed ? '6 4' : undefined} /> : null}
+                {(n === 1 || hover !== null) ? (
+                  <circle cx={x(hover ?? 0)} cy={y(ys[hover ?? 0])} r="3.5" fill={color} />
+                ) : null}
+              </g>
+            );
+          })}
+          {xs.map((t, i) => (
+            <rect
+              key={t}
+              x={x(i) - slot / 2}
+              y={T}
+              width={slot}
+              height={H - T - B}
+              fill="transparent"
+              onMouseEnter={() => setHover(i)}
+            />
+          ))}
+        </svg>
+        {hover !== null ? (
+          <div className={`chart-tip${x(hover) > W / 2 ? ' left' : ''}`} style={{ left: `${(x(hover) / W) * 100}%` }}>
+            <strong>{formatBucket(xs[hover], interval)}</strong>
+            {rows.map((ys, si) => (
+              <div key={si}>
+                <span className="swatch" style={{ background: series[si].color || COLORS[si % COLORS.length] }} />
+                {series[si].label}: {num(ys[hover])}
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {legend ? (
+        <div className="chart-legend-list">
+          {series.map((s, si) => (
+            <span key={si}>
+              <span className={`swatch${s.dashed ? ' dashed' : ''}`} style={{ background: s.color || COLORS[si % COLORS.length], borderColor: s.color || COLORS[si % COLORS.length] }} />
+              {s.label}: <strong>{s.note ?? num(sumPoints(s.points))}</strong>
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// Link click counts as a table with a proportional bar.
+export function LinksTable({ links }) {
+  const rows = links || [];
+  if (!rows.length) return <p className="muted">No link clicks for this period.</p>;
+  const max = Math.max(1, ...rows.map((l) => l.count));
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>URL</th>
+            <th className="num">Clicks</th>
+            <th className="link-bar-col" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((l) => (
+            <tr key={l.url}>
+              <td className="link-url"><a href={l.url} target="_blank" rel="noopener noreferrer">{l.url}</a></td>
+              <td className="num">{num(l.count)}</td>
+              <td className="link-bar-col"><span className="link-bar" style={{ width: `${(l.count / max) * 100}%` }} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function isoDaysAgo(days) {
+  const d = new Date();
+  d.setSeconds(0, 0);
+  d.setTime(d.getTime() - days * 86400e3);
+  return d.toISOString();
+}
+
+export function nowISO() {
+  const d = new Date();
+  d.setSeconds(0, 0);
+  return d.toISOString();
+}
+
+// YYYY-MM-DD for links that open an analytics page.
+export function dayISO(date) {
+  const d = new Date(date);
+  const pad = (v) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}

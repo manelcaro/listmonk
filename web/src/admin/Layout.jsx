@@ -1,0 +1,141 @@
+import { useState } from 'react';
+import { NavLink, Outlet } from 'react-router-dom';
+import { api } from '../api.js';
+import { useAdminAppearance } from '../appearance.js';
+import { ToastProvider } from '../ui.jsx';
+import { SessionProvider, useSession } from './session.jsx';
+
+const NAV = [
+  { group: '', items: [{ to: '/admin', label: 'Dashboard', end: true }] },
+  {
+    group: 'Lists',
+    items: [
+      { to: '/admin/lists', label: 'All lists', end: true },
+      { to: '/admin/lists/forms', label: 'Forms', end: true },
+      { to: '/admin/lists/analytics', label: 'Analytics', end: true },
+    ],
+  },
+  {
+    group: 'Subscribers',
+    perms: ['subscribers:get', 'subscribers:get_all', 'subscribers:import', 'bounces:get'],
+    items: [
+      { to: '/admin/subscribers', label: 'All subscribers', end: true, perms: ['subscribers:get', 'subscribers:get_all'] },
+      { to: '/admin/subscribers/import', label: 'Import', perms: ['subscribers:import'] },
+      { to: '/admin/subscribers/bounces', label: 'Bounces', perms: ['bounces:get'] },
+    ],
+  },
+  {
+    group: 'Campaigns',
+    perms: ['campaigns:get', 'campaigns:get_all', 'campaigns:manage', 'campaigns:manage_all', 'media:get', 'templates:get', 'campaigns:get_analytics'],
+    items: [
+      { to: '/admin/campaigns', label: 'All campaigns', end: true, perms: ['campaigns:get', 'campaigns:get_all'] },
+      { to: '/admin/campaigns/new', label: 'Create new', perms: ['campaigns:manage', 'campaigns:manage_all'] },
+      { to: '/admin/campaigns/media', label: 'Media', perms: ['media:get'] },
+      { to: '/admin/templates', label: 'Templates', perms: ['templates:get'] },
+      { to: '/admin/campaigns/analytics', label: 'Analytics', perms: ['campaigns:get_analytics'] },
+    ],
+  },
+  {
+    group: 'Users',
+    perms: ['users:get', 'roles:get'],
+    items: [
+      { to: '/admin/users', label: 'Users', end: true, perms: ['users:get'] },
+      { to: '/admin/users/roles', label: 'User roles', end: true, perms: ['roles:get'] },
+      { to: '/admin/users/roles/lists', label: 'List roles', perms: ['roles:get'] },
+    ],
+  },
+  {
+    group: 'Settings',
+    perms: ['settings:get', 'settings:maintain'],
+    items: [
+      { to: '/admin/settings', label: 'Settings', end: true, perms: ['settings:get'] },
+      { to: '/admin/settings/maintenance', label: 'Maintenance', perms: ['settings:maintain'] },
+      { to: '/admin/settings/logs', label: 'Logs', perms: ['settings:get'] },
+    ],
+  },
+];
+
+function Nav() {
+  const { profile, can } = useSession();
+  async function logout() {
+    try {
+      const out = await api('/api/logout', { method: 'POST' });
+      window.location.assign(out?.redirect_url || '/admin/login');
+    } catch {
+      window.location.assign('/admin/login');
+    }
+  }
+  return (
+    <nav>
+      <NavLink to="/admin" className="brand" end>listmonk</NavLink>
+      {NAV.filter((g) => !g.perms || can(...g.perms)).map((g) => (
+        <div key={g.group || 'home'}>
+          {g.group ? <div className="group">{g.group}</div> : null}
+          {g.items.filter((i) => !i.perms || can(...i.perms)).map((i) => (
+            <NavLink key={i.to} to={i.to} end={i.end}>{i.label}</NavLink>
+          ))}
+        </div>
+      ))}
+      <div className="user">
+        <NavLink to="/admin/user/profile">{profile.name || profile.username}</NavLink>
+        <button type="button" className="secondary small" onClick={logout}>Logout</button>
+      </div>
+    </nav>
+  );
+}
+
+function Banners() {
+  const { config, can } = useSession();
+  const [reloading, setReloading] = useState(false);
+  if (!config) return null;
+  async function reload() {
+    setReloading(true);
+    try {
+      await api('/api/admin/reload', { method: 'POST' });
+      setTimeout(() => window.location.reload(), 3000);
+    } catch {
+      setReloading(false);
+    }
+  }
+  return (
+    <>
+      {config.needs_restart ? (
+        <p className="notice">
+          Settings have changed. Reload the app to apply them.{' '}
+          {can('settings:manage') ? <button type="button" className="small" disabled={reloading} onClick={reload}>{reloading ? 'Reloading' : 'Reload'}</button> : null}
+        </p>
+      ) : null}
+      {config.update?.update?.is_new ? (
+        <p className="notice">A new version of listmonk is available: {config.update.update.release_version}.</p>
+      ) : null}
+    </>
+  );
+}
+
+function Shell() {
+  const session = useSession();
+  useAdminAppearance(Boolean(session.profile));
+  if (session.loading) return <p className="muted" style={{ padding: '2rem' }}>Loading.</p>;
+  if (session.error) return <p className="notice error" style={{ margin: '2rem' }}>{session.error}</p>;
+  if (!session.profile) return null;
+  return (
+    <div className="shell">
+      <Nav />
+      <main>
+        <Banners />
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+// The layout route of every /admin screen except the login pages.
+export default function AdminLayout() {
+  return (
+    <SessionProvider>
+      <ToastProvider>
+        <Shell />
+      </ToastProvider>
+    </SessionProvider>
+  );
+}

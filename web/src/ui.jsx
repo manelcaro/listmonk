@@ -63,6 +63,20 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
+// Page title row. Children are the buttons on the right.
+export function PageHead({ title, children }) {
+  useEffect(() => {
+    document.title = `${title} - listmonk`;
+  }, [title]);
+  return (
+    <div className="page-head">
+      <h1>{title}</h1>
+      <span className="spacer" />
+      {children}
+    </div>
+  );
+}
+
 export function Notice({ error, children }) {
   if (error) return <p className="notice error">{error}</p>;
   if (children) return <p className="notice">{children}</p>;

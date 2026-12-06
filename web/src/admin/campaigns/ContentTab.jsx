@@ -1,0 +1,183 @@
+import { useRef, useState } from 'react';
+import { api } from '../../api.js';
+import {
+  Check, Field, HtmlFrame, confirmAction, useToast,
+} from '../../ui.jsx';
+import EmailBuilder, { renderBuilderHtml } from '../../email-builder/index.jsx';
+import RichTextEditor from './RichTextEditor.jsx';
+import { beautifyHTML, convertContent, htmlToText } from './convert.jsx';
+import { FORMATS, defaultTemplate, templatesOf } from './form.jsx';
+
+// Inserts text at the cursor of a textarea and returns the new value.
+function insertAtCursor(el, text) {
+  if (!el) return null;
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? start;
+  return el.value.slice(0, start) + text + el.value.slice(end);
+}
+
+// The content tab of a campaign: format, template, body editor and plain text alternative.
+// pickMedia(onPick) opens the media picker and calls onPick(media).
+export function ContentTab({
+  campaignId, form, set, templates, editable, pickMedia, builderKey, onReloadBuilder,
+}) {
+  const toast = useToast();
+  const builder = useRef(null);
+  const code = useRef(null);
+  const [visualTpl, setVisualTpl] = useState('');
+  const [converting, setConverting] = useState(false);
+  const type = form.content_type;
+  const visual = type === 'visual';
+
+  async function changeFormat(to) {
+    const from = type;
+    if (to === from) return;
+    if ((form.body || '').trim() && !confirmAction('Switching the format converts the content and can lose formatting. Continue?')) return;
+    setConverting(true);
+    try {
+      let body;
+      let bodySource = null;
+      if (from === 'markdown' && (to === 'richtext' || to === 'html')) {
+        const html = await api(`/api/campaigns/${campaignId}/content`, {
+          method: 'POST',
+          body: { body: form.body, content_type: from, from, to },
+        });
+        body = beautifyHTML(String(html || '').trim());
+      } else {
+        ({ body, bodySource } = convertContent(form.body, from, to));
+      }
+      if (to === 'visual') body = await renderBuilderHtml(bodySource);
+      let templateId = form.template_id;
+      if (to === 'visual') templateId = null;
+      else if (from === 'visual') templateId = defaultTemplate(templates)?.id ?? null;
+      set({
+        content_type: to, body, body_source: bodySource, template_id: templateId,
+      });
+      onReloadBuilder();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setConverting(false);
+    }
+  }
+
+  async function importVisualTemplate() {
+    if (!visualTpl) return;
+    if ((form.body || '').trim() && !confirmAction('Replace the current content with the template?')) return;
+    try {
+      const t = await api(`/api/templates/${visualTpl}`);
+      set({ body: t.body || '', body_source: t.body_source || null });
+      onReloadBuilder();
+      toast(`Imported ${t.name}.`);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  function insertImage() {
+    pickMedia((m) => {
+      const text = type === 'markdown' ? `![${m.filename}](${m.url})` : `<img src="${m.url}" alt="${m.filename}" />`;
+      const next = insertAtCursor(code.current, text);
+      set({ body: next ?? `${form.body}${text}` });
+    });
+  }
+
+  let editor;
+  if (type === 'richtext') {
+    editor = (
+      <RichTextEditor
+        value={form.body}
+        onChange={(body) => set({ body })}
+        onRequestImage={(insert) => pickMedia((m) => insert(m.url))}
+        disabled={!editable}
+      />
+    );
+  } else if (visual && !editable) {
+    editor = <HtmlFrame html={form.body} title="Content" />;
+  } else if (visual) {
+    editor = (
+      <EmailBuilder
+        key={builderKey}
+        ref={builder}
+        initialSource={form.body_source}
+        onChange={(source, body) => set({ body_source: source, body })}
+        onSelectMedia={() => pickMedia((m) => builder.current?.insertMedia(m.url))}
+      />
+    );
+  } else {
+    editor = (
+      <>
+        {editable && type !== 'plain' ? (
+          <div className="row" style={{ marginBottom: '0.4rem' }}>
+            <button type="button" className="secondary small" onClick={insertImage}>Insert image</button>
+          </div>
+        ) : null}
+        <textarea
+          ref={code}
+          className="code"
+          value={form.body}
+          spellCheck={type === 'plain'}
+          disabled={!editable}
+          aria-label="Content"
+          onChange={(e) => set({ body: e.target.value })}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="content-bar">
+        <Field label="Format">
+          <select value={type} disabled={!editable || converting} onChange={(e) => changeFormat(e.target.value)}>
+            {FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+          </select>
+        </Field>
+        {!visual ? (
+          <Field label="Template">
+            <select
+              value={form.template_id ?? ''}
+              disabled={!editable}
+              onChange={(e) => set({ template_id: e.target.value ? Number(e.target.value) : null })}
+            >
+              {!form.template_id ? <option value="">None</option> : null}
+              {templatesOf(templates, 'campaign').map((t) => (
+                <option key={t.id} value={t.id}>{t.name}{t.is_default ? ' (default)' : ''}</option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <>
+            <Field label="Visual template">
+              <select value={visualTpl} disabled={!editable} onChange={(e) => setVisualTpl(e.target.value)}>
+                <option value="">None</option>
+                {templatesOf(templates, 'campaign_visual').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </Field>
+            <button type="button" className="secondary" disabled={!editable || !visualTpl} onClick={importVisualTemplate}>Import</button>
+          </>
+        )}
+        <span className="spacer" />
+        <a className="small" href="https://listmonk.app/docs/templating/#template-expressions" target="_blank" rel="noopener noreferrer">Template expressions</a>
+      </div>
+
+      {converting ? <p className="muted">Converting the content.</p> : editor}
+
+      {editable && type !== 'plain' ? (
+        <div className="box" style={{ marginTop: '1rem' }}>
+          <Check
+            label="Add a plain text alternative to the HTML message"
+            checked={form.altbody !== null}
+            onChange={(on) => {
+              if (on) set({ altbody: htmlToText(form.body || '') });
+              else if (confirmAction('Remove the plain text alternative?')) set({ altbody: null });
+            }}
+          />
+          {form.altbody !== null ? (
+            <textarea rows={10} value={form.altbody} aria-label="Plain text alternative" onChange={(e) => set({ altbody: e.target.value })} />
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
