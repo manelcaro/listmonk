@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { t } from '../i18n.js';
 import { useLoad } from '../ui.jsx';
 import PublicLayout, { Outcome } from './Layout.jsx';
 
@@ -30,16 +31,16 @@ export default function OptIn() {
   const lists = data?.Lists || [];
   return (
     <PublicLayout>
-      {state.loading ? <p className="muted">Loading.</p> : null}
+      {state.loading ? <p className="muted">{t('globals.messages.loading')}</p> : null}
       {state.error ? <p className="notice error">{state.error}</p> : null}
       {outcome ? <Outcome data={outcome} /> : null}
       {!outcome && data?.message ? <Outcome data={data} /> : null}
       {!outcome && lists.length ? (
         <section>
-          <h1>Confirm subscription</h1>
-          <p>You have been added to the following mailing lists:</p>
+          <h1>{t('globals.buttons.confirmSubscription')}</h1>
+          <p>{t('public.confirmSubInfo')}</p>
           <ul>{lists.map((l) => <li key={l.uuid}>{l.name}</li>)}</ul>
-          <p><button type="button" disabled={busy} onClick={confirm}>Confirm subscription</button></p>
+          <p><button type="button" disabled={busy} onClick={confirm}>{t('globals.buttons.confirmSubscription')}</button></p>
         </section>
       ) : null}
       {error ? <p className="notice error">{error}</p> : null}

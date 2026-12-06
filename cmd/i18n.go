@@ -39,6 +39,12 @@ func (a *App) GetI18nLang(c *echo.Context) error {
 	return c.JSON(http.StatusOK, okResp{json.RawMessage(i.JSON())})
 }
 
+// GetAppLang returns the language map of app.lang that the app loaded at startup, with
+// English underneath for missing keys. It needs no session: the public pages use it.
+func (a *App) GetAppLang(c *echo.Context) error {
+	return c.JSON(http.StatusOK, okResp{json.RawMessage(a.i18n.JSON())})
+}
+
 // getI18nLangList returns the list of available i18n languages.
 func getI18nLangList(fs stuffbin.FileSystem) ([]i18nLang, error) {
 	list, err := fs.Glob("/i18n/*.json")

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import { locale, t, ts } from './i18n.js';
 
 // Loads a GET endpoint. Pass null as the path to skip loading.
 export function useLoad(path) {
@@ -84,7 +85,7 @@ export function Notice({ error, children }) {
 }
 
 export function Loading({ state }) {
-  if (state.loading && !state.data) return <p className="muted">Loading.</p>;
+  if (state.loading && !state.data) return <p className="muted">{t('globals.messages.loading')}</p>;
   if (state.error) return <p className="notice error">{state.error}</p>;
   return null;
 }
@@ -143,13 +144,14 @@ export function Table({ rows, columns, empty = 'No records.', rowKey, selected, 
 }
 
 export function Pager({ page, perPage, total, onPage }) {
-  if (!total || !perPage || total <= perPage) return total ? <p className="muted">{total} records.</p> : null;
+  const records = `${t('globals.terms.records')}: ${total}`;
+  if (!total || !perPage || total <= perPage) return total ? <p className="muted">{records}</p> : null;
   const pages = Math.ceil(total / perPage);
   return (
     <div className="pager">
-      <button type="button" className="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
-      <span>Page {page} of {pages}. {total} records.</span>
-      <button type="button" className="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
+      <button type="button" className="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t('globals.buttons.previous')}</button>
+      <span>{ts('globals.terms.pageOf', { page, pages })}. {records}</span>
+      <button type="button" className="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>{t('globals.buttons.next')}</button>
     </div>
   );
 }
@@ -239,7 +241,7 @@ export function formatDate(value) {
   if (!value) return '';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleString();
+  return d.toLocaleString(locale);
 }
 
 export function Tag({ children, kind }) {

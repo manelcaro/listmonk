@@ -23,12 +23,13 @@ import { Settings } from './admin/Settings.jsx';
 import { Logs } from './admin/Logs.jsx';
 import { Maintenance } from './admin/Maintenance.jsx';
 import { PageHead } from './ui.jsx';
+import { t } from './i18n.js';
 
 function NotFound() {
   return (
     <PublicLayout>
-      <h1>404 - Not found</h1>
-      <p>The page does not exist.</p>
+      <h1>404 - {t('globals.terms.notFound')}</h1>
+      <p>{t('public.pageNotFound')}</p>
     </PublicLayout>
   );
 }

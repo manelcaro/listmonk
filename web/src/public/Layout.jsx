@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { usePublicAppearance } from '../appearance.js';
+import { t } from '../i18n.js';
 
 export default function PublicLayout({ children, wide }) {
   usePublicAppearance();
@@ -10,7 +11,7 @@ export default function PublicLayout({ children, wide }) {
       </header>
       <main className={`card${wide ? ' wide' : ''}`}>{children}</main>
       <footer className="public-footer muted">
-        Powered by <a href="https://listmonk.app" target="_blank" rel="noreferrer">listmonk</a>
+        {t('public.poweredBy')} <a href="https://listmonk.app" target="_blank" rel="noreferrer">listmonk</a>
       </footer>
     </div>
   );
@@ -20,7 +21,7 @@ export default function PublicLayout({ children, wide }) {
 export function Outcome({ data }) {
   return (
     <section>
-      <h1>{data.title || 'Done'}</h1>
+      <h1>{data.title || t('globals.messages.done')}</h1>
       <p>{data.message}</p>
     </section>
   );

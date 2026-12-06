@@ -238,6 +238,7 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.POST("/api/profile/email/verify", a.VerifyEmailJSON)
 		g.GET("/api/public/captcha/altcha", a.AltchaChallenge)
 		g.GET("/api/public/appearance", a.GetPublicAppearance)
+		g.GET("/api/public/lang", a.GetAppLang)
 		if a.cfg.EnablePublicArchive {
 			g.GET("/api/public/archive", a.GetCampaignArchives)
 			g.GET("/api/public/archive/latest", a.GetLatestArchive)

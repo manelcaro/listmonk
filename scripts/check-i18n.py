@@ -11,6 +11,7 @@ PARAM = re.compile(r"(?<!\{)\{([\w.-]+)\}(?!\})")
 CALL = re.compile(
     r'''(?:\.T[sc]?\(\s*|\.T[sc]?\s+|\bi18n\.[tT][sc]?\(\s*|\bt\(\s*)["']([\w.]+)["']'''
 )
+WEB_CALL = re.compile(r'''\bt[sc]?\(\s*["']([\w.]+)["']''')
 NESTED = re.compile(r'\{((?:globals|campaigns|subscribers|settings|users|lists|media)\.[\w.]+)\}')
 DYNAMIC = {
     'globals.terms.': 'enabled disabled blocklisted subscribed unsubscribed confirmed unconfirmed cancelled draft finished paused running scheduled public private'.split(),
@@ -108,9 +109,9 @@ def main():
                         yield from strings(item)
             text = '\n'.join(strings(read_json(path)))
 
-        # In React, {name.key} is a JSX expression, and keys are only referenced through t() calls.
+        # In React, {name.key} is a JSX expression, and keys are only referenced through t(), ts() and tc().
         if name.startswith('web/src/'):
-            refs = set(CALL.findall(text))
+            refs = set(WEB_CALL.findall(text))
             for key in refs:
                 if key not in base:
                     errors.append(f'{name}: unknown translation {key}')

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { qs } from '../api.js';
+import { t } from '../i18n.js';
 import { HtmlFrame, Pager, formatDate, useLoad } from '../ui.jsx';
 import PublicLayout from './Layout.jsx';
 
@@ -26,11 +27,11 @@ export function ArchiveList() {
 
   return (
     <PublicLayout>
-      <h1>Campaign archive</h1>
-      <p className="right"><a href={feed}><img src="/public/static/rss.svg" alt="" className="icon" /> RSS feed</a></p>
-      {state.loading ? <p className="muted">Loading.</p> : null}
+      <h1>{t('public.archiveTitle')}</h1>
+      <p className="right"><a href={feed}><img src="/public/static/rss.svg" alt="" className="icon" /> {t('public.rssFeed')}</a></p>
+      {state.loading ? <p className="muted">{t('globals.messages.loading')}</p> : null}
       {state.error ? <p className="notice error">{state.error}</p> : null}
-      {state.data && !rows.length ? <p className="muted">No campaigns have been archived yet.</p> : null}
+      {state.data && !rows.length ? <p className="muted">{t('public.archiveEmpty')}</p> : null}
       <ul className="plain archive">
         {rows.map((row) => (
           <li key={row.uuid}>
@@ -56,11 +57,11 @@ function ArchiveMessage({ path }) {
   useEffect(() => {
     if (subject) document.title = subject;
   }, [subject]);
-  if (state.loading) return <PublicLayout><p className="muted">Loading.</p></PublicLayout>;
+  if (state.loading) return <PublicLayout><p className="muted">{t('globals.messages.loading')}</p></PublicLayout>;
   if (state.error) return <PublicLayout><p className="notice error">{state.error}</p></PublicLayout>;
   return (
     <div className="archive-view">
-      <HtmlFrame html={state.data?.html || ''} title={subject || 'Campaign'} className="frame full" />
+      <HtmlFrame html={state.data?.html || ''} title={subject || t('globals.terms.campaign')} className="frame full" />
     </div>
   );
 }

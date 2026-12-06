@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api, download } from '../api.js';
+import { t, tc } from '../i18n.js';
 import { useLoad } from '../ui.jsx';
 import PublicLayout, { Outcome } from './Layout.jsx';
 
@@ -42,14 +43,14 @@ function ManageForm({ data, path, onDone }) {
 
   return (
     <form onSubmit={onSubmit}>
-      <h1>Manage preferences</h1>
+      <h1>{t('public.managePrefs')}</h1>
       {data.AllowPreferences ? (
         <>
-          <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={256} required /></label>
+          <label className="field"><span>{t('globals.fields.name')}</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={256} required /></label>
           {subs.length ? (
             <>
-              <h2>Subscriptions</h2>
-              <p className="muted">Uncheck a list to unsubscribe from it.</p>
+              <h2>{tc('globals.terms.subscriptions', 2)}</h2>
+              <p className="muted">{t('public.managePrefsUnsub')}</p>
               <ul className="plain">
                 {subs.map((s) => (
                   <li key={s.uuid}>
@@ -75,10 +76,10 @@ function ManageForm({ data, path, onDone }) {
       {data.AllowBlocklist ? (
         <label className="check-field small">
           <input type="checkbox" checked={blocklist} onChange={(e) => setBlocklist(e.target.checked)} required={!data.AllowPreferences} />
-          <span>Unsubscribe from all lists and never receive e-mails from here again.</span>
+          <span>{t('public.unsubFull')}</span>
         </label>
       ) : null}
-      <p><button type="submit" disabled={busy}>Save</button></p>
+      <p><button type="submit" disabled={busy}>{t('globals.buttons.save')}</button></p>
       {error ? <p className="notice error">{error}</p> : null}
     </form>
   );
@@ -92,7 +93,7 @@ function DataForm({ data, onDone }) {
   async function onSubmit(e) {
     e.preventDefault();
     setError('');
-    if (action === 'wipe' && !window.confirm('Delete all your data permanently? This cannot be undone.')) return;
+    if (action === 'wipe' && !window.confirm(t('public.privacyConfirmWipe'))) return;
     setBusy(true);
     try {
       if (action === 'export') {
@@ -109,20 +110,20 @@ function DataForm({ data, onDone }) {
 
   return (
     <form onSubmit={onSubmit} className="data-form">
-      <h2>Privacy and data</h2>
+      <h2>{t('public.privacyTitle')}</h2>
       {data.AllowExport ? (
         <label className="check-field">
           <input type="radio" name="data-action" value="export" checked={action === 'export'} onChange={() => setAction('export')} required />
-          <span><strong>Export your data</strong><br />Download your profile, subscriptions, and activity as a JSON file.</span>
+          <span><strong>{t('public.privacyExport')}</strong><br />{t('public.privacyExportDownloadHelp')}</span>
         </label>
       ) : null}
       {data.AllowWipe ? (
         <label className="check-field">
           <input type="radio" name="data-action" value="wipe" checked={action === 'wipe'} onChange={() => setAction('wipe')} required />
-          <span><strong>Wipe your data</strong><br />Delete your subscriptions and your data. Campaign statistics stay without your identity.</span>
+          <span><strong>{t('public.privacyWipe')}</strong><br />{t('public.privacyWipeHelp')}</span>
         </label>
       ) : null}
-      <p><button type="submit" className="secondary" disabled={busy || !action}>Continue</button></p>
+      <p><button type="submit" className="secondary" disabled={busy || !action}>{t('globals.buttons.continue')}</button></p>
       {error ? <p className="notice error">{error}</p> : null}
     </form>
   );
@@ -158,24 +159,24 @@ export default function Subscription() {
   } else if (data?.ShowManageReq) {
     content = (
       <section>
-        <h1>Manage preferences</h1>
-        <p>A link to manage your preferences and data will be e-mailed to you. The link expires after a short time.</p>
-        <p><button type="button" disabled={busy} onClick={() => post(apiPath(data.ManageURL), { action: 'request-manage' })}>Send the link</button></p>
+        <h1>{t('public.managePrefs')}</h1>
+        <p>{t('public.manageReqHelp')}</p>
+        <p><button type="button" disabled={busy} onClick={() => post(apiPath(data.ManageURL), { action: 'request-manage' })}>{t('public.manageReq')}</button></p>
       </section>
     );
   } else if (data && !data.ShowManage) {
     content = (
       <section>
-        <h1>Unsubscribe</h1>
-        <p>Do you want to unsubscribe from this mailing list?</p>
-        <p><button type="button" disabled={busy} onClick={() => post(apiPath(data.UnsubURL), {})}>Unsubscribe</button></p>
-        {data.AllowManage ? <p><Link to={localPath(data.ManageURL)}>Manage preferences</Link></p> : null}
+        <h1>{t('public.unsubscribeTitle')}</h1>
+        <p>{t('public.unsubHelp')}</p>
+        <p><button type="button" disabled={busy} onClick={() => post(apiPath(data.UnsubURL), {})}>{t('globals.buttons.unsubscribe')}</button></p>
+        {data.AllowManage ? <p><Link to={localPath(data.ManageURL)}>{t('public.managePrefs')}</Link></p> : null}
       </section>
     );
   } else if (data) {
     content = (
       <>
-        {data.AllowPreferences || data.AllowBlocklist ? <ManageForm data={data} path={path} onDone={setOutcome} /> : <h1>Manage preferences</h1>}
+        {data.AllowPreferences || data.AllowBlocklist ? <ManageForm data={data} path={path} onDone={setOutcome} /> : <h1>{t('public.managePrefs')}</h1>}
         {data.AllowExport || data.AllowWipe ? <DataForm data={data} onDone={setOutcome} /> : null}
       </>
     );
@@ -183,7 +184,7 @@ export default function Subscription() {
 
   return (
     <PublicLayout>
-      {state.loading ? <p className="muted">Loading.</p> : null}
+      {state.loading ? <p className="muted">{t('globals.messages.loading')}</p> : null}
       {state.error ? <p className="notice error">{state.error}</p> : null}
       {content}
       {error ? <p className="notice error">{error}</p> : null}

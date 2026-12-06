@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { t } from '../i18n.js';
 import { useLoad } from '../ui.jsx';
 import PublicLayout from './Layout.jsx';
 
@@ -41,16 +42,17 @@ function HCaptcha({ siteKey }) {
 
 // Messages for the redirect Go sends after a plain HTML form posts to /subscription/form.
 const RESULTS = {
-  subscribed: 'Thank you for subscribing.',
-  optin: 'Check your inbox and confirm the subscription.',
+  subscribed: 'public.subConfirmed',
+  optin: 'public.subOptinPending',
 };
+const resultText = (key) => (RESULTS[key] ? t(RESULTS[key]) : '');
 
 export default function SubscribeForm() {
   const [params] = useSearchParams();
   const form = useLoad('/api/public/subscription/form');
   const [selected, setSelected] = useState(null);
   const [altcha, setAltcha] = useState('');
-  const [result, setResult] = useState(RESULTS[params.get('result')] || '');
+  const [result, setResult] = useState(resultText(params.get('result')));
   const [error, setError] = useState(params.get('error') || '');
   const [busy, setBusy] = useState(false);
 
@@ -77,7 +79,7 @@ export default function SubscribeForm() {
           captcha: captchaValue,
         },
       });
-      setResult(data?.message || RESULTS.subscribed);
+      setResult(data?.message || resultText('subscribed'));
     } catch (err) {
       setError(err.message);
       if (captcha.provider === 'hcaptcha') window.hcaptcha?.reset?.();
@@ -89,7 +91,7 @@ export default function SubscribeForm() {
   if (result) {
     return (
       <PublicLayout>
-        <h1>Subscribe</h1>
+        <h1>{t('globals.buttons.subscribe')}</h1>
         <p>{result}</p>
       </PublicLayout>
     );
@@ -97,16 +99,16 @@ export default function SubscribeForm() {
 
   return (
     <PublicLayout>
-      <h1>Subscribe</h1>
-      {form.loading ? <p className="muted">Loading.</p> : null}
+      <h1>{t('globals.buttons.subscribe')}</h1>
+      {form.loading ? <p className="muted">{t('globals.messages.loading')}</p> : null}
       {form.error ? <p className="notice error">{form.error}</p> : null}
-      {form.data && !lists.length ? <p className="notice error">There are no public lists to subscribe to.</p> : null}
+      {form.data && !lists.length ? <p className="notice error">{t('public.noListsAvailable')}</p> : null}
       {lists.length ? (
         <form onSubmit={onSubmit}>
-          <label className="field"><span>E-mail</span><input name="email" type="email" required autoFocus /></label>
+          <label className="field"><span>{t('globals.fields.email')}</span><input name="email" type="email" required autoFocus /></label>
           <input name="nonce" className="nonce" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-          <label className="field"><span>Name (optional)</span><input name="name" maxLength={2000} /></label>
-          <h2>Lists</h2>
+          <label className="field"><span>{t('public.subName')}</span><input name="name" maxLength={2000} /></label>
+          <h2>{t('globals.terms.lists')}</h2>
           <ul className="plain lists">
             {lists.map((l) => (
               <li key={l.uuid}>
@@ -131,9 +133,9 @@ export default function SubscribeForm() {
           </ul>
           {captcha.provider === 'altcha' ? <Altcha onPayload={setAltcha} /> : null}
           {captcha.provider === 'hcaptcha' ? <HCaptcha siteKey={captcha.key} /> : null}
-          <p><button type="submit" disabled={busy || !checked.size}>Subscribe</button></p>
+          <p><button type="submit" disabled={busy || !checked.size}>{t('globals.buttons.subscribe')}</button></p>
           {error ? <p className="notice error">{error}</p> : null}
-          {form.data.enable_public_archive ? <p className="right"><Link to="/archive">Campaign archive</Link></p> : null}
+          {form.data.enable_public_archive ? <p className="right"><Link to="/archive">{t('public.archiveTitle')}</Link></p> : null}
         </form>
       ) : null}
     </PublicLayout>
