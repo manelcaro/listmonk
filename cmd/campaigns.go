@@ -50,55 +50,7 @@ type campContentReq struct {
 var (
 	reFromAddress = regexp.MustCompile(`((.+?)\s)?<(.+?)@(.+?)>`)
 	reSlug        = regexp.MustCompile(`[^\p{L}\p{M}\p{N}]`)
-
-	// campaignsQueryDefaults is the allow list of filter query params.
-	campaignsQueryDefaults = map[string]string{
-		"page":     "",
-		"per_page": "",
-		"query":    "",
-		"order_by": "",
-		"order":    "",
-		"status":   "",
-		"type":     "",
-		"tag":      "",
-	}
 )
-
-// getViewCampaigns queries paginated campaigns for the HTML list view.
-func (a *App) getViewCampaigns(c *echo.Context, listIDs ...int) ([]models.Campaign, models.PageProps, error) {
-	q := makeQuery(c.Request().URL.Query(), campaignsQueryDefaults)
-
-	// Get the authenticated user.
-	user := auth.GetUser(c)
-
-	// Either the user has campaigns:get_all permissions and can view all campaigns,
-	// or the campaigns are filtered by the lists the user has get|manage access to.
-	hasAllPerm := user.HasPerm(auth.PermCampaignsGetAll)
-	var permittedLists []int
-	if !hasAllPerm {
-		hasAllPerm, permittedLists = user.GetPermittedLists(auth.PermTypeGet | auth.PermTypeManage)
-	}
-
-	if len(listIDs) > 0 {
-		hasAllPerm, permittedLists = false, listIDs
-	}
-
-	// Run the DB query.
-	pg := a.pg.NewFromURL(q)
-	res, total, err := a.core.QueryCampaigns(q.Get("query"), q["status"], q["tag"], q.Get("type"), 0,
-		q.Get("order_by"), q.Get("order"), hasAllPerm, permittedLists, pg.Offset, pg.Limit)
-	if err != nil {
-		return nil, models.PageProps{}, err
-	}
-
-	// The list view doesn't need campaign bodies.
-	for i := range res {
-		res[i].Body = ""
-		res[i].BodySource.Valid = false
-	}
-
-	return res, models.NewPageProps(q, total, pg.Page, pg.PerPage), nil
-}
 
 // GetCampaigns handles retrieval of campaigns.
 func (a *App) GetCampaigns(c *echo.Context) error {

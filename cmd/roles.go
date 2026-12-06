@@ -1,46 +1,13 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/knadh/listmonk/internal/auth"
-	"github.com/knadh/listmonk/models"
 	"github.com/labstack/echo/v5"
-	"gopkg.in/volatiletech/null.v6"
 )
-
-// rolesQueryDefaults is the allow list of filter query params.
-var rolesQueryDefaults = map[string]string{
-	"query":    "",
-	"order_by": models.FieldCreatedAt,
-	"order":    models.OrderAsc,
-}
-
-// roleRow is the normalized shape of a user/list role for the roles table view.
-type roleRow struct {
-	ID        int
-	Name      string
-	CreatedAt null.Time
-	UpdatedAt null.Time
-}
-
-// permGroup is a group of granular permissions as defined in permissions.json.
-type permGroup struct {
-	Group       string   `json:"group"`
-	Permissions []string `json:"permissions"`
-}
-
-// parsePermGroups parses the raw permissions.json config into permission groups.
-func (a *App) parsePermGroups() ([]permGroup, error) {
-	var groups []permGroup
-	if err := json.Unmarshal(a.cfg.PermissionsRaw, &groups); err != nil {
-		return nil, err
-	}
-	return groups, nil
-}
 
 // GetUserRoles retrieves roles.
 func (a *App) GetUserRoles(c *echo.Context) error {

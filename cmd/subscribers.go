@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/internal/i18n"
@@ -23,19 +22,6 @@ import (
 const (
 	dummyUUID = "00000000-0000-0000-0000-000000000000"
 )
-
-// subscribersQueryDefaults is the allow list of filter query params.
-var subscribersQueryDefaults = map[string]string{
-	"page":                "",
-	"per_page":            "",
-	"search":              "",
-	"query":               "",
-	"order_by":            "",
-	"order":               "",
-	"subscription_status": "",
-	"list_id":             "",
-	"status":              "",
-}
 
 // subQueryReq is a "catch all" struct for reading various
 // subscriber related requests.
@@ -70,108 +56,6 @@ var (
 		Attribs: models.JSON{"city": "Bengaluru"},
 	}
 )
-
-// subCampaignView and subLinkClick are the parsed rows of a subscriber's activity,
-// unmarshalled from the JSON returned by GetSubscriberActivity.
-type subCampaignView struct {
-	ID           int       `json:"id"`
-	Name         string    `json:"name"`
-	Subject      string    `json:"subject"`
-	ViewCount    int       `json:"view_count"`
-	LastViewedAt time.Time `json:"last_viewed_at"`
-}
-
-type subLinkClick struct {
-	URL             string    `json:"url"`
-	CampaignID      int       `json:"campaign_id"`
-	CampaignName    string    `json:"campaign_name"`
-	CampaignSubject string    `json:"campaign_subject"`
-	ClickCount      int       `json:"click_count"`
-	LastClickedAt   time.Time `json:"last_clicked_at"`
-}
-
-// getViewSubscriber fetches the subscriber in the request path after validating permissions.
-func (a *App) getViewSubscriber(c *echo.Context) (models.Subscriber, error) {
-	user := auth.GetUser(c)
-
-	id := getID(c)
-	if err := a.hasSubPerm(user, auth.PermTypeGet|auth.PermTypeManage, []int{id}, false); err != nil {
-		return models.Subscriber{}, err
-	}
-
-	out, err := a.core.GetSubscriber(id, "", "")
-	if err != nil {
-		return models.Subscriber{}, err
-	}
-	maskRestrictedSubLists(user, &out)
-
-	return out, nil
-}
-
-// getViewableLists returns all active lists the user has access to.
-func (a *App) getViewableLists(c *echo.Context) ([]models.List, error) {
-	user := auth.GetUser(c)
-
-	hasAllPerm, permittedIDs := user.GetPermittedLists(auth.PermTypeGet)
-	return a.core.GetLists("", models.ListStatusActive, hasAllPerm, permittedIDs)
-}
-
-// getSubscribers queries subscribers from query params for the HTML view. If listID > 0,
-// results are filtered by that list (the per-list subscribers view).
-func (a *App) getSubscribers(c *echo.Context, listID int) ([]models.Subscriber, models.PageProps, error) {
-	// GET and POST are both supported. `query` (SQL query) is sent by the frontend
-	// as a POST form param.
-	params, err := c.FormValues()
-	if err != nil {
-		return nil, models.PageProps{}, err
-	}
-
-	q := makeQuery(params, subscribersQueryDefaults)
-
-	// Get the authenticated user.
-	user := auth.GetUser(c)
-
-	// Filter the list IDs by permission.
-	var listIDs []int
-	if listID > 0 {
-		listIDs = user.GetPermittedListIDs(auth.PermTypeGet|auth.PermTypeManage, []int{listID})
-	} else {
-		ids, err := a.filterListQueryByPerm("list_id", params, user)
-		if err != nil {
-			return nil, models.PageProps{}, err
-		}
-		listIDs = ids
-	}
-
-	// Does the user have the subscribers:sql_query permission for advanced queries?
-	query := formatSQLExp(q.Get("query"))
-	if query != "" && !user.HasPerm(auth.PermSubscribersSqlQuery) {
-		return nil, models.PageProps{}, echo.NewHTTPError(http.StatusForbidden,
-			a.i18n.Ts("globals.messages.permissionDenied", "name", auth.PermSubscribersSqlQuery))
-	}
-
-	// Run the DB query.
-	pg := a.pg.NewFromURL(q)
-	res, total, err := a.core.QuerySubscribers(
-		q.Get("search"),
-		query,
-		listIDs,
-		q.Get("subscription_status"),
-		q.Get("status"),
-		q.Get("order"),
-		q.Get("order_by"),
-		pg.Offset,
-		pg.Limit)
-	if err != nil {
-		return nil, models.PageProps{}, err
-	}
-
-	for i := range res {
-		maskRestrictedSubLists(user, &res[i])
-	}
-
-	return res, models.NewPageProps(q, total, pg.Page, pg.PerPage), nil
-}
 
 // GetSubscriber handles the retrieval of a single subscriber by ID.
 func (a *App) GetSubscriber(c *echo.Context) error {

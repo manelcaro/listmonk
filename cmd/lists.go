@@ -23,13 +23,6 @@ var listsQueryDefaults = map[string]string{
 	"status":   models.ListStatusActive,
 }
 
-// publicListForm is the minimal list representation used by the forms view.
-type publicListForm struct {
-	UUID        string `json:"uuid"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-}
-
 // GetLists retrieves lists with additional metadata like subscriber counts.
 func (a *App) GetLists(c *echo.Context) error {
 	lists, props, err := a.getLists(c)

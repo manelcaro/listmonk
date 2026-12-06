@@ -89,12 +89,6 @@ func maskSettings(s *models.Settings) {
 	s.OIDC.ClientSecret = strings.Repeat(pwdMask, utf8.RuneCountInString(s.OIDC.ClientSecret))
 }
 
-// roleOption is a minimal role representation for the settings OIDC role dropdowns.
-type roleOption struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
-}
-
 // UpdateSettings returns settings from the DB.
 func (a *App) UpdateSettings(c *echo.Context) error {
 	// Unmarshal and marshal the fields once to sanitize the settings blob.

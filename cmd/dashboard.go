@@ -20,30 +20,6 @@ const dashboardCampaignCount = 6
 // processStartedAt starts process start time to compute uptime.
 var processStartedAt = time.Now()
 
-// dashboardCounts contains stats to render on the dashboard.
-type dashboardCounts struct {
-	Subscribers struct {
-		Total       int `json:"total"`
-		Blocklisted int `json:"blocklisted"`
-		Orphans     int `json:"orphans"`
-	} `json:"subscribers"`
-
-	Lists struct {
-		Total       int `json:"total"`
-		Private     int `json:"private"`
-		Public      int `json:"public"`
-		OptinSingle int `json:"optin_single"`
-		OptinDouble int `json:"optin_double"`
-	} `json:"lists"`
-
-	Campaigns struct {
-		Total    int            `json:"total"`
-		ByStatus map[string]int `json:"by_status"`
-	} `json:"campaigns"`
-
-	Messages int `json:"messages"`
-}
-
 // systemStats holds system metrics.
 type systemStats struct {
 	Uptime   string `json:"uptime"`

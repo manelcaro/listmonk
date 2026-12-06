@@ -12,17 +12,6 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-// bouncesQueryDefaults is the allowlist of filter query params.
-var bouncesQueryDefaults = map[string]string{
-	"page":        "",
-	"per_page":    "",
-	"order_by":    "",
-	"order":       "",
-	"source":      "",
-	"type":        "",
-	"campaign_id": "",
-}
-
 // GetBounce handles retrieval of a specific bounce record by ID.
 func (a *App) GetBounce(c *echo.Context) error {
 	user := auth.GetUser(c)

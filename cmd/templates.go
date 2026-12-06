@@ -28,14 +28,6 @@ const (
 
 var (
 	regexpTplTag = regexp.MustCompile(`{{(\s+)?template\s+?"content"(\s+)?\.(\s+)?}}`)
-
-	// templatesQueryDefaults is the allow list of filter query params.
-	templatesQueryDefaults = map[string]string{
-		"type":     "",
-		"query":    "",
-		"order_by": models.FieldCreatedAt,
-		"order":    models.OrderAsc,
-	}
 )
 
 // GetTemplate handles the retrieval of a template

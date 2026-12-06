@@ -20,16 +20,6 @@ import (
 
 var (
 	reUsername = regexp.MustCompile(`^[a-zA-Z0-9_\-\.@]+$`)
-
-	// usersQueryDefaults is the allow list of filter query params.
-	usersQueryDefaults = map[string]string{
-		"type":         "",
-		"status":       "",
-		"user_role_id": "",
-		"list_role_id": "",
-		"order_by":     models.FieldCreatedAt,
-		"order":        models.OrderAsc,
-	}
 )
 
 // emailChange binds a verification link to an account and its current e-mail.
@@ -37,19 +27,6 @@ type emailChange struct {
 	UserID   int
 	OldEmail string
 	Email    string
-}
-
-// getRoles fetches user and list roles for the user-form role selectors.
-func (a *App) getRoles() ([]auth.Role, []auth.ListRole, error) {
-	userRoles, err := a.core.GetRoles("", "", "")
-	if err != nil {
-		return nil, nil, err
-	}
-	listRoles, err := a.core.GetListRoles("", "", "")
-	if err != nil {
-		return nil, nil, err
-	}
-	return userRoles, listRoles, nil
 }
 
 // GetUser retrieves a single user by ID.

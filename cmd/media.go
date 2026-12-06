@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/disintegration/imaging"
-	"github.com/knadh/listmonk/internal/media"
 	"github.com/knadh/listmonk/models"
 	"github.com/labstack/echo/v5"
 )
@@ -29,27 +28,6 @@ var (
 	vectorExts = []string{"svg"}
 	imageExts  = []string{"gif", "png", "jpg", "jpeg"}
 )
-
-// mediaQueryDefaults is the allow list of filter query params.
-var mediaQueryDefaults = map[string]string{
-	"page":     "",
-	"per_page": "100",
-	"query":    "",
-	"tag":      "",
-}
-
-// getMedia queries paginated media items from the DB.
-func (a *App) getMedia(c *echo.Context) ([]media.Media, models.PageProps, error) {
-	q := makeQuery(c.Request().URL.Query(), mediaQueryDefaults)
-
-	pg := a.pg.NewFromURL(q)
-	res, total, err := a.core.QueryMedia(a.cfg.MediaUpload.Provider, a.media, q.Get("query"), q["tag"], pg.Offset, pg.Limit)
-	if err != nil {
-		return nil, models.PageProps{}, err
-	}
-
-	return res, models.NewPageProps(q, total, pg.Page, pg.PerPage), nil
-}
 
 // UploadMedia handles media file uploads.
 func (a *App) UploadMedia(c *echo.Context) error {

@@ -9,20 +9,6 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-// analyticsData is the chart data embedded into the analytics page for the Chart.js renderer.
-type analyticsData struct {
-	Interval        string                          `json:"interval"`
-	Items           []models.AnalyticsItem          `json:"items"`
-	Subscriptions   []models.CampaignAnalyticsCount `json:"subscriptions"`
-	Unsubscriptions []models.CampaignAnalyticsCount `json:"unsubscriptions"`
-	Views           []models.CampaignAnalyticsCount `json:"views"`
-	Clicks          []models.CampaignAnalyticsCount `json:"clicks"`
-	UniqueViews     []models.CampaignAnalyticsCount `json:"unique_views,omitempty"`
-	UniqueClicks    []models.CampaignAnalyticsCount `json:"unique_clicks,omitempty"`
-	Bounces         []models.CampaignAnalyticsCount `json:"bounces"`
-	Links           []models.CampaignAnalyticsLink  `json:"links"`
-}
-
 // GetCampaignViewAnalytics retrieves analytics for campaigns.
 func (a *App) GetCampaignViewAnalytics(c *echo.Context) error {
 	return a.getAnalytics(c, models.ResourceCampaigns)
@@ -110,20 +96,6 @@ func (a *App) getAnalytics(c *echo.Context, resource string) error {
 	}
 
 	return c.JSON(http.StatusOK, okResp{out})
-}
-
-// sumAnalyticsCounts returns the combined list totals when available or sums up the rows.
-func sumAnalyticsCounts(rows []models.CampaignAnalyticsCount) int {
-	if len(rows) > 0 && rows[0].Total != nil {
-		return *rows[0].Total
-	}
-
-	total := 0
-	for _, r := range rows {
-		total += r.Count
-	}
-
-	return total
 }
 
 // GetCampaignActivity returns the subscribers who opened or clicked the given
