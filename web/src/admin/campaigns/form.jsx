@@ -186,7 +186,7 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
             >
               {visual ? <option value="">{t('globals.terms.none')}</option> : null}
               {templatesOf(templates, visual ? 'campaign_visual' : 'campaign').map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>{tpl.name}{tpl.is_default ? ` (${t('globals.terms.default').toLowerCase()})` : ''}</option>
+                <option key={tpl.id} value={tpl.id}>{tpl.is_default ? ts('campaigns.templateDefault', { name: tpl.name }) : tpl.name}</option>
               ))}
             </select>
           </Field>

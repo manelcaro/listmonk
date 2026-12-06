@@ -32,7 +32,7 @@ function SortHead({ field, label, orderBy, order, onSort }) {
   const active = orderBy === field;
   const arrow = active ? (order === 'asc' ? ' ▲' : ' ▼') : '';
   return (
-    <button type="button" className="link" onClick={() => onSort(field)} title={ts('lists.sortBy', { name: label.toLowerCase() })}>
+    <button type="button" className="link" onClick={() => onSort(field)} title={ts('lists.sortBy', { name: label })}>
       {label}{arrow}
     </button>
   );

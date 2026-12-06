@@ -267,7 +267,7 @@ export function Campaign() {
     { id: 'content', label: t('globals.fields.content') },
     { id: 'attribs', label: t('globals.terms.attribs') },
     { id: 'attachments', label: `${t('globals.terms.attachments')}${form.media.length ? ` (${form.media.length})` : ''}` },
-    { id: 'archive', label: `${t('globals.terms.archive')}${form.archive ? ` (${t('globals.terms.enabled').toLowerCase()})` : ''}` },
+    { id: 'archive', label: form.archive ? t('campaigns.archiveTabEnabled') : t('globals.terms.archive') },
   ];
 
   return (
@@ -289,7 +289,7 @@ export function Campaign() {
       <Notice error={refs.error} />
       {state.error ? <Notice error={state.error} /> : null}
       {!EDITABLE_STATUSES.includes(camp.status) ? (
-        <Notice>{ts('campaigns.cannotEditStatus', { status: t(`globals.terms.${camp.status}`).toLowerCase() })}</Notice>
+        <Notice>{ts('campaigns.cannotEditStatus', { status: t(`globals.terms.${camp.status}`) })}</Notice>
       ) : null}
       {EDITABLE_STATUSES.includes(camp.status) && !canManage ? <Notice>{t('campaigns.viewOnly')}</Notice> : null}
 

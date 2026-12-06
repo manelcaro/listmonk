@@ -173,11 +173,10 @@ export function Campaigns() {
 
   async function removeSelected() {
     const ids = [...selected];
-    const what = tc('globals.terms.campaign', ids.length).toLowerCase();
-    if (!ids.length || !confirmAction(ts('globals.messages.confirmDelete', { num: ids.length, name: what }))) return;
+    if (!ids.length || !confirmAction(tc('campaigns.confirmDeleteMany', ids.length))) return;
     try {
       await api(`/api/campaigns${qs({ id: ids })}`, { method: 'DELETE' });
-      toast(ts('globals.messages.deletedCount', { name: what, num: ids.length }));
+      toast(tc('campaigns.deletedMany', ids.length));
       state.reload();
     } catch (err) {
       toast(err.message, 'error');
@@ -237,7 +236,7 @@ export function Campaigns() {
               </div>
             ) : null}
             <div>
-              <Link to={`/admin/subscribers/bounces?campaign_id=${c.id}`}>{num(c.bounces)}</Link> <span className="muted">{t('globals.terms.bounces').toLowerCase()}</span>
+              <Link to={`/admin/subscribers/bounces?campaign_id=${c.id}`}>{num(c.bounces)}</Link> <span className="muted">{t('campaigns.statBounces')}</span>
             </div>
           </>
         );
@@ -249,8 +248,8 @@ export function Campaigns() {
       className: 'camp-stats',
       render: (c) => (
         <>
-          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.views)}</Link> <span className="muted">{t('globals.terms.views').toLowerCase()}</span></div>
-          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.clicks)}</Link> <span className="muted">{t('globals.terms.clicks').toLowerCase()}</span></div>
+          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.views)}</Link> <span className="muted">{t('campaigns.statViews')}</span></div>
+          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.clicks)}</Link> <span className="muted">{t('campaigns.statClicks')}</span></div>
         </>
       ),
     },

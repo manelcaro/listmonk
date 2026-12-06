@@ -28,11 +28,13 @@ function Subscribers() {
   const [result, setResult] = useState('');
 
   async function run() {
-    const label = (type === 'orphan' ? t('maintenance.orphanSubscribers') : t('maintenance.blocklistedSubscribers')).toLowerCase();
-    if (!confirmAction(ts('maintenance.confirmDeleteAll', { name: label }))) return;
+    const orphan = type === 'orphan';
+    if (!confirmAction(t(orphan ? 'maintenance.confirmDeleteOrphans' : 'maintenance.confirmDeleteBlocklisted'))) return;
     const out = await act.run(() => api(`/api/maintenance/subscribers/${type}`, { method: 'DELETE' }));
     if (out === undefined) return;
-    const msg = ts('maintenance.deletedCount', { num: out?.count ?? 0, name: label });
+    const count = out?.count ?? 0;
+    // tc picks the plural for n > 1, like Go. Zero reads as a plural in English and Spanish.
+    const msg = tc(orphan ? 'maintenance.deletedOrphans' : 'maintenance.deletedBlocklisted', count === 1 ? 1 : 2, { num: count });
     setResult(msg);
     toast(msg);
   }
@@ -110,11 +112,11 @@ function Analytics() {
 
   async function remove() {
     if (!date) return;
-    if (!confirmAction(ts('maintenance.confirmDeleteOlder', { name: analyticsNames()[type].toLowerCase(), date }))) return;
+    if (!confirmAction(ts('maintenance.confirmDeleteOlder', { name: analyticsNames()[type], date }))) return;
     const path = `/api/maintenance/analytics/${type}${qs({ before_date: toRFC3339(date) })}`;
     const out = await del.run(() => api(path, { method: 'DELETE' }));
     if (out === undefined) return;
-    const msg = ts('maintenance.deletedOlder', { name: analyticsNames()[type].toLowerCase(), date });
+    const msg = ts('maintenance.deletedOlder', { name: analyticsNames()[type], date });
     setResult(msg);
     toast(msg);
   }
