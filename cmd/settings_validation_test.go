@@ -4,8 +4,9 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"path/filepath"
 	"reflect"
-	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,19 +18,8 @@ import (
 func defaultSettings(t *testing.T) models.Settings {
 	t.Helper()
 
-	// The only schema file lives with the installer, not in this repository.
-	b, err := os.ReadFile("../../listmonk-deploy/sql/schema.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Read the shipped defaults so a schema change also exercises validation.
-	b = b[strings.Index(string(b), "INSERT INTO lm_settings (key, value) VALUES"):]
-	b = b[:strings.Index(string(b), ";")]
-	values := make(map[string]json.RawMessage)
-	for _, m := range regexp.MustCompile(`(?s)\('([^']+)',\s*'((?:[^']|'')*)'\)`).FindAllSubmatch(b, -1) {
-		values[string(m[1])] = json.RawMessage(strings.ReplaceAll(string(m[2]), "''", "'"))
-	}
-	b, err = json.Marshal(values)
+	_, file, _, _ := runtime.Caller(0)
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(file), "testdata", "settings_defaults.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
