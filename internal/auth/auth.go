@@ -109,7 +109,7 @@ func New(cfg Config, db *sql.DB, cb *Callbacks, lo *log.Logger) (*Auth, error) {
 			MaxAge:     cfg.SessionDuration,
 		},
 	})
-	st, err := postgres.New(postgres.Opt{TTL: cfg.SessionDuration}, db)
+	st, err := postgres.New(postgres.Opt{TTL: cfg.SessionDuration, Table: "listmonk.lm_sessions"}, db)
 	if err != nil {
 		return nil, err
 	}

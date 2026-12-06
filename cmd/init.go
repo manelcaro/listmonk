@@ -437,14 +437,14 @@ func prepareQueries(qMap goyesql.Queries, db *sqlx.DB, ko *koanf.Koanf) *models.
 
 	// These don't exist in the SQL file but are in the queries struct to be prepared.
 	qMap["get-campaign-view-counts"] = &goyesql.Query{
-		Query: fmt.Sprintf(qMap[countQuery].Query, "campaign_views"),
+		Query: fmt.Sprintf(qMap[countQuery].Query, "listmonk.lm_campaign_views"),
 		Tags:  map[string]string{"name": "get-campaign-view-counts"},
 	}
 	qMap["get-campaign-click-counts"] = &goyesql.Query{
-		Query: fmt.Sprintf(qMap[countQuery].Query, "link_clicks"),
+		Query: fmt.Sprintf(qMap[countQuery].Query, "listmonk.lm_link_clicks"),
 		Tags:  map[string]string{"name": "get-campaign-click-counts"},
 	}
-	for typ, table := range map[string]string{"view": "campaign_views", "click": "link_clicks"} {
+	for typ, table := range map[string]string{"view": "listmonk.lm_campaign_views", "click": "listmonk.lm_link_clicks"} {
 		for _, resource := range []string{"campaign", "list"} {
 			name := "get-" + resource + "-total-" + typ + "-counts"
 			qMap[name] = &goyesql.Query{
@@ -456,7 +456,7 @@ func prepareQueries(qMap goyesql.Queries, db *sqlx.DB, ko *koanf.Koanf) *models.
 	qMap["get-campaign-link-counts"].Query = fmt.Sprintf(qMap["get-campaign-link-counts"].Query, linkSel)
 
 	// List metrics use the same tracking semantics, grouped by campaign lists.
-	for typ, table := range map[string]string{"view": "campaign_views", "click": "link_clicks", "bounce": "bounces"} {
+	for typ, table := range map[string]string{"view": "listmonk.lm_campaign_views", "click": "listmonk.lm_link_clicks", "bounce": "listmonk.lm_bounces"} {
 		query := "get-list-analytics-counts"
 		if typ != "bounce" && ko.Bool("privacy.individual_tracking") {
 			query = "get-list-analytics-unique-counts"

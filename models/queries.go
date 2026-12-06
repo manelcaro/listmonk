@@ -161,7 +161,7 @@ type Queries struct {
 // ApplyOrphanFilter handles the special subscription_status value "none", which
 // filters orphan subscribers (no list subscriptions).
 func ApplyOrphanFilter(cond, subStatus string) (string, string) {
-	const orphanSubCond = "NOT EXISTS (SELECT 1 FROM subscriber_lists WHERE subscriber_id = subscribers.id)"
+	const orphanSubCond = "NOT EXISTS (SELECT 1 FROM listmonk.lm_subscriber_lists WHERE subscriber_id = listmonk.lm_subscribers.id)"
 	if subStatus == "none" {
 		if cond == "" {
 			cond = "TRUE"

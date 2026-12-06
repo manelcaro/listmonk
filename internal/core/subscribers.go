@@ -26,15 +26,15 @@ const (
 
 var (
 	allowedSubQueryTables = map[string]struct{}{
-		"subscribers":      {},
-		"lists":            {},
-		"subscriber_lists": {},
-		"campaigns":        {},
-		"campaign_lists":   {},
-		"campaign_views":   {},
-		"links":            {},
-		"link_clicks":      {},
-		"bounces":          {},
+		"lm_subscribers":      {},
+		"lm_lists":            {},
+		"lm_subscriber_lists": {},
+		"lm_campaigns":        {},
+		"lm_campaign_lists":   {},
+		"lm_campaign_views":   {},
+		"lm_links":            {},
+		"lm_link_clicks":      {},
+		"lm_bounces":          {},
 	}
 )
 
