@@ -149,115 +149,18 @@ func (a *App) GetLatestArchive(c *echo.Context) error {
 	}})
 }
 
-// CampaignArchivesPage renders the public campaign archives page.
-func (a *App) CampaignArchivesPage(c *echo.Context) error {
-	// Get archives from the DB.
-	pg := a.pg.NewFromURL(c.Request().URL.Query())
-	out, total, err := a.getCampaignArchives(pg.Offset, pg.Limit, false, c.Param("listUUID"))
-	if err != nil {
-		return err
+// GetListArchivesFeed serves the RSS feed of a list's public archive at
+// /archive/list/:uuid.xml. The list archive page itself is a React page.
+func (a *App) GetListArchivesFeed(c *echo.Context) error {
+	listUUID, ok := strings.CutSuffix(c.Param("listUUID"), ".xml")
+	if !ok {
+		return echo.NewHTTPError(http.StatusNotFound, "404 unknown endpoint")
 	}
-	pg.SetTotal(total)
-
-	title := a.i18n.T("public.archiveTitle")
-	return c.Render(http.StatusOK, "archive", struct {
-		Title       string
-		Description string
-		Campaigns   []campArchive
-		TotalPages  int
-		Pagination  template.HTML
-		ListUUID    string
-	}{title, title, out, pg.TotalPages, template.HTML(pg.HTML("", nil)), c.Param("listUUID")})
-}
-
-// CampaignArchivePage renders the public campaign archives page.
-func (a *App) CampaignArchivePage(c *echo.Context) error {
-	// ID can be the UUID or slug.
-	var (
-		idStr      = c.Param("id")
-		uuid, slug string
-	)
-
-	if reUUID.MatchString(idStr) {
-		uuid = idStr
-	} else {
-		slug = idStr
-	}
-
-	// Get the campaign from the DB.
-	pubCamp, err := a.core.GetArchivedCampaign(0, uuid, slug)
-	if err != nil || pubCamp.Type != models.CampaignTypeRegular {
-		notFound := false
-
-		// Camppaig doesn't exist.
-		if er, ok := err.(*echo.HTTPError); ok {
-			if er.Code == http.StatusBadRequest {
-				notFound = true
-			}
-		} else if pubCamp.Type != models.CampaignTypeRegular {
-			// Campaign isn't of regular type.
-			notFound = true
-		}
-
-		// 404.
-		if notFound {
-			return c.Render(http.StatusNotFound, tplMessage,
-				makeMsgTpl(a.i18n.T("globals.terms.notFound"), "", a.i18n.T("public.campaignNotFound")))
-		}
-
-		// Some other internal error.
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.errorFetchingCampaign")))
-	}
-
-	// "Compile" the campaign template with appropriate data.
-	out, err := a.compileArchiveCampaigns([]models.Campaign{pubCamp})
-	if err != nil {
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.errorFetchingCampaign")))
-	}
-
-	// Render the campaign body.
-	camp := out[0].Campaign
-	msg, err := a.manager.NewCampaignMessage(camp, out[0].Subscriber)
-	if err != nil {
-		a.log.Printf("error rendering campaign: %v", err)
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.errorFetchingCampaign")))
-	}
-
-	return c.HTML(http.StatusOK, transformArchiveToTxt(msg))
-}
-
-// CampaignArchivePageLatest renders the latest public campaign.
-func (a *App) CampaignArchivePageLatest(c *echo.Context) error {
-	// Get the latest campaign from the DB.
-	camps, _, err := a.getCampaignArchives(0, 1, true, "")
-	if err != nil {
-		return err
-	}
-
-	if len(camps) == 0 {
-		return c.Render(http.StatusNotFound, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.notFound"), "", a.i18n.T("public.campaignNotFound")))
-	}
-	camp := camps[0]
-
-	return c.HTML(http.StatusOK, camp.Content)
-}
-
-// ListArchivePage renders a list's public archives or RSS feed.
-func (a *App) ListArchivePage(c *echo.Context) error {
-	listUUID := c.Param("listUUID")
-	if !reUUID.MatchString(strings.TrimSuffix(listUUID, ".xml")) {
+	if !reUUID.MatchString(listUUID) {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidUUID"))
 	}
 
-	if strings.HasSuffix(listUUID, ".xml") {
-		return a.GetCampaignArchivesFeed(c)
-	}
-
-	return a.CampaignArchivesPage(c)
+	return a.GetCampaignArchivesFeed(c)
 }
 
 // getCampaignArchives fetches the public campaign archives from the DB.

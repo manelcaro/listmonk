@@ -11,7 +11,6 @@ PARAM = re.compile(r"(?<!\{)\{([\w.-]+)\}(?!\})")
 CALL = re.compile(
     r'''(?:\.T[sc]?\(\s*|\.T[sc]?\s+|\bi18n\.[tT][sc]?\(\s*|\bt\(\s*)["']([\w.]+)["']'''
 )
-JS_CALL = re.compile(r'''(?:\bi18n\.(?:t|ts|tc)|\bt)\(\s*['"]([\w.]+)['"]''')
 NESTED = re.compile(r'\{((?:globals|campaigns|subscribers|settings|users|lists|media)\.[\w.]+)\}')
 DYNAMIC = {
     'globals.terms.': 'enabled disabled blocklisted subscribed unsubscribed confirmed unconfirmed cancelled draft finished paused running scheduled public private'.split(),
@@ -76,20 +75,9 @@ def main():
             if '|' in value and '|' not in base[key]:
                 errors.append(f'{path.name}: unexpected plural branches in {key}')
 
-    lines = (ROOT / 'static/admin/i18n.txt').read_text().splitlines()
-    exported = [line.strip() for line in lines if line.strip() and not line.startswith('#')]
-
-    if len(exported) != len(set(exported)):
-        errors.append('Duplicate browser translation exports')
-    used = set(exported) | set(SKIP_LIST)
-    browser_used = set()
-
+    used = set(SKIP_LIST)
     for prefix, suffixes in DYNAMIC.items():
         used.update(prefix + suffix for suffix in suffixes)
-    browser_used.update('globals.terms.' + status for status in 'cancelled draft finished paused running scheduled'.split())
-
-    for prefix in ('editor.', 'editor.contentType.'):
-        browser_used.update(prefix + suffix for suffix in DYNAMIC[prefix])
 
     files = subprocess.check_output(['git', 'ls-files'], cwd=ROOT, text=True).splitlines()
     source_count = 0
@@ -127,14 +115,9 @@ def main():
 
         # Also include keys stored as sort-label strings, dict values, etc.
         used.update(key_pattern.findall(text))
-        if name.startswith('static/admin/assets/js/'):
-            browser_used.update(JS_CALL.findall(text))
 
     for key in used - base.keys():
-        errors.append(f'Unknown exported/dynamic key: {key}')
-
-    for key in browser_used - set(exported):
-        errors.append(f'Browser key is not exported: {key}')
+        errors.append(f'Unknown dynamic key: {key}')
 
     unused = sorted(base.keys() - used - {'_.code', '_.name'})
 
@@ -142,7 +125,7 @@ def main():
         print('\n'.join(errors), file=sys.stderr)
         return 1
 
-    print(f'OK: {len(locales)} locales, {len(base)} keys each; {source_count} source files; {len(exported)} browser exports.')
+    print(f'OK: {len(locales)} locales, {len(base)} keys each; {source_count} source files.')
 
     if unused:
         print('check unused keys (not automatically removed): ' + ', '.join(unused))

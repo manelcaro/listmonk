@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jmoiron/sqlx/types"
 	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/internal/i18n"
 	"github.com/knadh/listmonk/internal/notifs"
@@ -72,32 +71,6 @@ var (
 	}
 )
 
-// subscribersView is the admin page view for the subscribers list page.
-type subscribersView struct {
-	adminView
-
-	Subscribers []models.Subscriber
-	Page        models.PageProps
-	AllLists    []models.List
-	CurrentList *models.List
-}
-
-// subscriberView is the admin page view for a single subscriber.
-type subscriberView struct {
-	adminView
-
-	IsNew         bool
-	Tab           string
-	Subscriber    models.Subscriber
-	AllLists      []models.List
-	Bounces       []models.Bounce
-	CampaignViews []subCampaignView
-	LinkClicks    []subLinkClick
-	TotalViews    int
-	Charts        types.JSONText
-	TotalClicks   int
-}
-
 // subCampaignView and subLinkClick are the parsed rows of a subscriber's activity,
 // unmarshalled from the JSON returned by GetSubscriberActivity.
 type subCampaignView struct {
@@ -115,160 +88,6 @@ type subLinkClick struct {
 	CampaignSubject string    `json:"campaign_subject"`
 	ClickCount      int       `json:"click_count"`
 	LastClickedAt   time.Time `json:"last_clicked_at"`
-}
-
-// ViewSubscribers renders the HTML view for subscribers, optionally filtered by a list.
-func (a *App) ViewSubscribers(c *echo.Context) error {
-	listID, _ := strconv.Atoi(c.Param("id"))
-	if listID > 0 {
-		user := auth.GetUser(c)
-		if err := user.HasListPerm(auth.PermTypeGet, listID); err != nil {
-			return echo.NewHTTPError(http.StatusForbidden, a.i18n.Ts("globals.messages.permissionDenied", "name", "lists"))
-		}
-	}
-
-	subs, props, err := a.getSubscribers(c, listID)
-	if err != nil {
-		return err
-	}
-
-	// All lists the user can access, for the subscriber form's list selector.
-	allLists, err := a.getViewableLists(c)
-	if err != nil {
-		return err
-	}
-
-	// Fetch the list being filtered by, if any, to show its name in the header.
-	var curList *models.List
-	if listID > 0 {
-		if l, err := a.core.GetList(listID, ""); err == nil {
-			curList = &l
-		}
-	}
-
-	data := subscribersView{
-		adminView:   newAdminView(c, a.i18n.T("globals.terms.subscribers"), "", "subscribers.all"),
-		Subscribers: subs,
-		Page:        props,
-		AllLists:    allLists,
-		CurrentList: curList,
-	}
-
-	return renderPaginated(c, "admin-subscribers", data, data.Page, len(subs))
-}
-
-// ViewNewSubscriber renders the new subscriber page.
-func (a *App) ViewNewSubscriber(c *echo.Context) error {
-	allLists, err := a.getViewableLists(c)
-	if err != nil {
-		return err
-	}
-
-	data := subscriberView{
-		adminView: newAdminView(c, fmt.Sprintf("%s / %s", a.i18n.T("subscribers.newSubscriber"), a.i18n.T("globals.terms.subscribers")), "", "subscribers.all"),
-		IsNew:     true,
-		AllLists:  allLists,
-	}
-
-	return c.Render(http.StatusOK, "admin-subscriber", data)
-}
-
-// ViewSubscriber renders the profile and subscriptions tabs of a subscriber.
-func (a *App) ViewSubscriber(c *echo.Context) error {
-	out, err := a.getViewSubscriber(c)
-	if err != nil {
-		return err
-	}
-
-	allLists, err := a.getViewableLists(c)
-	if err != nil {
-		return err
-	}
-
-	tab := "edit"
-	if strings.HasSuffix(c.Path(), "/lists") {
-		tab = "lists"
-	}
-
-	data := subscriberView{
-		adminView:  newAdminView(c, out.Email+" / "+a.i18n.T("globals.terms.subscribers"), "", "subscribers.all"),
-		Tab:        tab,
-		Subscriber: out,
-		AllLists:   allLists,
-	}
-
-	return c.Render(http.StatusOK, "admin-subscriber", data)
-}
-
-// ViewSubscriberBounces renders the bounces tab of a subscriber.
-func (a *App) ViewSubscriberBounces(c *echo.Context) error {
-	user := auth.GetUser(c)
-	allLists, bounceListIDs := user.GetPermittedLists(auth.PermTypeGet | auth.PermTypeManage)
-
-	// Verify list perms.
-	id := getID(c)
-	if err := a.hasSubPerm(user, auth.PermTypeGet|auth.PermTypeManage, []int{id}, false); err != nil {
-		return err
-	}
-
-	out, err := a.core.GetSubscriber(id, "", "")
-	if err != nil {
-		return err
-	}
-	maskRestrictedSubLists(user, &out)
-
-	// Get bounces from the DB.
-	bounces, _, err := a.core.QueryBounces(0, out.ID, "", "", "", "", 0, 1000, allLists, bounceListIDs)
-	if err != nil {
-		return err
-	}
-
-	data := subscriberView{
-		adminView:  newAdminView(c, out.Email+" / "+a.i18n.T("globals.terms.subscribers"), "", "subscribers.all"),
-		Tab:        "bounces",
-		Subscriber: out,
-		Bounces:    bounces,
-	}
-
-	return c.Render(http.StatusOK, "admin-subscriber", data)
-}
-
-// ViewSubscriberInfo renders the activity tab (campaign views and link clicks) of a subscriber.
-func (a *App) ViewSubscriberInfo(c *echo.Context) error {
-	out, err := a.getViewSubscriber(c)
-	if err != nil {
-		return err
-	}
-
-	user := auth.GetUser(c)
-	allLists, listIDs := user.GetPermittedLists(auth.PermTypeGet | auth.PermTypeManage)
-	act, err := a.core.GetSubscriberActivity(out.ID, allLists, listIDs)
-	if err != nil {
-		return err
-	}
-
-	data := subscriberView{
-		adminView:  newAdminView(c, out.Email+" / "+a.i18n.T("globals.terms.subscribers"), "", "subscribers.all"),
-		Tab:        "activity",
-		Subscriber: out,
-	}
-
-	data.Charts, err = a.core.GetSubscriberCharts(out.ID, allLists, listIDs)
-	if err != nil {
-		return err
-	}
-
-	// Parse the JSON activity blobs.
-	_ = json.Unmarshal(act.CampaignViews, &data.CampaignViews)
-	_ = json.Unmarshal(act.LinkClicks, &data.LinkClicks)
-	for _, v := range data.CampaignViews {
-		data.TotalViews += v.ViewCount
-	}
-	for _, cl := range data.LinkClicks {
-		data.TotalClicks += cl.ClickCount
-	}
-
-	return c.Render(http.StatusOK, "admin-subscriber", data)
 }
 
 // getViewSubscriber fetches the subscriber in the request path after validating permissions.

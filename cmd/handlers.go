@@ -3,10 +3,8 @@ package main
 import (
 	"net/http"
 	"net/url"
-	"path"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/knadh/listmonk/internal/auth"
 	"github.com/labstack/echo/v5"
@@ -32,10 +30,6 @@ var (
 // registerHandlers registers HTTP handlers.
 func initHTTPHandlers(e *echo.Echo, a *App) {
 	e.HTTPErrorHandler = a.handleHTTPErr
-	e.Pre(middleware.RemoveTrailingSlashWithConfig(middleware.RemoveTrailingSlashConfig{
-		RedirectCode: http.StatusPermanentRedirect,
-		Skipper:      skipAdminTrailingSlash,
-	}))
 
 	// Configure CORS middleware if domains are configured.
 	if corsOrigins := trustedURLsToCORSOrigins(a.cfg.Security.TrustedURLs); len(corsOrigins) > 0 {
@@ -43,78 +37,6 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 			AllowOrigins: corsOrigins,
 			AllowHeaders: []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept, echo.HeaderAuthorization},
 		}))
-	}
-
-	// =================================================================
-	// Authenticated non /api handlers.
-	{
-		pm := a.auth.Perm
-
-		// Attach a middleware to the group that checks for auth.
-		g := e.Group("", a.auth.Middleware, func(next echo.HandlerFunc) echo.HandlerFunc {
-			return func(c *echo.Context) error {
-				u := c.Get(auth.UserHTTPCtxKey)
-
-				// On no-auth, redirect to login page
-				if _, ok := u.(*echo.HTTPError); ok {
-					u, _ := url.Parse(a.urlCfg.LoginURL)
-					q := url.Values{}
-					q.Set("next", c.Request().RequestURI)
-					u.RawQuery = q.Encode()
-					return c.Redirect(http.StatusTemporaryRedirect, u.String())
-				}
-
-				return next(c)
-			}
-		})
-
-		// Authenticated endpoints. As views are ported to the SSR admin, register
-		// their routes here. Unported /admin/* paths fall through to the 404 handler.
-		g.GET(uriAdmin, a.adminPage(a.ViewDashboard))
-		g.GET(path.Join(uriAdmin, "/lists"), a.adminPage(a.ViewLists))
-		g.GET(path.Join(uriAdmin, "/lists/analytics"), a.adminPage(a.ViewListAnalytics))
-		g.GET(path.Join(uriAdmin, "/lists/new"), a.adminPage(pm(a.ViewNewList, auth.PermListManageAll)))
-		g.GET(path.Join(uriAdmin, "/lists/:id"), a.adminPage(hasID(a.ViewList)))
-		g.GET(path.Join(uriAdmin, "/lists/:id/edit"), a.adminPage(hasID(a.ViewList)))
-		g.GET(path.Join(uriAdmin, "/lists/forms"), a.adminPage(a.ViewForms))
-		g.GET(path.Join(uriAdmin, "/campaigns"), a.adminPage(pm(a.ViewCampaigns, auth.PermCampaignsGetAll, auth.PermCampaignsGet)))
-		g.GET(path.Join(uriAdmin, "/campaigns/media"), a.adminPage(pm(a.ViewMedia, auth.PermMediaGet)))
-		g.GET(path.Join(uriAdmin, "/campaigns/media/fragment"), a.adminPage(pm(a.ViewMediaFragment, auth.PermMediaGet)))
-		g.GET(path.Join(uriAdmin, "/campaigns/analytics"), a.adminPage(pm(a.ViewCampaignAnalytics, auth.PermCampaignsGetAnalytics)))
-		g.GET(path.Join(uriAdmin, "/campaigns/new"), a.adminPage(pm(a.ViewNewCampaign, auth.PermCampaignsManageAll, auth.PermCampaignsManage)))
-		g.GET(path.Join(uriAdmin, "/campaigns/:id"), a.adminPage(pm(hasID(a.ViewCampaign), auth.PermCampaignsGetAll, auth.PermCampaignsGet)))
-		g.GET(path.Join(uriAdmin, "/campaigns/:id/:tab"), a.adminPage(pm(hasID(a.ViewCampaign), auth.PermCampaignsGetAll, auth.PermCampaignsGet)))
-		g.GET(path.Join(uriAdmin, "/templates"), a.adminPage(pm(a.ViewTemplates, auth.PermTemplatesGet)))
-		g.GET(path.Join(uriAdmin, "/templates/new"), a.adminPage(pm(a.ViewNewTemplate, auth.PermTemplatesManage)))
-		g.GET(path.Join(uriAdmin, "/templates/:id"), a.adminPage(pm(hasID(a.ViewTemplate), auth.PermTemplatesGet)))
-		g.GET(path.Join(uriAdmin, "/subscribers/import"), a.adminPage(pm(a.ViewImport, auth.PermSubscribersImport)))
-		g.GET(path.Join(uriAdmin, "/subscribers/bounces"), a.adminPage(pm(a.ViewBounces, auth.PermBouncesGet)))
-		g.GET(path.Join(uriAdmin, "/subscribers"), a.adminPage(pm(a.ViewSubscribers, auth.PermSubscribersGetAll, auth.PermSubscribersGet)))
-		g.POST(path.Join(uriAdmin, "/subscribers"), a.adminPage(pm(a.ViewSubscribers, auth.PermSubscribersGetAll, auth.PermSubscribersGet)))
-		g.GET(path.Join(uriAdmin, "/subscribers/lists/:id"), a.adminPage(pm(hasID(a.ViewSubscribers), auth.PermSubscribersGetAll, auth.PermSubscribersGet)))
-		g.POST(path.Join(uriAdmin, "/subscribers/lists/:id"), a.adminPage(pm(hasID(a.ViewSubscribers), auth.PermSubscribersGetAll, auth.PermSubscribersGet)))
-		g.GET(path.Join(uriAdmin, "/subscribers/new"), a.adminPage(pm(a.ViewNewSubscriber, auth.PermSubscribersManage)))
-		g.GET(path.Join(uriAdmin, "/subscribers/:id/edit"), a.adminPage(pm(hasID(a.ViewSubscriber), auth.PermSubscribersGetAll, auth.PermSubscribersGet)))
-		g.GET(path.Join(uriAdmin, "/subscribers/:id"), a.adminPage(pm(hasID(a.ViewSubscriberInfo), auth.PermSubscribersGetAll, auth.PermSubscribersGet)))
-		g.GET(path.Join(uriAdmin, "/subscribers/:id/lists"), a.adminPage(pm(hasID(a.ViewSubscriber), auth.PermSubscribersGetAll, auth.PermSubscribersGet)))
-		g.GET(path.Join(uriAdmin, "/subscribers/:id/bounces"), a.adminPage(pm(pm(hasID(a.ViewSubscriberBounces), auth.PermBouncesGet), auth.PermSubscribersGetAll, auth.PermSubscribersGet)))
-
-		// Users and roles. Static segments are registered before the :id param routes.
-		g.GET(path.Join(uriAdmin, "/users"), a.adminPage(pm(a.ViewUsers, auth.PermUsersGet)))
-		g.GET(path.Join(uriAdmin, "/users/new"), a.adminPage(pm(a.ViewUser, auth.PermUsersManage)))
-		g.GET(path.Join(uriAdmin, "/users/roles"), a.adminPage(pm(a.ViewUserRoles, auth.PermRolesGet)))
-		g.GET(path.Join(uriAdmin, "/users/roles/new"), a.adminPage(pm(a.ViewUserRole, auth.PermRolesManage)))
-		g.GET(path.Join(uriAdmin, "/users/roles/lists"), a.adminPage(pm(a.ViewListRoles, auth.PermRolesGet)))
-		g.GET(path.Join(uriAdmin, "/users/roles/lists/new"), a.adminPage(pm(a.ViewListRole, auth.PermRolesManage)))
-		g.GET(path.Join(uriAdmin, "/users/roles/lists/:id"), a.adminPage(pm(hasID(a.ViewListRole), auth.PermRolesGet)))
-		g.GET(path.Join(uriAdmin, "/users/roles/:id"), a.adminPage(pm(hasID(a.ViewUserRole), auth.PermRolesGet)))
-		g.GET(path.Join(uriAdmin, "/users/:id"), a.adminPage(pm(hasID(a.ViewUser), auth.PermUsersGet)))
-		g.GET(path.Join(uriAdmin, "/user/profile"), a.adminPage(a.ViewProfile))
-
-		// Settings.
-		g.GET(path.Join(uriAdmin, "/settings"), a.adminPage(pm(a.ViewSettings, auth.PermSettingsGet)))
-		g.GET(path.Join(uriAdmin, "/settings/logs"), a.adminPage(pm(a.ViewLogs, auth.PermSettingsGet)))
-		g.GET(path.Join(uriAdmin, "/settings/maintenance"), a.adminPage(pm(a.ViewMaintenance, auth.PermSettingsMaintain)))
 	}
 
 	// =================================================================
@@ -146,6 +68,7 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.GET("/api/dashboard/charts", a.GetDashboardCharts)
 		g.GET("/api/dashboard/counts", a.GetDashboardCounts)
 		g.GET("/api/dashboard/campaigns", a.GetDashboardCampaigns)
+		g.GET("/api/dashboard/system", a.GetDashboardSystem)
 
 		g.GET("/api/settings", pm(a.GetSettings, auth.PermSettingsGet))
 		g.PUT("/api/settings", pm(a.UpdateSettings, auth.PermSettingsManage))
@@ -205,6 +128,7 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.GET("/api/campaigns", pm(a.GetCampaigns, auth.PermCampaignsGetAll, auth.PermCampaignsGet))
 		g.GET("/api/campaigns/running/stats", pm(a.GetRunningCampaignStats, auth.PermCampaignsGetAll, auth.PermCampaignsGet))
 		g.GET("/api/campaigns/:id", pm(hasID(a.GetCampaign), auth.PermCampaignsGetAll, auth.PermCampaignsGet))
+		g.GET("/api/campaigns/analytics/activity", pm(a.GetCampaignActivity, auth.PermCampaignsGetAnalytics))
 		g.GET("/api/campaigns/analytics/:type", pm(a.GetCampaignViewAnalytics, auth.PermCampaignsGetAnalytics))
 		g.GET("/api/campaigns/:id/preview", pm(hasID(a.PreviewCampaign), auth.PermCampaignsGetAll, auth.PermCampaignsGet))
 		g.POST("/api/campaigns/:id/preview/archive", pm(hasID(a.PreviewCampaignArchive), auth.PermCampaignsGetAll, auth.PermCampaignsGet))
@@ -286,23 +210,6 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 			g.POST("/webhooks/service/:service", a.BounceWebhook)
 		}
 
-		// Landing page.
-		g.GET("/", func(c *echo.Context) error {
-			return c.Render(http.StatusOK, "home", publicTpl{Title: "listmonk"})
-		})
-
-		// Public admin endpoints (login page, OIDC endpoints, password reset).
-		g.GET(path.Join(uriAdmin, "/login"), a.adminPage(a.LoginPage))
-		g.POST(path.Join(uriAdmin, "/login"), a.adminPage(a.LoginPage))
-		g.GET(path.Join(uriAdmin, "/login/twofa"), a.adminPage(a.TwofaPage))
-		g.POST(path.Join(uriAdmin, "/login/twofa"), a.adminPage(a.TwofaPage))
-		g.GET(path.Join(uriAdmin, "/forgot"), a.adminPage(a.ForgotPage))
-		g.POST(path.Join(uriAdmin, "/forgot"), a.adminPage(a.ForgotPage))
-		g.GET(path.Join(uriAdmin, "/verify-email"), a.VerifyEmail)
-		g.POST(path.Join(uriAdmin, "/verify-email"), a.VerifyEmail)
-		g.GET(path.Join(uriAdmin, "/reset"), a.adminPage(a.ResetPage))
-		g.POST(path.Join(uriAdmin, "/reset"), a.adminPage(a.ResetPage))
-
 		if a.cfg.Security.OIDC.Enabled {
 			g.POST("/auth/oidc", a.OIDCLogin)
 			g.GET("/auth/oidc", a.OIDCFinish)
@@ -338,42 +245,29 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		}
 
 		// /public/static/* file server is registered in initHTTPServer().
-		// Public subscriber facing views.
-		g.GET("/subscription/form", a.SubscriptionFormPage)
+		// Plain HTML subscription forms embedded on other sites post here. Go
+		// redirects the browser to the React page with the outcome.
 		g.POST("/subscription/form", a.SubscriptionForm)
-		g.GET("/subscription/:campUUID/:subUUID", noIndex(a.hasUUID(a.hasSignedURL(a.hasSub(a.SubscriptionPage)), "campUUID", "subUUID")))
+
+		// One-click unsubscribe (RFC 8058) from the List-Unsubscribe-Post header.
 		g.POST("/subscription/:campUUID/:subUUID", a.hasUUID(a.hasSignedURL(a.hasSub(a.SubscriptionPrefs)), "campUUID", "subUUID"))
-		g.GET("/subscription/optin/:subUUID", noIndex(a.hasUUID(a.hasSignedURL(a.hasSub(a.OptinPage)), "subUUID")))
-		g.POST("/subscription/optin/:subUUID", a.hasUUID(a.hasSignedURL(a.hasSub(a.OptinPage)), "subUUID"))
-		g.POST("/subscription/export/:subUUID", a.hasUUID(a.hasManageLink(a.hasSub(a.SelfExportSubscriberData)), "subUUID"))
-		g.POST("/subscription/wipe/:subUUID", a.hasUUID(a.hasManageLink(a.hasSub(a.WipeSubscriberData)), "subUUID"))
+
 		g.GET("/link/:linkUUID/:campUUID/:subUUID", noIndex(a.hasUUID(a.LinkRedirect, "linkUUID", "campUUID", "subUUID")))
 		g.GET("/campaign/:campUUID/:subUUID", noIndex(a.hasUUID(a.hasSignedURL(a.ViewCampaignMessage), "campUUID", "subUUID")))
 		g.GET("/campaign/:campUUID/:subUUID/px.png", noIndex(a.hasUUID(a.RegisterCampaignView, "campUUID", "subUUID")))
 
 		if a.cfg.EnablePublicArchive {
-			g.GET("/archive", a.CampaignArchivesPage)
 			g.GET("/archive.xml", a.GetCampaignArchivesFeed)
-			g.GET("/archive/list/:listUUID", a.ListArchivePage)
-			g.GET("/archive/:id", a.CampaignArchivePage)
-			g.GET("/archive/latest", a.CampaignArchivePageLatest)
+			g.GET("/archive/list/:listUUID", a.GetListArchivesFeed)
 		}
 
 		// Public health API endpoint.
 		g.GET("/health", a.HealthCheck)
 		g.GET("/robots.txt", a.RobotsTxt)
 
-		// 404 pages.
 		g.RouteNotFound("/*", func(c *echo.Context) error {
-			return c.Render(http.StatusNotFound, tplMessage,
-				makeMsgTpl("404 - "+a.i18n.T("globals.terms.notFound"), "", ""))
-		})
-		g.RouteNotFound("/api/*", func(c *echo.Context) error {
 			return echo.NewHTTPError(http.StatusNotFound, "404 unknown endpoint")
 		})
-		g.RouteNotFound("/admin/*", a.adminPage(func(c *echo.Context) error {
-			return echo.NewHTTPError(http.StatusNotFound, "404 page not found")
-		}))
 	}
 }
 
@@ -405,7 +299,7 @@ func (a *App) hasUUID(next echo.HandlerFunc, params ...string) echo.HandlerFunc 
 	return func(c *echo.Context) error {
 		for _, p := range params {
 			if !reUUID.MatchString(c.Param(p)) {
-				return publicMessage(c, http.StatusBadRequest, a.i18n.T("globals.terms.error"), a.i18n.T("globals.messages.invalidUUID"))
+				return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidUUID"))
 			}
 		}
 		return next(c)
@@ -421,7 +315,7 @@ func (a *App) hasSignedURL(next echo.HandlerFunc) echo.HandlerFunc {
 		// Signatures cover listmonk's canonical paths without the root URL prefix.
 		expiry, ok := a.urlCfg.Signer.Verify(signedURL(c))
 		if !ok {
-			return publicMessage(c, http.StatusForbidden, a.i18n.T("globals.terms.error"), a.i18n.T("users.invalidRequest"))
+			return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidRequest"))
 		}
 		c.Set("linkExpiry", expiry)
 		return next(c)
@@ -436,7 +330,7 @@ func (a *App) hasManageLink(next echo.HandlerFunc) echo.HandlerFunc {
 		c.Response().Header().Set("Cache-Control", "no-store")
 
 		if !a.hasManageAuth(c) {
-			return publicMessage(c, http.StatusForbidden, a.i18n.T("globals.terms.error"), a.i18n.T("users.invalidRequest"))
+			return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidRequest"))
 		}
 		return next(c)
 	}
@@ -450,11 +344,11 @@ func (a *App) hasSub(next echo.HandlerFunc) echo.HandlerFunc {
 		sub, err := a.core.GetSubscriber(0, subUUID, "")
 		if err != nil {
 			if er, ok := err.(*echo.HTTPError); ok && er.Code == http.StatusBadRequest {
-				return publicMessage(c, http.StatusNotFound, a.i18n.T("globals.terms.notFound"), er.Message)
+				return echo.NewHTTPError(http.StatusNotFound, er.Message)
 			}
 
 			a.log.Printf("error checking subscriber existence: %v", err)
-			return publicMessage(c, http.StatusInternalServerError, a.i18n.T("globals.terms.error"), a.i18n.T("public.errorProcessingRequest"))
+			return echo.NewHTTPError(http.StatusInternalServerError, a.i18n.T("public.errorProcessingRequest"))
 		}
 
 		c.Set("subscriber", sub)
@@ -530,9 +424,3 @@ func renderSandboxedHTML(c *echo.Context, body string) error {
 	return c.HTML(http.StatusOK, body)
 }
 
-// skipAdminTrailingSlash excludes assets and non-admin URLs from canonical redirects.
-func skipAdminTrailingSlash(c *echo.Context) bool {
-	p := strings.TrimRight(c.Request().URL.Path, "/")
-	return (p != uriAdmin && !strings.HasPrefix(p, uriAdmin+"/")) ||
-		p == uriAdmin+"/static" || strings.HasPrefix(p, uriAdmin+"/static/")
-}

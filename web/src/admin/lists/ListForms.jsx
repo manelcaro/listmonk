@@ -16,7 +16,6 @@ function escapeAttr(value) {
     .replace(/'/g, '&#39;');
 }
 
-// The markup matches the form generator of the old admin (static/admin/assets/js/views/forms.js).
 function renderFormHTML(lists, checked, redirectURL, config) {
   if (checked.length === 0) return '';
   const sub = config?.public_subscription || {};

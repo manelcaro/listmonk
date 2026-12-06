@@ -1,12 +1,10 @@
-FROM oven/bun:1.4.3 AS bun
-
 FROM golang:1.27.3-trixie
 
-RUN apt-get update && apt-get install -y --no-install-recommends python3 postgresql-client procps \
+# Node.js and npm build and serve the React frontend in web/.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 postgresql-client procps nodejs npm \
     && rm -rf /var/lib/apt/lists/* \
     && git config --system --add safe.directory /app
 
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 ENV CGO_ENABLED=0
 
 WORKDIR /app

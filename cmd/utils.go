@@ -39,20 +39,6 @@ func appendSuffixToFilename(filename, suffix string) string {
 	return fmt.Sprintf("%s_%s%s", name, suffix, ext)
 }
 
-// makeMsgTpl takes a page title, heading, and message and returns
-// a msgTpl that can be rendered as an HTML view. This is used for
-// rendering arbitrary HTML views with error and success messages.
-func makeMsgTpl(pageTitle, heading, msg string) msgTpl {
-	if heading == "" {
-		heading = pageTitle
-	}
-	err := msgTpl{}
-	err.Title = pageTitle
-	err.MessageTitle = heading
-	err.Message = msg
-	return err
-}
-
 // parseStringIDs takes a slice of numeric string IDs and
 // parses each number into an int64 and returns a slice of the
 // resultant values.
@@ -156,42 +142,6 @@ func makeQuery(q url.Values, defaults map[string]string) url.Values {
 	}
 
 	return out
-}
-
-// compactDate, given a date, omits the current year and returns a date/time string.
-func compactDate(t, now time.Time, format func(time.Time, string) string, withTime bool, omitYear ...bool) string {
-	t = t.In(now.Location())
-	layout := "Mon, 2 Jan"
-	if t.Year() != now.Year() && !(len(omitYear) > 0 && omitYear[0]) {
-		layout += " 2006"
-	}
-	if withTime {
-		layout += ", 15:04"
-	}
-	return format(t, layout)
-}
-
-// formatTimestamps takes 2 timestamps and returns an A - B formatted date
-// omitting shared components (same month etc.).
-func formatTimestamps(from, to, now time.Time, format func(time.Time, string) string) string {
-	from, to = from.In(now.Location()), to.In(now.Location())
-	if from.IsZero() || to.IsZero() || to.Before(from) {
-		return ""
-	}
-
-	endLayout := "Mon 02 Jan 2006"
-	if from.Year() == to.Year() && from.YearDay() == to.YearDay() {
-		return from.Format("15:04") + " - " + to.Format("15:04") + "\n" + format(to, endLayout)
-	}
-
-	startLayout := "Mon 02"
-	if from.Month() != to.Month() || from.Year() != to.Year() {
-		startLayout += " Jan"
-	}
-	if from.Year() != to.Year() && from.Year() != now.Year() {
-		startLayout += " 2006"
-	}
-	return format(from, startLayout) + " - " + format(to, endLayout)
 }
 
 // parseDateTime parses datetime formats.

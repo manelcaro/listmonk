@@ -10,31 +10,10 @@ BUILDSTR := ${VERSION} (\#${LAST_COMMIT} $(BUILDDATE))
 GOPATH ?= $(HOME)/go
 STUFFBIN ?= $(GOPATH)/bin/stuffbin
 
-# SSR admin frontend (built from static/admin/assets -> static/admin/dist).
-FRONTEND = static/admin
-FRONTEND_DIST = $(FRONTEND)/dist
-FRONTEND_NODE_MODULES = $(FRONTEND)/node_modules
-FRONTEND_DEPS_STAMP = $(FRONTEND_NODE_MODULES)/.installed
-
-# Feather icons SVG sprite generated from icons.txt.
-FRONTEND_ICONS_LIST = $(FRONTEND)/icons.txt
-FRONTEND_ICONS = $(FRONTEND)/assets/static/icons.svg
-
-FRONTEND_DEPS = \
-	$(FRONTEND_DEPS_STAMP) \
-	$(FRONTEND)/package.json \
-	$(FRONTEND)/bun.lock \
-	$(FRONTEND)/build.mjs \
-	$(shell find $(FRONTEND)/assets -type f)
-
 BIN := listmonk
 STATIC := config.toml.sample \
 	queries:/queries permissions.json \
-	static/public:/public \
-	static/admin/views:/admin/views \
-	static/admin/partials:/admin/partials \
-	static/admin/dist:/admin/static \
-	static/admin/i18n.txt:/admin/i18n.txt \
+	static/public/static:/public/static \
 	static/email-templates \
 	i18n:/i18n
 
@@ -60,53 +39,38 @@ $(BIN): FORCE $(SRC) go.mod go.sum $(SQL) permissions.json
 GO_RUN = CGO_ENABLED=0 go run -ldflags="-s -w -X 'main.buildString=${BUILDSTR}' -X 'main.versionString=${VERSION}'" ./cmd
 
 .PHONY: run
-run: $(FRONTEND_DIST)
+run:
 ifneq ($(DEV_CONFIG),)
 	$(GO_RUN) --config="$(DEV_CONFIG)" --install --idempotent --yes
 endif
 	$(GO_RUN) $(if $(DEV_CONFIG),--config="$(DEV_CONFIG)")
 
-# Install SSR admin frontend deps.
-$(FRONTEND_DEPS_STAMP): $(FRONTEND)/package.json $(FRONTEND)/bun.lock
-	cd $(FRONTEND) && bun install --frozen-lockfile
-	touch $@
-
-# Generate svg icon sprite.
-$(FRONTEND_ICONS): $(FRONTEND_ICONS_LIST) scripts/build-icons.py
-	python3 scripts/build-icons.py --icons $(FRONTEND_ICONS_LIST) --out $(FRONTEND_ICONS)
-
-.PHONY: build-icons
-build-icons: $(FRONTEND_ICONS)
-
-# Build the SSR admin frontend (Bun) into static/admin/dist.
-$(FRONTEND_DIST): $(FRONTEND_ICONS) $(FRONTEND_DEPS)
-	cd $(FRONTEND) && bun run build
-	touch -c $(FRONTEND_DIST)
-
-.PHONY: build-frontend
-build-frontend: $(FRONTEND_DIST)
+# Build the React frontend in web/. Nginx serves web/dist. The web image runs the
+# same two commands inside Docker.
+.PHONY: build-web
+build-web:
+	cd web && npm ci && npm run build
 
 .PHONY: clean
 clean:
-	rm -f "$(BIN)" "$(FRONTEND_ICONS)" static/public/static/altcha.umd.js
-	rm -rf dist
-	if [ -d "$(FRONTEND_DIST)" ]; then find "$(FRONTEND_DIST)" -mindepth 1 -delete; fi
+	rm -f "$(BIN)"
+	rm -rf dist web/dist
 
 # Run Go tests.
 .PHONY: test
 test:
 	go test ./...
 
-# Bundle all static assets including the SSR admin frontend into the ./listmonk binary
-# using stuffbin.
+# Bundle the static assets (SQL queries, e-mail templates, i18n, public static files)
+# into the ./listmonk binary using stuffbin.
 .PHONY: dist
-dist: $(STUFFBIN) build build-frontend
+dist: $(STUFFBIN) build
 	$(MAKE) pack-bin
 
 # pack-bin runs stuffbin packing on the given binary. This is used
 # in the .goreleaser post-build hook.
 .PHONY: pack-bin
-pack-bin: build-frontend $(STUFFBIN)
+pack-bin: $(STUFFBIN)
 	$(STUFFBIN) -a stuff -in ${BIN} -out ${BIN} ${STATIC}
 
 # Use goreleaser to do a dry run producing local builds.

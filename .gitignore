@@ -1,7 +1,4 @@
-static/public/static/altcha.umd.js
-static/admin/dist/
 docs/site/public/
-scripts/.icons/
 .vscode/
 
 config.toml

@@ -38,62 +38,6 @@ var mediaQueryDefaults = map[string]string{
 	"tag":      "",
 }
 
-// mediaView is the admin view for the media gallery page.
-type mediaView struct {
-	adminView
-
-	Tags     []media.Tag
-	Media    []media.Media
-	Provider string
-	Page     models.PageProps
-}
-
-// ViewMedia renders the HTML gallery view for uploaded media.
-func (a *App) ViewMedia(c *echo.Context) error {
-	res, props, err := a.getMedia(c)
-	if err != nil {
-		return err
-	}
-
-	tags, err := a.core.GetMediaTags(a.cfg.MediaUpload.Provider)
-	if err != nil {
-		return err
-	}
-
-	data := mediaView{
-		Tags:      tags,
-		adminView: newAdminView(c, a.i18n.T("globals.terms.media"), "", "campaigns.media"),
-		Media:     res,
-		Provider:  a.cfg.MediaUpload.Provider,
-		Page:      props,
-	}
-
-	return renderPaginated(c, "admin-media", data, data.Page, len(res))
-}
-
-// ViewMediaFragment renders the header/footer-less media gallery for in iframes (popup dialogs).
-func (a *App) ViewMediaFragment(c *echo.Context) error {
-	res, props, err := a.getMedia(c)
-	if err != nil {
-		return err
-	}
-
-	tags, err := a.core.GetMediaTags(a.cfg.MediaUpload.Provider)
-	if err != nil {
-		return err
-	}
-
-	data := mediaView{
-		Tags:      tags,
-		adminView: newAdminView(c, a.i18n.T("globals.terms.media"), "", "campaigns.media"),
-		Media:     res,
-		Provider:  a.cfg.MediaUpload.Provider,
-		Page:      props,
-	}
-
-	return renderPaginated(c, "admin-media-fragment", data, data.Page, len(res))
-}
-
 // getMedia queries paginated media items from the DB.
 func (a *App) getMedia(c *echo.Context) ([]media.Media, models.PageProps, error) {
 	q := makeQuery(c.Request().URL.Query(), mediaQueryDefaults)

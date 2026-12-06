@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
-	"crypto/md5"
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
@@ -59,8 +58,6 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/lib/pq"
 	flag "github.com/spf13/pflag"
-	"golang.org/x/text/language"
-	"golang.org/x/text/message"
 	"gopkg.in/volatiletech/null.v6"
 )
 
@@ -157,9 +154,6 @@ type Config struct {
 
 	HasLegacyUser bool
 
-	AssetVersion       string
-	CustomAssetVersion string
-
 	MediaUpload struct {
 		MaxFileSize int64 // KB
 		Provider    string
@@ -176,9 +170,6 @@ type Config struct {
 
 	PermissionsRaw json.RawMessage
 	Permissions    map[string]struct{}
-
-	// i18n keys (from i18n.txt) printed in admin HTML pages for JS to use.
-	AdminI18nKeys []string
 }
 
 // initFlags initializes the commandline flags into the Koanf instance.
@@ -239,16 +230,10 @@ func initFS(appDir, staticDir, i18nDir string) stuffbin.FileSystem {
 		}
 
 		staticFiles = []string{
-			// These paths are joined with staticDir. The SSR admin frontend is split:
-			// the Go HTML templates (views/, partials/) are parsed from source, while
-			// the JS/CSS/asset bundle is built into admin/dist (see static/admin/build.mjs)
-			// and served at /admin/static.
-			"./admin/views:/admin/views",
-			"./admin/partials:/admin/partials",
-			"./admin/dist:/admin/static",
-			"./admin/i18n.txt:/admin/i18n.txt",
+			// These paths are joined with staticDir. The admin panel and the public
+			// pages are the React app in web/, served by Nginx.
 			"./email-templates:static/email-templates",
-			"./public:/public",
+			"./public/static:/public/static",
 		}
 
 		i18nFiles = []string{
@@ -598,14 +583,6 @@ func initConstConfig(ko *koanf.Koanf) *Config {
 	c.BounceLettermintEnabled = ko.Bool("bounce.lettermint.enabled")
 	c.HasLegacyUser = ko.Exists("app.admin_username") || ko.Exists("app.admin_password")
 
-	// Fixed during build time so that it doesn't change across restarts.
-	av := md5.Sum([]byte(buildString))
-	c.AssetVersion = fmt.Sprintf("%x", av)[0:10]
-
-	// Changes on every restart (specifically for admin-controlled custom.js|css endpoints).
-	cv := md5.Sum([]byte(time.Now().String()))
-	c.CustomAssetVersion = fmt.Sprintf("%x", cv)[0:10]
-
 	pm, err := fs.Read("/permissions.json")
 	if err != nil {
 		lo.Fatalf("error reading permissions file: %v", err)
@@ -626,20 +603,6 @@ func initConstConfig(ko *koanf.Koanf) *Config {
 		for _, g := range group.Permissions {
 			c.Permissions[g] = struct{}{}
 		}
-	}
-
-	// Load the list of i18n keys exported to the SSR admin frontend for JS.
-	keys, err := fs.Read("/admin/i18n.txt")
-	if err != nil {
-		lo.Fatalf("error reading admin i18n keys file: %v", err)
-	}
-
-	for line := range strings.SplitSeq(string(keys), "\n") {
-		if line = strings.TrimSpace(line); line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-
-		c.AdminI18nKeys = append(c.AdminI18nKeys, line)
 	}
 
 	return &c
@@ -1053,60 +1016,11 @@ func initHTTPServer(cfg *Config, urlCfg *UrlConfig, i *i18n.I18n, fs stuffbin.Fi
 		}
 	})
 
-	tplFuncs := initTplFuncs(i, urlCfg)
-	pubTpl, err := stuffbin.ParseTemplatesGlob(tplFuncs, fs, "/public/templates/*.html")
-	if err != nil {
-		lo.Fatalf("error parsing public templates: %v", err)
-	}
-
-	// Admin templates live in /admin/views and /admin/partials, plus nested
-	// module partials like /admin/partials/settings. Glob both levels and parse
-	// them into a single template set (all files use {{ define }} blocks).
-	adminPaths, err := fs.Glob("/admin/*/*.html")
-	if err != nil {
-		lo.Fatalf("error globbing admin templates: %v", err)
-	}
-	nestedPaths, err := fs.Glob("/admin/partials/*/*.html")
-	if err != nil {
-		lo.Fatalf("error globbing nested admin templates: %v", err)
-	}
-	adminTpl, err := stuffbin.ParseTemplates(tplFuncs, fs, append(adminPaths, nestedPaths...)...)
-	if err != nil {
-		lo.Fatalf("error parsing admin templates: %v", err)
-	}
-	srv.Renderer = &appTplRenderer{
-		PubRenderer: &pubTplRenderer{
-			templates:           pubTpl,
-			SiteName:            cfg.SiteName,
-			RootURL:             urlCfg.RootURL,
-			LogoURL:             urlCfg.LogoURL,
-			FaviconURL:          urlCfg.FaviconURL,
-			AssetVersion:        cfg.AssetVersion,
-			CustomAssetVersion:  cfg.CustomAssetVersion,
-			EnablePublicSubPage: cfg.EnablePublicSubPage,
-			EnablePublicArchive: cfg.EnablePublicArchive,
-			IndividualTracking:  cfg.Privacy.IndividualTracking,
-		},
-		AdminRenderer: &adminTplRenderer{
-			templates:          adminTpl,
-			SiteName:           cfg.SiteName,
-			RootURL:            urlCfg.RootURL,
-			LogoURL:            urlCfg.LogoURL,
-			FaviconURL:         urlCfg.FaviconURL,
-			AssetVersion:       cfg.AssetVersion,
-			CustomAssetVersion: cfg.CustomAssetVersion,
-			Lang:               cfg.Lang,
-		},
-	}
-
 	// Initialize the static file server.
 	fSrv := staticServer(fs)
 
 	// Public (subscriber) facing static files.
 	srv.GET("/public/static/*", echo.WrapHandler(fSrv))
-
-	// Admin (frontend) facing static files (SSR admin JS/CSS/asset bundle).
-	srv.GET("/admin/static/*", echo.WrapHandler(fSrv))
 
 	// Public (subscriber) facing media upload files.
 	var (
@@ -1177,11 +1091,6 @@ func staticServer(fs stuffbin.FileSystem) http.Handler {
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", cacheControl)
-
-		// Allow the ALTCHA to load in forms embedded on any site.
-		if r.URL.Path == "/public/static/altcha.umd.js" {
-			w.Header().Set(echo.HeaderAccessControlAllowOrigin, "*")
-		}
 
 		// Is there a .gz version?
 		f, err := fs.Get(r.URL.Path + ".gz")
@@ -1360,111 +1269,6 @@ func initTplFuncs(i *i18n.I18n, u *UrlConfig) template.FuncMap {
 		"Safe": func(safeHTML string) template.HTML {
 			return template.HTML(safeHTML)
 		},
-		"Icon": func(name string, file ...string) template.HTML {
-			f := "icons.svg"
-			if len(file) > 0 && file[0] != "" {
-				// Optional filename.
-				f = file[0]
-			}
-
-			name = template.HTMLEscapeString(name)
-			return template.HTML(fmt.Sprintf(`<svg class="icon"><use href="%sadmin/static/%s#icon-%s"></use></svg>`, u.RootPath, f, name))
-		},
-		// Auto-generated colour gradient CSS avatar.
-		"Initials": makeInitials,
-		// '●' that is printed inside some badges.
-		"Dot": func() template.HTML {
-			return template.HTML(`<span class="dot">&#9679;</span>`)
-		},
-		// First param = content
-		// Second param = optional classes separated by string, eg: "outline status-finished".
-		// Third param = optional data-variant, eg: "success".
-		"Badge": func(content any, opts ...string) template.HTML {
-			class := "badge"
-			if len(opts) > 0 {
-				if s := strings.TrimSpace(opts[0]); s != "" {
-					class += " " + s
-				}
-			}
-
-			attrs := fmt.Sprintf(`class="%s"`, template.HTMLEscapeString(class))
-			if len(opts) > 1 {
-				if v := strings.TrimSpace(opts[1]); v != "" {
-					attrs += fmt.Sprintf(` data-variant="%s"`, template.HTMLEscapeString(v))
-				}
-			}
-
-			return template.HTML(fmt.Sprintf(`<span %s>%s</span>`, attrs, badgeContent(content)))
-		},
-		"IsNav": func(current, id string) template.HTMLAttr {
-			if current == id {
-				return template.HTMLAttr(` aria-current="page"`)
-			}
-			return ""
-		},
-		"ExpandNav": func(current, section string) template.HTMLAttr {
-			if current == section || strings.HasPrefix(current, section+".") {
-				return template.HTMLAttr(" open")
-			}
-			return ""
-		},
-		"ToJSON":        jsonForTpl,
-		"Can":           can,
-		"CanManageList": canManageList,
-		"FormatNumber": func(n int) string {
-			p := message.NewPrinter(language.English)
-			return p.Sprintf("%d", n)
-		},
-		"NiceDate": func(t any, withTime ...bool) string {
-			layout := i.T("_.date_short")
-			if len(withTime) > 0 && withTime[0] {
-				layout += ", 15:04"
-			}
-
-			return niceDate(t, layout, i.FormatDate)
-		},
-		"LongDate": func(t any) string {
-			return niceDate(t, i.T("_.date_long"), i.FormatDate)
-		},
-		"CompactDate": func(v any, withTime ...bool) string {
-			t, ok := toTime(v)
-			if !ok {
-				return ""
-			}
-			return compactDate(t, time.Now(), i.FormatDate, len(withTime) > 0 && withTime[0], len(withTime) > 1 && withTime[1])
-		},
-		"FormatTimestamps": func(from, to any) string {
-			f, fok := toTime(from)
-			t, tok := toTime(to)
-			if !fok || !tok {
-				return ""
-			}
-			return formatTimestamps(f, t, time.Now(), i.FormatDate)
-		},
-		"ExactDate": func(v any) string {
-			t, ok := toTime(v)
-			if !ok {
-				return ""
-			}
-			return i.FormatDate(t.In(time.Local), "Mon, 2 Jan 2006, 15:04:05 MST (UTC Z07:00)")
-		},
-		"Duration": func(from, to any) string {
-			f, ok := toTime(from)
-			if !ok {
-				return ""
-			}
-			t, ok := toTime(to)
-			if !ok {
-				return ""
-			}
-
-			d := t.Sub(f)
-			if d <= 0 {
-				return ""
-			}
-
-			return niceDuration(d)
-		},
 	}
 
 	// Copy spring functions.
@@ -1601,46 +1405,6 @@ func parseTextTemplatesGlob(f txttpl.FuncMap, fs stuffbin.FileSystem, pattern st
 	}
 
 	return tpl, nil
-}
-
-// toTime extracts a non-zero time.Time out of a time.Time or null.Time value.
-func toTime(t any) (time.Time, bool) {
-	switch v := t.(type) {
-	case time.Time:
-		return v, !v.IsZero()
-	case null.Time:
-		return v.Time, v.Valid
-	}
-
-	return time.Time{}, false
-}
-
-// niceDate formats the given date for template rendering.
-func niceDate(v any, layout string, format func(time.Time, string) string) string {
-	t, ok := toTime(v)
-	if !ok {
-		return ""
-	}
-	return format(t, layout)
-}
-
-// badgeContent renders the content of a badge. Pre-rendered markup (eg: Icon())
-// goes in as-is and everything else is escaped.
-func badgeContent(content any) template.HTML {
-	switch v := content.(type) {
-	case template.HTML:
-		return v
-	case []any:
-		out := make([]string, 0, len(v))
-		for _, c := range v {
-			if s := string(badgeContent(c)); s != "" {
-				out = append(out, s)
-			}
-		}
-		return template.HTML(strings.Join(out, " "))
-	}
-
-	return template.HTML(template.HTMLEscapeString(fmt.Sprint(content)))
 }
 
 // parseCronString parses a standard cron expression.

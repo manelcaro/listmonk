@@ -12,32 +12,6 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-// maintenanceView is the admin page view for the maintenance/garbage-collection page.
-type maintenanceView struct {
-	adminView
-
-	DBSettings struct {
-		Vacuum         bool   `json:"vacuum"`
-		VacuumInterval string `json:"vacuum_cron_interval"`
-	}
-}
-
-// ViewMaintenance renders the HTML view for the maintenance page.
-func (a *App) ViewMaintenance(c *echo.Context) error {
-	s, err := a.core.GetSettings()
-	if err != nil {
-		return err
-	}
-
-	data := maintenanceView{
-		adminView: newAdminView(c, a.i18n.T("globals.terms.maintenance"), "", "settings.maintenance"),
-	}
-	data.DBSettings.Vacuum = s.MaintenanceDB.Vacuum
-	data.DBSettings.VacuumInterval = s.MaintenanceDB.VacuumInterval
-
-	return c.Render(http.StatusOK, "admin-maintenance", data)
-}
-
 // GCSubscribers garbage collects (deletes) orphaned or blocklisted subscribers.
 func (a *App) GCSubscribers(c *echo.Context) error {
 	var (

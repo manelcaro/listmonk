@@ -43,6 +43,7 @@ services:
       MAILHOG_SMTP_HOST: localhost
     ports:
       - "127.0.0.1:9000:9000"
+      - "127.0.0.1:5173:5173" # Vite dev server for web/ (npm run dev -- --host)
       - "127.0.0.1:1025:1025" # MailHog SMTP
       - "127.0.0.1:8025:8025" # MailHog UI
     depends_on:
@@ -52,10 +53,9 @@ services:
       - ../:/app
       - go-mod:/go/pkg/mod
       - go-build:/root/.cache/go-build
-      - admin-dist:/app/static/admin/dist
       - type: volume
         source: node-modules
-        target: /app/static/admin/node_modules
+        target: /app/web/node_modules
         volume:
           nocopy: true
 
@@ -63,5 +63,4 @@ volumes:
   listmonk-dev-db:
   go-mod:
   go-build:
-  admin-dist:
   node-modules:

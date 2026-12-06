@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -38,146 +37,6 @@ type emailChange struct {
 	UserID   int
 	OldEmail string
 	Email    string
-}
-
-// usersView is the admin page view for the users list page.
-type usersView struct {
-	adminView
-
-	Users []auth.User
-	Page  models.PageProps
-
-	// Filters.
-	Type         string
-	Status       string
-	UserRoleID   int
-	UserRoleName string
-	ListRoleID   int
-	ListRoleName string
-}
-
-// userView is the admin page view for a single user's add/edit form.
-type userView struct {
-	adminView
-
-	User      auth.User
-	IsNew     bool
-	UserRoles []auth.Role
-	ListRoles []auth.ListRole
-}
-
-// ViewUsers renders the HTML view listing all users.
-func (a *App) ViewUsers(c *echo.Context) error {
-	// Whitelisted filter params.
-	q := makeQuery(c.Request().URL.Query(), usersQueryDefaults)
-	var (
-		fType        = q.Get("type")
-		fStatus      = q.Get("status")
-		fUserRole, _ = strconv.Atoi(q.Get("user_role_id"))
-		fListRole, _ = strconv.Atoi(q.Get("list_role_id"))
-	)
-
-	// Filtering is done in SQL.
-	users, err := a.core.GetUsers(fType, fStatus, fUserRole, fListRole, q.Get("order_by"), q.Get("order"))
-	if err != nil {
-		return err
-	}
-
-	data := usersView{
-		adminView:  newAdminView(c, a.i18n.T("globals.terms.users"), "", "users.users"),
-		Type:       fType,
-		Status:     fStatus,
-		UserRoleID: fUserRole,
-		ListRoleID: fListRole,
-	}
-
-	for n := range users {
-		// Empty the password hash.
-		users[n].Password = null.String{}
-
-		// Capture the role names for rendering in the filter badges on the admin UI.
-		if fUserRole > 0 {
-			data.UserRoleName = users[n].UserRole.Name
-		}
-		if fListRole > 0 && users[n].ListRole != nil {
-			data.ListRoleName = users[n].ListRole.Name
-		}
-	}
-
-	data.Users = users
-	data.Page = models.NewPageProps(q, len(users), 1, 0)
-
-	return c.Render(http.StatusOK, "admin-users", data)
-}
-
-// ViewUser renders the HTML add/edit form for a user. It handles both the "new user"
-// (no ID) and the "edit user" (ID in the URI) cases.
-func (a *App) ViewUser(c *echo.Context) error {
-	var (
-		user  auth.User
-		isNew = true
-	)
-	if c.Get("id") != nil {
-		out, err := a.core.GetUser(getID(c), "", "")
-		if err != nil {
-			return err
-		}
-
-		out.Password = null.String{}
-		user = out
-		isNew = false
-	}
-
-	// Roles for the role selectors.
-	var (
-		userRoles []auth.Role
-		listRoles []auth.ListRole
-	)
-	if can(auth.GetUser(c), auth.PermRolesGet) {
-		var err error
-		userRoles, listRoles, err = a.getRoles()
-		if err != nil {
-			return err
-		}
-	}
-
-	title := a.i18n.T("users.newUser")
-	if !isNew {
-		title = user.Name
-	}
-	title = fmt.Sprintf("%s / %s", title, a.i18n.T("globals.terms.users"))
-
-	data := userView{
-		adminView: newAdminView(c, title, "", "users.users"),
-		User:      user,
-		IsNew:     isNew,
-		UserRoles: userRoles,
-		ListRoles: listRoles,
-	}
-
-	return c.Render(http.StatusOK, "admin-user", data)
-}
-
-// profileView is the admin page view for the logged in user's profile.
-type profileView struct {
-	adminView
-
-	User auth.User
-}
-
-// ViewProfile renders the HTML view for the logged in user's profile.
-func (a *App) ViewProfile(c *echo.Context) error {
-	user := auth.GetUser(c)
-
-	// Blank out the password hash before sending (obviously!).
-	user.Password = null.String{}
-
-	data := profileView{
-		adminView: newAdminView(c, a.i18n.T("globals.terms.profile"), "", "globals.terms.profile"),
-		User:      user,
-	}
-
-	return c.Render(http.StatusOK, "admin-profile", data)
 }
 
 // getRoles fetches user and list roles for the user-form role selectors.
@@ -521,36 +380,6 @@ func (a *App) RequestEmailChange(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusOK, okResp{true})
-}
-
-// VerifyEmail renders the verification page and consumes the link on POST.
-func (a *App) VerifyEmail(c *echo.Context) error {
-	c.Response().Header().Set("Cache-Control", "no-store")
-	c.Response().Header().Set("Referrer-Policy", "no-referrer")
-	if c.Request().Method == http.MethodGet {
-		return c.Render(http.StatusOK, "verify-email", struct {
-			publicTpl
-			Token string
-		}{publicTpl: publicTpl{Title: a.i18n.T("users.verifyEmail")}, Token: c.QueryParam("token")})
-	}
-
-	// Verify the token.
-	data, err := tmptokens.Get("email-change:" + c.FormValue("token"))
-	if err != nil {
-		return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("users.verifyEmail"), "", a.i18n.T("users.invalidRequest")))
-	}
-
-	change, ok := data.(emailChange)
-	if !ok {
-		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
-	}
-
-	// Verified. Update the user's e-mail.
-	if err := a.core.UpdateUserEmail(change.UserID, change.OldEmail, change.Email); err != nil {
-		return c.Render(http.StatusBadRequest, tplMessage, makeMsgTpl(a.i18n.T("users.verifyEmail"), "", a.i18n.T("users.invalidRequest")))
-	}
-
-	return c.Render(http.StatusOK, tplMessage, makeMsgTpl(a.i18n.T("users.verifyEmail"), "", a.i18n.T("users.emailChanged")))
 }
 
 // VerifyEmailJSON consumes an e-mail change token from the verification link and

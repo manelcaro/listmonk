@@ -64,190 +64,6 @@ var (
 	}
 )
 
-// campaignsView is the admin page view for the campaigns list page.
-type campaignsView struct {
-	adminView
-
-	Campaigns []models.Campaign
-	Page      models.PageProps
-}
-
-// campaignView is the admin page view for creating/editing a single campaign.
-type campaignView struct {
-	adminView
-
-	IsNew           bool
-	Campaign        models.Campaign
-	Templates       []models.Template
-	AllLists        []models.List
-	SelectedListIDs []int
-	ArchiveURL      string
-	Analytics       *analyticsData
-}
-
-// ViewNewCampaign renders the new campaign page (only the "campaign" tab).
-func (a *App) ViewNewCampaign(c *echo.Context) error {
-	var tpls []models.Template
-	if can(auth.GetUser(c), auth.PermTemplatesGet) {
-		var err error
-		tpls, err = a.core.GetTemplates("", "", true, "", "")
-		if err != nil {
-			return err
-		}
-	}
-
-	// Pre-selected lists from ?list_id query params (filtered by permission).
-	var selIDs []int
-	if raw := c.QueryParams()["list_id"]; len(raw) > 0 {
-		ids, _ := parseStringIDs(raw)
-		user := auth.GetUser(c)
-		selIDs = user.GetPermittedListIDs(auth.PermTypeGet|auth.PermTypeManage, ids)
-	}
-
-	allLists, err := a.getViewableLists(c)
-	if err != nil {
-		return err
-	}
-
-	data := campaignView{
-		adminView:       newAdminView(c, a.i18n.T("campaigns.newCampaign")+" / "+a.i18n.T("globals.terms.campaigns"), "", "campaigns.new"),
-		IsNew:           true,
-		Campaign:        models.Campaign{Type: models.CampaignTypeRegular, ContentType: models.CampaignContentTypeRichtext},
-		Templates:       tpls,
-		AllLists:        allLists,
-		SelectedListIDs: selIDs,
-	}
-
-	return c.Render(http.StatusOK, "admin-campaign", data)
-}
-
-// ViewCampaign renders the single-page editor for an existing campaign. The
-// tabs (campaign/content/attribs/archive) are inline on this page, deep-linked
-// via the URL hash (#tab=<id>). Legacy per-tab paths (/campaigns/:id/:tab) are
-// redirected to the canonical hash form for backward compatibility.
-func (a *App) ViewCampaign(c *echo.Context) error {
-	id := getID(c)
-
-	switch c.Param("tab") {
-	case "content", "attribs", "archive":
-		return c.Redirect(http.StatusFound, fmt.Sprintf("%s/campaigns/%d#tab=%s", uriAdmin, id, c.Param("tab")))
-	}
-
-	// Check if the user has access to the campaign.
-	if err := a.checkCampaignPerm(auth.PermTypeGet, id, c); err != nil {
-		return err
-	}
-
-	camp, err := a.core.GetCampaign(id, "", "")
-	if err != nil {
-		return err
-	}
-
-	// Enrich the attached media with their public URL + thumbnail so the frontend
-	// can render an image gallery. The stored media JSON only carries id + filename.
-	if med := camp.ParsedMedia(); len(med) > 0 {
-		for i := range med {
-			// Look up the full media record for its URL + thumbnail. Media may have
-			// been deleted (id 0), in which case fall back to the stored filename.
-			if med[i].ID > 0 {
-				if m, err := a.core.GetMedia(med[i].ID, "", "", a.media); err == nil {
-					med[i].URL = m.URL
-					med[i].ThumbURL = m.ThumbURL.String
-					med[i].CreatedAt = m.CreatedAt
-					continue
-				}
-			}
-			med[i].URL = a.media.GetURL(med[i].Filename)
-		}
-		if b, err := json.Marshal(med); err == nil {
-			camp.Media = b
-		}
-	}
-
-	var tpls []models.Template
-	if can(auth.GetUser(c), auth.PermTemplatesGet) {
-		var err error
-		tpls, err = a.core.GetTemplates("", "", true, "", "")
-		if err != nil {
-			return err
-		}
-	}
-
-	allLists, err := a.getViewableLists(c)
-	if err != nil {
-		return err
-	}
-
-	// Public archive URL has the slug if its set or the campaign UUID otherwise.
-	archiveURL := a.urlCfg.ArchiveURL
-	if camp.ArchiveSlug.Valid {
-		archiveURL, _ = url.JoinPath(a.urlCfg.ArchiveURL, camp.ArchiveSlug.String)
-	} else {
-		archiveURL, _ = url.JoinPath(a.urlCfg.ArchiveURL, camp.UUID)
-	}
-
-	data := campaignView{
-		adminView:  newAdminView(c, camp.Name+" / "+a.i18n.T("globals.terms.campaigns"), "", "campaigns.all"),
-		Campaign:   camp,
-		Templates:  tpls,
-		AllLists:   allLists,
-		ArchiveURL: archiveURL,
-	}
-
-	// Show the overview with stats/analytics for the last 90 days.
-	if data.Can(auth.PermCampaignsGetAnalytics) {
-		var (
-			now  = time.Now()
-			from = now.AddDate(0, 0, -90).Format(time.RFC3339)
-			ids  = []int{id}
-		)
-
-		// If the campaign is up to 4 weeks old, show daily interval, otherwise weekly.
-		intVal := models.AnalyticsIntervalDay
-		if camp.UpdatedAt.Valid && camp.UpdatedAt.Time.Before(now.AddDate(0, 0, -28)) {
-			intVal = models.AnalyticsIntervalWeek
-		}
-
-		data.Analytics = &analyticsData{
-			Interval: intVal,
-			Items:    []models.AnalyticsItem{{ID: camp.ID, Name: camp.Name, Sent: camp.Sent}},
-		}
-
-		data.Analytics.Views, err = a.core.GetCampaignAnalyticsCounts(ids, models.AnalyticsTypeTotalViews, from, now.Format(time.RFC3339), intVal)
-		if err != nil {
-			return err
-		}
-
-		data.Analytics.Clicks, err = a.core.GetCampaignAnalyticsCounts(ids, models.AnalyticsTypeTotalClicks, from, now.Format(time.RFC3339), intVal)
-		if err != nil {
-			return err
-		}
-
-		data.Analytics.Links, err = a.core.GetCampaignAnalyticsLinks(ids, from, now.Format(time.RFC3339))
-		if err != nil {
-			return err
-		}
-	}
-
-	return c.Render(http.StatusOK, "admin-campaign", data)
-}
-
-// ViewCampaigns renders the HTML list view for campaigns.
-func (a *App) ViewCampaigns(c *echo.Context) error {
-	camps, props, err := a.getViewCampaigns(c)
-	if err != nil {
-		return err
-	}
-
-	data := campaignsView{
-		adminView: newAdminView(c, a.i18n.T("globals.terms.campaigns"), "", "campaigns.all"),
-		Campaigns: camps,
-		Page:      props,
-	}
-
-	return renderPaginated(c, "admin-campaigns", data, data.Page, len(camps))
-}
-
 // getViewCampaigns queries paginated campaigns for the HTML list view.
 func (a *App) getViewCampaigns(c *echo.Context, listIDs ...int) ([]models.Campaign, models.PageProps, error) {
 	q := makeQuery(c.Request().URL.Query(), campaignsQueryDefaults)
@@ -454,8 +270,7 @@ func (a *App) PreviewCampaignArchive(c *echo.Context) error {
 	// "Compile" the campaign template with appropriate data.
 	res, err := a.compileArchiveCampaigns([]models.Campaign{camp}, models.CampPreview)
 	if err != nil {
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.errorFetchingCampaign")))
+		return echo.NewHTTPError(http.StatusInternalServerError, a.i18n.Ts("public.errorFetchingCampaign"))
 	}
 
 	// Render the campaign body.
@@ -463,8 +278,7 @@ func (a *App) PreviewCampaignArchive(c *echo.Context) error {
 	msg, err := a.manager.NewCampaignMessage(out, res[0].Subscriber)
 	if err != nil {
 		a.log.Printf("error rendering campaign: %v", err)
-		return c.Render(http.StatusInternalServerError, tplMessage,
-			makeMsgTpl(a.i18n.T("globals.terms.error"), "", a.i18n.Ts("public.errorFetchingCampaign")))
+		return echo.NewHTTPError(http.StatusInternalServerError, a.i18n.Ts("public.errorFetchingCampaign"))
 	}
 
 	return renderSandboxedHTML(c, transformArchiveToTxt(msg))

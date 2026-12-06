@@ -23,41 +23,6 @@ var bouncesQueryDefaults = map[string]string{
 	"campaign_id": "",
 }
 
-// bouncesView is the admin page view for the bounces list page.
-type bouncesView struct {
-	adminView
-
-	Bounces []models.Bounce
-	Page    models.PageProps
-}
-
-// ViewBounces renders the HTML view for bounces.
-func (a *App) ViewBounces(c *echo.Context) error {
-	user := auth.GetUser(c)
-
-	// Get the permitted lists for the user to filter bounces by.
-	allLists, listIDs := user.GetPermittedLists(auth.PermTypeGet | auth.PermTypeManage)
-
-	q := makeQuery(c.Request().URL.Query(), bouncesQueryDefaults)
-
-	campID, _ := strconv.Atoi(q.Get("campaign_id"))
-
-	// Query and fetch bounces from the DB.
-	pg := a.pg.NewFromURL(q)
-	res, total, err := a.core.QueryBounces(campID, 0, q.Get("source"), q.Get("type"), q.Get("order_by"), q.Get("order"), pg.Offset, pg.Limit, allLists, listIDs)
-	if err != nil {
-		return err
-	}
-
-	data := bouncesView{
-		adminView: newAdminView(c, a.i18n.T("globals.terms.bounces"), "", "subscribers.bounces"),
-		Bounces:   res,
-		Page:      models.NewPageProps(q, total, pg.Page, pg.PerPage),
-	}
-
-	return renderPaginated(c, "admin-bounces", data, data.Page, len(res))
-}
-
 // GetBounce handles retrieval of a specific bounce record by ID.
 func (a *App) GetBounce(c *echo.Context) error {
 	user := auth.GetUser(c)

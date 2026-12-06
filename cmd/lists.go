@@ -1,11 +1,9 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 
-	"github.com/jmoiron/sqlx/types"
 	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/models"
 	"github.com/labstack/echo/v5"
@@ -23,28 +21,6 @@ var listsQueryDefaults = map[string]string{
 	"type":     "",
 	"optin":    "",
 	"status":   models.ListStatusActive,
-}
-
-// listsView is the admin page view.
-type listsView struct {
-	adminView
-
-	Lists            []models.List
-	Page             models.PageProps
-	CacheSlowQueries bool
-}
-
-type listView struct {
-	adminView
-
-	Charts                types.JSONText
-	CanViewCampaignCharts bool
-	CacheSlowQueries      bool
-	IsNew                 bool
-	Tab                   string
-	List                  models.List
-	Campaigns             []models.Campaign
-	Page                  models.PageProps
 }
 
 // publicListForm is the minimal list representation used by the forms view.
@@ -69,112 +45,6 @@ func (a *App) GetLists(c *echo.Context) error {
 		Results:   lists,
 		PageProps: props,
 	}})
-}
-
-// ViewLists renders the HTML view for lists.
-func (a *App) ViewLists(c *echo.Context) error {
-	lists, props, err := a.getLists(c)
-	if err != nil {
-		return err
-	}
-
-	pageID := "lists.all"
-	if c.QueryParam("status") == models.ListStatusArchived {
-		pageID = "lists.archived"
-	}
-
-	data := listsView{
-		adminView:        newAdminView(c, a.i18n.T("globals.terms.lists"), "", pageID),
-		Lists:            lists,
-		Page:             props,
-		CacheSlowQueries: ko.Bool("app.cache_slow_queries"),
-	}
-
-	return renderPaginated(c, "admin-lists", data, data.Page, len(lists))
-}
-
-// ViewNewList renders the new list page.
-func (a *App) ViewNewList(c *echo.Context) error {
-	data := listView{
-		adminView: newAdminView(c, fmt.Sprintf("%s / %s", a.i18n.T("lists.newList"), a.i18n.T("globals.terms.lists")), "", "lists.all"),
-		IsNew:     true,
-	}
-
-	return c.Render(http.StatusOK, "admin-list", data)
-}
-
-// ViewList renders the list overview and editor.
-func (a *App) ViewList(c *echo.Context) error {
-	user := auth.GetUser(c)
-
-	// Check if the user has access to the list.
-	id := getID(c)
-	if err := user.HasListPerm(auth.PermTypeGet, id); err != nil {
-		return echo.NewHTTPError(http.StatusForbidden, a.i18n.Ts("globals.messages.permissionDenied", "name", "lists"))
-	}
-
-	list, err := a.core.GetList(id, "")
-	if err != nil {
-		return err
-	}
-
-	tab := "list"
-	if strings.HasSuffix(c.Path(), "/edit") {
-		tab = "edit"
-	}
-
-	data := listView{
-		adminView: newAdminView(c, list.Name+" / "+a.i18n.T("globals.terms.lists"), "", "lists.all"),
-		List:      list,
-		Tab:       tab,
-	}
-
-	if tab == "list" {
-		data.CanViewCampaignCharts = data.Can(auth.PermCampaignsGet, auth.PermCampaignsGetAll) && data.Can(auth.PermCampaignsGetAnalytics)
-		data.CacheSlowQueries = ko.Bool("app.cache_slow_queries")
-		data.Charts, err = a.core.GetListCharts(id, data.CanViewCampaignCharts)
-		if err != nil {
-			return err
-		}
-	}
-
-	if tab == "list" && data.Can(auth.PermCampaignsGet, auth.PermCampaignsGetAll) {
-		data.Campaigns, data.Page, err = a.getViewCampaigns(c, id)
-		if err != nil {
-			return err
-		}
-	}
-
-	return renderPaginated(c, "admin-list", data, data.Page, len(data.Campaigns))
-}
-
-// ViewForms renders the HTML view for the public subscription form generator.
-func (a *App) ViewForms(c *echo.Context) error {
-	user := auth.GetUser(c)
-	hasAllPerm, permittedIDs := user.GetPermittedLists(auth.PermTypeGet)
-	lists, err := a.core.GetLists(models.ListTypePublic, models.ListStatusActive, hasAllPerm, permittedIDs)
-	if err != nil {
-		return err
-	}
-
-	out := make([]publicListForm, 0, len(lists))
-	for _, l := range lists {
-		out = append(out, publicListForm{
-			UUID:        l.UUID,
-			Name:        l.Name,
-			Description: l.Description,
-		})
-	}
-
-	data := struct {
-		adminView
-		PublicLists []publicListForm
-	}{
-		adminView:   newAdminView(c, a.i18n.T("globals.terms.forms"), "", "lists.forms"),
-		PublicLists: out,
-	}
-
-	return c.Render(http.StatusOK, "admin-forms", data)
 }
 
 // GetList retrieves a single list by id.
