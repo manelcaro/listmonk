@@ -92,8 +92,10 @@ export function ContentTab({
         disabled={!editable}
       />
     );
-  } else if (visual && !editable) {
+  } else if (visual && !editable && !form.body_source) {
     editor = <HtmlFrame html={form.body} title="Content" />;
+  } else if (visual && !editable) {
+    editor = <EmailBuilder key={builderKey} initialSource={form.body_source} readOnly />;
   } else if (visual) {
     editor = (
       <EmailBuilder

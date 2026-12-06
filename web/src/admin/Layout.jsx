@@ -114,7 +114,7 @@ function Banners() {
 
 function Shell() {
   const session = useSession();
-  useAdminAppearance(Boolean(session.profile));
+  useAdminAppearance(session.config);
   if (session.loading) return <p className="muted" style={{ padding: '2rem' }}>Loading.</p>;
   if (session.error) return <p className="notice error" style={{ margin: '2rem' }}>{session.error}</p>;
   if (!session.profile) return null;

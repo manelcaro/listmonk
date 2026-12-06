@@ -82,6 +82,7 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.GET("/api/subscribers", pm(a.QuerySubscribers, auth.PermSubscribersGetAll, auth.PermSubscribersGet))
 		g.GET("/api/subscribers/:id", pm(hasID(a.GetSubscriber), auth.PermSubscribersGetAll, auth.PermSubscribersGet))
 		g.GET("/api/subscribers/:id/activity", pm(hasID(a.GetSubscriberActivity), auth.PermSubscribersGetAll, auth.PermSubscribersGet))
+		g.GET("/api/subscribers/:id/charts", pm(hasID(a.GetSubscriberCharts), auth.PermSubscribersGetAll, auth.PermSubscribersGet))
 		g.DELETE("/api/subscribers/:id/activity/:type", pm(hasID(a.DeleteSubscriberActivity), auth.PermSubscribersManage))
 		g.GET("/api/subscribers/:id/export", pm(hasID(a.ExportSubscriberData), auth.PermSubscribersGetAll, auth.PermSubscribersGet))
 		g.GET("/api/subscribers/:id/bounces", pm(hasID(a.GetSubscriberBounces), auth.PermBouncesGet))
@@ -423,4 +424,3 @@ func renderSandboxedHTML(c *echo.Context, body string) error {
 	c.Response().Header().Set("X-Content-Type-Options", "nosniff")
 	return c.HTML(http.StatusOK, body)
 }
-

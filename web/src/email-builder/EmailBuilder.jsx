@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { ScopedCssBaseline, ThemeProvider } from '@mui/material';
 import App, { DEFAULT_SOURCE } from './App';
 import theme from './theme';
-import { resetDocument, subscribeDocument } from './documents/editor/EditorContext';
+import { resetDocument, setReadOnly, subscribeDocument } from './documents/editor/EditorContext';
 import { renderHtmlWithMeta } from './utils';
 
 function parseSource(source) {
@@ -27,8 +27,11 @@ export function renderBuilderHtml(source) {
 
 // The visual editor. It reads initialSource once (the stored body_source) and calls
 // onChange(source, body) with the JSON document and its rendered HTML on every edit.
+// readOnly shows the preview, HTML and JSON tabs only and never calls onChange.
 // Change the React key to load another document.
-const EmailBuilder = forwardRef(function EmailBuilder({ initialSource, onChange, onSelectMedia, height = '75vh' }, ref) {
+const EmailBuilder = forwardRef(function EmailBuilder({
+  initialSource, onChange, onSelectMedia, readOnly = false, height = '75vh',
+}, ref) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onSelectMediaRef = useRef(onSelectMedia);
@@ -37,13 +40,15 @@ const EmailBuilder = forwardRef(function EmailBuilder({ initialSource, onChange,
 
   useEffect(() => {
     resetDocument(parseSource(initialSource));
+    setReadOnly(readOnly);
     setReady(true);
+    if (readOnly) return () => setReadOnly(false);
     const unsubscribe = subscribeDocument((doc) => {
       const body = fixTemplateQuotes(renderHtmlWithMeta(doc, { rootBlockId: 'root', outlook: Boolean(doc.root?.data?.outlook) }));
       onChangeRef.current?.(JSON.stringify(doc), body);
     });
     return unsubscribe;
-    // initialSource is read on mount only.
+    // initialSource and readOnly are read on mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

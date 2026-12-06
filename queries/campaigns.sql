@@ -81,6 +81,9 @@ WHERE ($1 = 0 OR id = $1)
             SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = c.id AND list_id = ANY($7::INT[])
         )
     )
+    AND ($10 = 0 OR EXISTS (
+        SELECT 1 FROM listmonk.lm_campaign_lists WHERE campaign_id = c.id AND list_id = $10
+    ))
 ORDER BY %order% OFFSET $8 LIMIT (CASE WHEN $9 < 1 THEN NULL ELSE $9 END);
 
 -- name: get-campaign

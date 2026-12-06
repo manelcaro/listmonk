@@ -8,6 +8,7 @@ import EditorBlock from '../../documents/editor/EditorBlock';
 import {
   setSelectedScreenSize,
   useDocument,
+  useReadOnly,
   useSelectedMainTab,
   useSelectedScreenSize,
 } from '../../documents/editor/EditorContext';
@@ -21,7 +22,9 @@ import MainTabsGroup from './MainTabsGroup';
 
 export default function TemplatePanel() {
   const document = useDocument();
-  const selectedMainTab = useSelectedMainTab();
+  const readOnly = useReadOnly();
+  const tab = useSelectedMainTab();
+  const selectedMainTab = readOnly && tab === 'editor' ? 'preview' : tab;
   const selectedScreenSize = useSelectedScreenSize();
 
   let mainBoxSx: SxProps = {
@@ -91,7 +94,7 @@ export default function TemplatePanel() {
           </Stack>
           <Stack direction="row" spacing={2}>
             <DownloadJson />
-            <ImportJson />
+            {!readOnly ? <ImportJson /> : null}
             <ToggleButtonGroup value={selectedScreenSize} exclusive size="small" onChange={handleScreenSizeChange}>
               <ToggleButton value="desktop">
                 <Tooltip title="Desktop view">
@@ -106,7 +109,7 @@ export default function TemplatePanel() {
             </ToggleButtonGroup>
           </Stack>
         </Stack>
-        <ToggleInspectorPanelButton />
+        {!readOnly ? <ToggleInspectorPanelButton /> : null}
       </Stack>
       <Box sx={{ height: 'calc(100vh - 49px)', overflow: 'auto', minWidth: 370 }}>{renderMainPanel()}</Box>
     </>

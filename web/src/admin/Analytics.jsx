@@ -6,7 +6,7 @@ import {
 } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import {
-  COLORS, LineChart, LinksTable, groupPoints, isoDaysAgo, nowISO, num, parseTime, sumPoints,
+  COLORS, DonutChart, LineChart, LinksTable, groupPoints, isoDaysAgo, nowISO, num, parseTime, sumPoints,
 } from './lists/charts.jsx';
 
 const ACTIVITY_PER_PAGE = 20;
@@ -222,6 +222,12 @@ function ChartBox({
 
   const total = (rows || []).reduce((a, r) => a + (Number(r.count) || 0), 0);
   const extraTotal = (extraRows || []).reduce((a, r) => a + (Number(r.count) || 0), 0);
+  const slices = items.map((it, n) => {
+    const value = sumPoints(series[n].points);
+    return {
+      label: series[n].label, color: series[n].color, value, note: formatCount(value, sentPct ? it.sent : 0),
+    };
+  });
 
   return (
     <div className="box">
@@ -230,9 +236,12 @@ function ChartBox({
         {total > 0 ? <span className="muted">({num(total)})</span> : null}
       </div>
       <Notice error={error} />
-      {!error && (total > 0 || extraTotal > 0)
-        ? <LineChart series={series} interval={interval} />
-        : !error ? <p className="muted">No data for this period.</p> : null}
+      {!error && (total > 0 || extraTotal > 0) ? (
+        <div className="chart-with-donut">
+          <LineChart series={series} interval={interval} />
+          <DonutChart slices={slices} />
+        </div>
+      ) : !error ? <p className="muted">No data for this period.</p> : null}
     </div>
   );
 }

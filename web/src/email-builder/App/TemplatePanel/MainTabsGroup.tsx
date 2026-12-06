@@ -3,10 +3,12 @@ import React from 'react';
 import { CodeOutlined, DataObjectOutlined, EditOutlined, PreviewOutlined } from '@mui/icons-material';
 import { Tab, Tabs, Tooltip } from '@mui/material';
 
-import { setSelectedMainTab, useSelectedMainTab } from '../../documents/editor/EditorContext';
+import { setSelectedMainTab, useReadOnly, useSelectedMainTab } from '../../documents/editor/EditorContext';
 
 export default function MainTabsGroup() {
-  const selectedMainTab = useSelectedMainTab();
+  const readOnly = useReadOnly();
+  const tab = useSelectedMainTab();
+  const selectedMainTab = readOnly && tab === 'editor' ? 'preview' : tab;
   const handleChange = (_: unknown, v: unknown) => {
     switch (v) {
       case 'json':
@@ -22,14 +24,16 @@ export default function MainTabsGroup() {
 
   return (
     <Tabs value={selectedMainTab} onChange={handleChange}>
-      <Tab
-        value="editor"
-        label={
-          <Tooltip title="Edit">
-            <EditOutlined fontSize="small" />
-          </Tooltip>
-        }
-      />
+      {!readOnly ? (
+        <Tab
+          value="editor"
+          label={
+            <Tooltip title="Edit">
+              <EditOutlined fontSize="small" />
+            </Tooltip>
+          }
+        />
+      ) : null}
       <Tab
         value="preview"
         label={

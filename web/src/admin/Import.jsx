@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, asRows } from '../api.js';
 import { Check, Field, Notice, PageHead, Tag, confirmAction, useAction, useLoad, useToast } from '../ui.jsx';
+import { LogLines } from './LogLines.jsx';
 import { useSession } from './session.jsx';
 import { LISTS_PATH, ListPicker } from './subscribers/common.jsx';
 
@@ -251,7 +252,7 @@ function ImportStatus({ status, logs, onStatus }) {
       <p className="small muted">{status.imported || 0} of {status.total || 0} records imported ({progress}%).</p>
       <progress value={progress} max="100" />
       <h3>Log</h3>
-      <pre ref={logRef} className="log import-log">{logs || 'No log lines yet.'}</pre>
+      <LogLines ref={logRef} className="import-log" lines={(logs || '').split('\n').filter(Boolean)} empty="No log lines yet." />
     </div>
   );
 }

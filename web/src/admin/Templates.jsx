@@ -362,7 +362,8 @@ export function TemplateEdit() {
                 onSelectMedia={() => setPicker({ onPick: (m) => builder.current?.insertMedia(m.url) })}
               />
             ) : null}
-            {visual && !canManage ? <HtmlFrame html={form.body} title="Content" /> : null}
+            {visual && !canManage && form.body_source ? <EmailBuilder key={builderKey} initialSource={form.body_source} readOnly /> : null}
+            {visual && !canManage && !form.body_source ? <HtmlFrame html={form.body} title="Content" /> : null}
             {!visual ? (
               <textarea
                 ref={code}

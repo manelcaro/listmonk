@@ -2,7 +2,7 @@ import { Stack, useTheme } from '@mui/material';
 import React from 'react';
 
 import { TEditorConfiguration } from '../documents/editor/core';
-import { setDocument, subscribeDocument, useInspectorDrawerOpen, useSamplesDrawerOpen } from '../documents/editor/EditorContext';
+import { setDocument, subscribeDocument, useInspectorDrawerOpen, useReadOnly, useSamplesDrawerOpen } from '../documents/editor/EditorContext';
 import { renderHtmlWithMeta } from '../utils';
 import InspectorDrawer, { INSPECTOR_DRAWER_WIDTH } from './InspectorDrawer';
 import TemplatePanel from './TemplatePanel';
@@ -32,7 +32,8 @@ export interface AppProps {
 }
 
 export default function App(props: AppProps) {
-  const inspectorDrawerOpen = useInspectorDrawerOpen();
+  const readOnly = useReadOnly();
+  const inspectorDrawerOpen = useInspectorDrawerOpen() && !readOnly;
   const samplesDrawerOpen = useSamplesDrawerOpen();
 
   const marginLeftTransition = useDrawerTransition('margin-left', samplesDrawerOpen);
@@ -55,7 +56,7 @@ export default function App(props: AppProps) {
 
   return (
     <>
-      <InspectorDrawer />
+      {!readOnly ? <InspectorDrawer /> : null}
 
       <Stack
         sx={{

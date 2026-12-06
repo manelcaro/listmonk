@@ -28,6 +28,11 @@ type serverConfig struct {
 		DisableTracking    bool `json:"disable_tracking"`
 		IndividualTracking bool `json:"individual_tracking"`
 	} `json:"privacy"`
+	PublicArchive bool `json:"public_archive"`
+	Appearance    struct {
+		CustomCSS string `json:"custom_css"`
+		CustomJS  string `json:"custom_js"`
+	} `json:"appearance"`
 	MediaProvider string          `json:"media_provider"`
 	Messengers    []string        `json:"messengers"`
 	Langs         []i18nLang      `json:"langs"`
@@ -73,6 +78,10 @@ func (a *App) makeServerConfig() (serverConfig, error) {
 		out.PublicSubscription.CaptchaProvider = null.StringFrom(captcha.ProviderHCaptcha)
 		out.PublicSubscription.CaptchaKey = null.StringFrom(a.cfg.Security.Captcha.HCaptcha.Key)
 	}
+
+	out.PublicArchive = a.cfg.EnablePublicArchive
+	out.Appearance.CustomCSS = string(a.cfg.Appearance.AdminCSS)
+	out.Appearance.CustomJS = string(a.cfg.Appearance.AdminJS)
 
 	out.MediaProvider = a.cfg.MediaUpload.Provider
 

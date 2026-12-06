@@ -96,7 +96,7 @@ func (a *App) getDashboardCampaigns(c *echo.Context) (models.Campaigns, error) {
 	}
 
 	// Get scheduled campaigns to show on top of the dashboard.
-	camps, _, err := a.core.QueryCampaigns("", []string{models.CampaignStatusScheduled}, nil, "", models.FieldCreatedAt, models.OrderDesc, hasAllPerm, permittedLists, 0, dashboardCampaignCount)
+	camps, _, err := a.core.QueryCampaigns("", []string{models.CampaignStatusScheduled}, nil, "", 0, models.FieldCreatedAt, models.OrderDesc, hasAllPerm, permittedLists, 0, dashboardCampaignCount)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (a *App) getDashboardCampaigns(c *echo.Context) (models.Campaigns, error) {
 			models.CampaignStatusPaused,
 			models.CampaignStatusFinished,
 			models.CampaignStatusCancelled,
-		}, nil, "", models.FieldCreatedAt, models.OrderDesc, hasAllPerm, permittedLists, 0, rem)
+		}, nil, "", 0, models.FieldCreatedAt, models.OrderDesc, hasAllPerm, permittedLists, 0, rem)
 		if err != nil {
 			return nil, err
 		}

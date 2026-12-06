@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Field, Tabs } from '../../ui.jsx';
 import { useSession } from '../session.jsx';
 import { Area, Num, PASSWORD_HELP, Section, Select, Switch, Text, lines } from './common.jsx';
@@ -406,6 +406,9 @@ export function MediaTab({ ctx }) {
   );
 }
 
+// highlight.js loads with the appearance tab only.
+const CodeEditor = lazy(() => import('../../CodeEditor.jsx').then((m) => ({ default: m.CodeEditor })));
+
 export function AppearanceTab({ ctx }) {
   const [sub, setSub] = useState('admin');
   const prefix = `appearance.${sub}`;
@@ -415,24 +418,24 @@ export function AppearanceTab({ ctx }) {
       <p className="muted">
         {sub === 'admin' ? 'Custom CSS to apply to the admin UI.' : 'Custom CSS and JavaScript to apply to the public pages.'}
       </p>
-      <Section title="Custom CSS">
-        <textarea
-          className="code"
-          spellCheck={false}
-          aria-label="Custom CSS"
-          value={ctx.form[`${prefix}.custom_css`] || ''}
-          onChange={(e) => ctx.set(`${prefix}.custom_css`, e.target.value)}
-        />
-      </Section>
-      <Section title="Custom JavaScript">
-        <textarea
-          className="code"
-          spellCheck={false}
-          aria-label="Custom JavaScript"
-          value={ctx.form[`${prefix}.custom_js`] || ''}
-          onChange={(e) => ctx.set(`${prefix}.custom_js`, e.target.value)}
-        />
-      </Section>
+      <Suspense fallback={<p className="muted">Loading the code editor.</p>}>
+        <Section title="Custom CSS">
+          <CodeEditor
+            language="css"
+            aria-label="Custom CSS"
+            value={ctx.form[`${prefix}.custom_css`]}
+            onChange={(v) => ctx.set(`${prefix}.custom_css`, v)}
+          />
+        </Section>
+        <Section title="Custom JavaScript">
+          <CodeEditor
+            language="javascript"
+            aria-label="Custom JavaScript"
+            value={ctx.form[`${prefix}.custom_js`]}
+            onChange={(v) => ctx.set(`${prefix}.custom_js`, v)}
+          />
+        </Section>
+      </Suspense>
     </>
   );
 }

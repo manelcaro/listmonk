@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, asRows, download } from '../../api.js';
 import { Check, Field, Loading, Notice, PageHead, Table, Tabs, Tag, confirmAction, formatDate, useAction, useLoad, useToast } from '../../ui.jsx';
+import { COLORS, LineChart, toPoints } from '../lists/charts.jsx';
 import { useSession } from '../session.jsx';
 import { BounceMetaModal, LISTS_PATH, ListPicker, ManageListsModal, StatusTag, parseLists } from './common.jsx';
 
@@ -348,6 +349,9 @@ function BouncesTab({ id, canManage }) {
 function ActivityTab({ id, canManage }) {
   const toast = useToast();
   const state = useLoad(`/api/subscribers/${id}/activity`);
+  const charts = useLoad(`/api/subscribers/${id}/charts`);
+  const viewSeries = useMemo(() => [{ label: 'Views', color: COLORS[0], points: toPoints(charts.data?.campaign_views, 'date') }], [charts.data]);
+  const clickSeries = useMemo(() => [{ label: 'Clicks', color: COLORS[2], points: toPoints(charts.data?.link_clicks, 'date') }], [charts.data]);
   const views = parseLists(state.data?.campaign_views);
   const clicks = parseLists(state.data?.link_clicks);
   const { busy, error, run } = useAction();
@@ -360,6 +364,7 @@ function ActivityTab({ id, canManage }) {
       await api(`/api/subscribers/${id}/activity/${type}`, { method: 'DELETE' });
       toast(`The ${label} are deleted.`);
       state.reload();
+      charts.reload();
     });
   };
 
@@ -381,6 +386,20 @@ function ActivityTab({ id, canManage }) {
             <div className="box"><div className="muted small">Views</div><div className="stat">{totalViews}</div></div>
             <div className="box"><div className="muted small">Clicks</div><div className="stat">{totalClicks}</div></div>
           </div>
+
+          <Notice error={charts.error} />
+          {charts.data ? (
+            <div className="grid two" style={{ margin: '1rem 0' }}>
+              <div className="box">
+                <h3 style={{ marginTop: 0 }}>Views <span className="muted small">(last 12 months, weekly)</span></h3>
+                <LineChart series={viewSeries} interval="week" legend={false} />
+              </div>
+              <div className="box">
+                <h3 style={{ marginTop: 0 }}>Clicks <span className="muted small">(last 12 months, weekly)</span></h3>
+                <LineChart series={clickSeries} interval="week" legend={false} />
+              </div>
+            </div>
+          ) : null}
 
           <div className="row">
             <h2>Campaign views</h2>

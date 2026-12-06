@@ -1,17 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Loading, PageHead, useLoad } from '../ui.jsx';
-import './settings.css';
+import { LogLines } from './LogLines.jsx';
 
 const POLL_INTERVAL = 10000;
-
-// 2021/05/01 00:00:00.000000 init.go:99: reading config: config.toml
-const reLine = /^([0-9\s:/]+\.[0-9]{6}) (.+?\.go:[0-9]+|\*):\s(.+)$/;
-
-function splitLine(l) {
-  const m = reLine.exec(l);
-  if (!m) return { ts: '', file: '', message: l };
-  return { ts: m[1], file: m[2], message: m[3] };
-}
 
 export function Logs() {
   const state = useLoad('/api/logs');
@@ -33,8 +24,7 @@ export function Logs() {
   const q = filter.trim().toLowerCase();
   const lines = (Array.isArray(state.data) ? state.data : [])
     .filter(Boolean)
-    .filter((l) => !q || l.toLowerCase().includes(q))
-    .map(splitLine);
+    .filter((l) => !q || l.toLowerCase().includes(q));
 
   return (
     <>
@@ -50,17 +40,7 @@ export function Logs() {
         <span className="muted small">{lines.length} lines</span>
       </div>
       <Loading state={state} />
-      {state.data ? (
-        <div className="log" ref={box}>
-          {lines.length ? lines.map((l, i) => (
-            <div key={i} className={`line${/error/i.test(l.message) ? ' error' : ''}`}>
-              {l.ts ? <span className="ts">{l.ts} </span> : null}
-              {l.file && l.file !== '*' ? <span className="file">{l.file}: </span> : null}
-              <span>{l.message}</span>
-            </div>
-          )) : <span className="muted">No log lines.</span>}
-        </div>
-      ) : null}
+      {state.data ? <LogLines ref={box} lines={lines} /> : null}
     </>
   );
 }

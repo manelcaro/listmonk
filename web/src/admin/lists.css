@@ -16,6 +16,14 @@
 .swatch.dashed { background: transparent !important; border-top: 2px dashed; height: 0; border-radius: 0; width: 14px; }
 .chart-box-head { display: flex; align-items: baseline; gap: 0.5rem; }
 .chart-box-head h3 { margin: 0; }
+.chart-with-donut { display: grid; grid-template-columns: 1fr 180px; gap: 1rem; align-items: center; }
+@media (max-width: 800px) { .chart-with-donut { grid-template-columns: 1fr; } }
+.donut { text-align: center; }
+.donut svg { width: 100%; max-width: 180px; height: auto; }
+.donut circle { transition: stroke-width 0.1s; cursor: default; }
+.donut .donut-value { font-size: 13px; font-weight: 600; fill: var(--fg); }
+.donut .donut-label { font-size: 10px; fill: var(--muted); }
+.donut-name { font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
 .link-url { overflow-wrap: anywhere; max-width: 36rem; }
 .link-bar-col { width: 30%; }
 .link-bar { display: block; height: 8px; background: var(--primary); border-radius: 4px; min-width: 2px; margin-top: 0.45rem; }

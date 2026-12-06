@@ -194,6 +194,51 @@ export function LineChart({ series, interval = 'day', height = 220, legend = tru
   );
 }
 
+// Share of each item in a total. slices: [{label, value, color, note}].
+export function DonutChart({ slices }) {
+  const [hover, setHover] = useState(null);
+  const total = slices.reduce((a, s) => a + (s.value || 0), 0);
+  if (!total) return null;
+
+  const R = 50;
+  const W = 18;
+  const C = 2 * Math.PI * R;
+  let offset = 0;
+  const arcs = slices.map((s, i) => {
+    const len = ((s.value || 0) / total) * C;
+    const arc = { ...s, i, len, offset };
+    offset += len;
+    return arc;
+  });
+  const active = hover !== null ? slices[hover] : null;
+
+  return (
+    <div className="donut">
+      <svg viewBox="0 0 140 140" role="img" aria-label={slices.map((s) => `${s.label}: ${s.note ?? num(s.value)}`).join(', ')} onMouseLeave={() => setHover(null)}>
+        <g transform="rotate(-90 70 70)">
+          {arcs.map((a) => (a.len > 0 ? (
+            <circle
+              key={a.i}
+              cx="70"
+              cy="70"
+              r={R}
+              fill="none"
+              stroke={a.color || COLORS[a.i % COLORS.length]}
+              strokeWidth={hover === a.i ? W + 6 : W}
+              strokeDasharray={`${a.len} ${C - a.len}`}
+              strokeDashoffset={-a.offset}
+              onMouseEnter={() => setHover(a.i)}
+            />
+          ) : null))}
+        </g>
+        <text x="70" y="68" textAnchor="middle" className="donut-value">{active ? (active.note ?? num(active.value)) : num(total)}</text>
+        <text x="70" y="84" textAnchor="middle" className="donut-label">{active ? `${(((active.value || 0) / total) * 100).toFixed(1)}% of total` : 'Total'}</text>
+      </svg>
+      {active ? <div className="donut-name">{active.label}</div> : null}
+    </div>
+  );
+}
+
 // Link click counts as a table with a proportional bar.
 export function LinksTable({ links }) {
   const rows = links || [];

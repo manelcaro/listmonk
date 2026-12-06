@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, asRows } from '../api.js';
 import { Loading, Notice, PageHead, Tabs, useLoad, useToast } from '../ui.jsx';
@@ -126,6 +126,50 @@ function toPayload(form) {
   return d;
 }
 
+const BLOCKS = '.field, .switch-field';
+
+function blockText(el) {
+  const parts = [
+    el.querySelector(':scope > span, :scope > .check-field > span')?.textContent,
+    el.querySelector(':scope > small')?.textContent,
+    el.closest('.settings-box')?.querySelector(':scope > h3')?.textContent,
+    el.closest('.settings-panel')?.querySelector(':scope > h2')?.textContent,
+  ];
+  return parts.filter(Boolean).join(' ').toLowerCase();
+}
+
+// While searching, every tab is rendered. This hides the fields whose label, help, section or tab
+// do not contain all the terms, and the sections and tabs left without a visible field.
+// Returns the number of matching fields.
+function useSettingsSearch(ref, terms, form) {
+  const [count, setCount] = useState(0);
+  const key = terms.join(' ');
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root || !terms.length) {
+      setCount(0);
+      return;
+    }
+    let n = 0;
+    root.querySelectorAll(BLOCKS).forEach((el) => {
+      const ok = terms.every((t) => blockText(el).includes(t));
+      el.classList.toggle('search-hide', !ok);
+      if (ok) {
+        n += 1;
+        el.closest('details')?.setAttribute('open', '');
+      }
+    });
+    root.querySelectorAll('.settings-box, .settings-panel').forEach((el) => {
+      const visible = [...el.querySelectorAll(BLOCKS)].some((b) => !b.classList.contains('search-hide'));
+      el.classList.toggle('search-hide', !visible);
+    });
+    setCount(n);
+    // form is a dependency because a change can render new fields.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ref, key, form]);
+  return count;
+}
+
 export function Settings() {
   const { tab: tabParam } = useParams();
   const tab = TABS.some((t) => t.id === tabParam) ? tabParam : 'general';
@@ -142,6 +186,11 @@ export function Settings() {
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const panelsRef = useRef(null);
+  const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const searching = terms.length > 0;
+  const matches = useSettingsSearch(panelsRef, terms, form);
 
   useEffect(() => {
     if (state.data) setForm(toForm(state.data));
@@ -188,8 +237,8 @@ export function Settings() {
     reloadSession();
   }
 
-  const body = () => {
-    switch (tab) {
+  const body = (id) => {
+    switch (id) {
       case 'performance': return <PerformanceTab ctx={ctx} />;
       case 'privacy': return <PrivacyTab ctx={ctx} />;
       case 'security': return <SecurityTab ctx={ctx} userRoles={roleOpts(userRoles.data)} listRoles={roleOpts(listRoles.data)} />;
@@ -214,9 +263,26 @@ export function Settings() {
       {!canManage && form ? <Notice>You can view the settings. Saving them needs the settings:manage permission.</Notice> : null}
       {form ? (
         <>
-          <Tabs tabs={TABS} active={tab} onChange={(id) => navigate(`/admin/settings/${id}`)} />
-          <fieldset className="plain-fieldset" disabled={!canManage || Boolean(busy)}>
-            {body()}
+          <div className="toolbar settings-search">
+            <input
+              type="search"
+              placeholder="Search settings"
+              aria-label="Search settings"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {searching ? <span className="muted small">{matches ? `${matches} matching settings` : 'No settings match.'}</span> : null}
+          </div>
+          {!searching ? <Tabs tabs={TABS} active={tab} onChange={(id) => navigate(`/admin/settings/${id}`)} /> : null}
+          <fieldset ref={panelsRef} className="plain-fieldset" disabled={!canManage || Boolean(busy)}>
+            {searching ? TABS.map((t) => (
+              <div key={t.id} className="settings-panel">
+                <h2>
+                  <button type="button" className="link" onClick={() => { setSearch(''); navigate(`/admin/settings/${t.id}`); }}>{t.label}</button>
+                </h2>
+                {body(t.id)}
+              </div>
+            )) : body(tab)}
           </fieldset>
         </>
       ) : null}

@@ -129,6 +129,7 @@ export function Bounces() {
             <Link to={`/admin/subscribers/${b.subscriber_id}`} className={`sub-email${b.subscriber_status === 'blocklisted' ? ' struck' : ''}`}>{b.email}</Link>
           ) : <span className="sub-email">{b.email}</span>}
           {b.subscriber_status && b.subscriber_status !== 'enabled' ? <> <StatusTag status={b.subscriber_status} /></> : null}
+          {b.subscriber_name ? <div className="muted small">{b.subscriber_name}</div> : null}
         </>
       ),
     },

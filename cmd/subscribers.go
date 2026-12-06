@@ -214,6 +214,24 @@ func (a *App) GetSubscriberActivity(c *echo.Context) error {
 	return c.JSON(http.StatusOK, okResp{out})
 }
 
+// GetSubscriberCharts returns the subscriber's weekly views and clicks for the last 12 months.
+func (a *App) GetSubscriberCharts(c *echo.Context) error {
+	user := auth.GetUser(c)
+
+	id := getID(c)
+	if err := a.hasSubPerm(user, auth.PermTypeGet|auth.PermTypeManage, []int{id}, false); err != nil {
+		return err
+	}
+
+	allLists, listIDs := user.GetPermittedLists(auth.PermTypeGet | auth.PermTypeManage)
+	out, err := a.core.GetSubscriberCharts(id, allLists, listIDs)
+	if err != nil {
+		return err
+	}
+
+	return c.JSON(http.StatusOK, okResp{out})
+}
+
 // DeleteSubscriberActivity deletes a subscriber's campaign views or link clicks.
 func (a *App) DeleteSubscriberActivity(c *echo.Context) error {
 	id := getID(c)

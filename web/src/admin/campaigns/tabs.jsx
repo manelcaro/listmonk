@@ -1,8 +1,12 @@
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../api.js';
+import { api, qs } from '../../api.js';
 import {
-  Check, Field, Notice, Tag, confirmAction, formatDate, useAction, useToast,
+  Check, Field, Notice, Tag, confirmAction, formatDate, useAction, useLoad, useToast,
 } from '../../ui.jsx';
+import {
+  COLORS, LineChart, LinksTable, isoDaysAgo, nowISO, toPoints,
+} from '../lists/charts.jsx';
 import { useSession } from '../session.jsx';
 import { StatusTag, copyText, fileExt } from './shared.jsx';
 import { templatesOf } from './form.jsx';
@@ -77,8 +81,45 @@ export function OverviewTab({ camp, live }) {
         {counter('Clicks', camp.clicks, analytics ? `/admin/campaigns/analytics?id=${camp.id}` : null)}
         {counter('Bounces', camp.bounces, can('bounces:get') ? `/admin/subscribers/bounces?campaign_id=${camp.id}` : null)}
       </div>
+      {analytics ? <CampaignCharts camp={camp} /> : null}
       {analytics ? <p><Link to={`/admin/campaigns/analytics?id=${camp.id}`}>Open the analytics of this campaign</Link></p> : null}
     </>
+  );
+}
+
+// Views, clicks and links of the last 90 days. Campaigns last updated more than four weeks ago
+// use a weekly interval.
+function CampaignCharts({ camp }) {
+  const [range] = useState(() => ({ from: isoDaysAgo(90), to: nowISO() }));
+  const old = camp.updated_at && new Date(camp.updated_at).getTime() < Date.now() - 28 * 86400e3;
+  const interval = old ? 'week' : 'day';
+  const base = { id: camp.id, from: range.from, to: range.to };
+  const views = useLoad(`/api/campaigns/analytics/views${qs({ ...base, interval })}`);
+  const clicks = useLoad(`/api/campaigns/analytics/clicks${qs({ ...base, interval })}`);
+  const links = useLoad(`/api/campaigns/analytics/links${qs(base)}`);
+  const viewSeries = useMemo(() => [{ label: 'Views', color: COLORS[0], points: toPoints(views.data) }], [views.data]);
+  const clickSeries = useMemo(() => [{ label: 'Clicks', color: COLORS[2], points: toPoints(clicks.data) }], [clicks.data]);
+
+  const chart = (title, state, series) => (
+    <div className="box">
+      <h3 style={{ marginTop: 0 }}>{title} <span className="muted small">(last 90 days)</span></h3>
+      <Notice error={state.error} />
+      {state.loading ? <p className="muted">Loading.</p> : !state.error ? <LineChart series={series} interval={interval} legend={false} /> : null}
+    </div>
+  );
+
+  return (
+    <div className="stack" style={{ marginTop: '1rem' }}>
+      <div className="grid two">
+        {chart('Views', views, viewSeries)}
+        {chart('Clicks', clicks, clickSeries)}
+      </div>
+      <div className="box">
+        <h3 style={{ marginTop: 0 }}>Links</h3>
+        <Notice error={links.error} />
+        {links.loading ? <p className="muted">Loading.</p> : !links.error ? <LinksTable links={links.data} /> : null}
+      </div>
+    </div>
   );
 }
 

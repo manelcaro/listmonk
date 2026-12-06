@@ -15,6 +15,9 @@ type TValue = {
 
   inspectorDrawerOpen: boolean;
   samplesDrawerOpen: boolean;
+
+  // Read-only shows the preview, HTML and JSON tabs without the editor or the inspector.
+  readOnly: boolean;
 };
 
 const editorStateStore = create(subscribeWithSelector<TValue>(() => ({
@@ -26,7 +29,23 @@ const editorStateStore = create(subscribeWithSelector<TValue>(() => ({
 
   inspectorDrawerOpen: true,
   samplesDrawerOpen: true,
+
+  readOnly: false,
 })));
+
+export function useReadOnly() {
+  return editorStateStore((s) => s.readOnly);
+}
+
+// Called when the builder mounts. An editable builder opens on the editor tab, a read-only one
+// on the preview.
+export function setReadOnly(readOnly: boolean) {
+  return editorStateStore.setState({
+    readOnly,
+    selectedBlockId: null,
+    selectedMainTab: readOnly ? 'preview' : 'editor',
+  });
+}
 
 export function useDocument() {
   return editorStateStore((s) => s.document);

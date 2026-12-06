@@ -1,4 +1,8 @@
 .plain-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-search input { max-width: 24rem; }
+.settings-panel > h2 { margin: 1.25rem 0 0.5rem; font-size: 1.05rem; }
+.settings-panel > h2 button.link { font-size: inherit; font-weight: 600; }
+.search-hide { display: none !important; }
 .settings-box { margin-bottom: 1rem; }
 .settings-box > h3:first-child { margin-top: 0; }
 .settings-sub { margin: 0.75rem 0; background: #fafbfc; }

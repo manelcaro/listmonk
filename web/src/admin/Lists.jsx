@@ -12,6 +12,7 @@ import {
 import {
   SubBreakdown, TypeTags, copyText, createOptinCampaign, normalizeTags,
 } from './lists/common.jsx';
+import { StatusTag } from './campaigns/shared.jsx';
 
 export { ListForms } from './lists/ListForms.jsx';
 
@@ -413,6 +414,34 @@ function ListCharts({ list }) {
   );
 }
 
+function ListCampaigns({ listID }) {
+  const [page, setPage] = useState(1);
+  const state = useLoad(`/api/campaigns${qs({
+    list_id: listID, no_body: true, page, per_page: DEFAULT_PER_PAGE, order_by: 'created_at', order: 'desc',
+  })}`);
+  const rows = asRows(state.data);
+  const columns = [
+    { key: 'name', label: 'Name', render: (c) => <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link> },
+    { key: 'status', label: 'Status', render: (c) => <StatusTag status={c.status} /> },
+    { key: 'created_at', label: 'Created', render: (c) => formatDate(c.created_at) },
+    { key: 'sent', label: 'Sent', className: 'num', render: (c) => `${num(c.sent)} / ${num(c.to_send)}` },
+    { key: 'views', label: 'Views', className: 'num', render: (c) => num(c.views) },
+    { key: 'clicks', label: 'Clicks', className: 'num', render: (c) => num(c.clicks) },
+  ];
+  return (
+    <div className="box">
+      <h2 style={{ marginTop: 0 }}>Campaigns</h2>
+      <Loading state={state} />
+      {state.data ? (
+        <>
+          <Table rows={rows} columns={columns} empty="No campaigns were sent to this list." />
+          <Pager page={page} perPage={state.data.per_page} total={state.data.total} onPage={setPage} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export function ListView() {
   const { id } = useParams();
   const {
@@ -482,7 +511,7 @@ export function ListView() {
               {canCampaigns && l.optin === 'double' ? (
                 <button type="button" className="link" disabled={action.busy} onClick={optinCampaign}>Send opt-in campaign</button>
               ) : null}
-              {l.type === 'public' ? (
+              {l.type === 'public' && config?.public_archive ? (
                 <>
                   <a href={`${root}/archive/list/${l.uuid}`} target="_blank" rel="noopener noreferrer">Public archive</a>
                   <a href={`${root}/archive/list/${l.uuid}.xml`} target="_blank" rel="noopener noreferrer">
@@ -507,6 +536,7 @@ export function ListView() {
           </div>
 
           <ListCharts list={l} />
+          {can('campaigns:get', 'campaigns:get_all') ? <ListCampaigns listID={l.id} /> : null}
         </div>
       ) : null}
     </>

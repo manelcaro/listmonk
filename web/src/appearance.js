@@ -41,16 +41,10 @@ export function usePublicAppearance() {
   }, []);
 }
 
-// /api/settings needs the settings:get permission. Without it the admin has no custom appearance.
-export function useAdminAppearance(enabled) {
+// config is the /api/config response that the admin session loads.
+export function useAdminAppearance(config) {
   useEffect(() => {
-    if (!enabled) return;
-    if (applied.admin) {
-      applyAppearance('admin');
-      return;
-    }
-    api('/api/settings')
-      .then((s) => applyAppearance('admin', s?.['appearance.admin.custom_css'], s?.['appearance.admin.custom_js']))
-      .catch(() => {});
-  }, [enabled]);
+    if (!config) return;
+    applyAppearance('admin', config.appearance?.custom_css, config.appearance?.custom_js);
+  }, [config]);
 }
