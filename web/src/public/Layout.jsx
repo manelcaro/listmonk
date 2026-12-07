@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom';
-import { usePublicAppearance } from '../appearance.js';
+import { DEFAULT_LOGO, siteInfo, usePublicAppearance } from '../appearance.js';
 import { t } from '../i18n.js';
 
 export default function PublicLayout({ children, wide }) {
   usePublicAppearance();
+  const site = siteInfo();
   return (
     <div className="public">
       <header className="public-header">
-        <Link to="/"><img src="/public/static/logo.svg" alt="listmonk" className="logo" /></Link>
+        <Link to="/"><img src={site.logo_url || DEFAULT_LOGO} alt={site.site_name || 'listmonk'} className="logo" /></Link>
       </header>
       <main className={`card${wide ? ' wide' : ''}`}>{children}</main>
       <footer className="public-footer muted">

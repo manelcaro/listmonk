@@ -81,7 +81,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: #f7f9fb; paddin
 /* Public pages */
 .public { max-width: 680px; margin: 0 auto; padding: 1.5rem 1rem; }
 .public-header { text-align: center; margin-bottom: 1rem; }
-.public-header .logo { max-height: 48px; }
+.public-header .logo { max-height: 48px; max-width: 100%; }
 .public-footer { text-align: center; margin-top: 1.5rem; font-size: 0.85rem; }
 .card { background: var(--card); padding: 1.5rem; border: 1px solid var(--line); border-radius: 6px; }
 .public .card { max-width: none; }

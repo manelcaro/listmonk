@@ -287,12 +287,16 @@ func (a *App) RobotsTxt(c *echo.Context) error {
 	return c.Blob(http.StatusOK, "text/plain; charset=utf-8", b)
 }
 
-// GetPublicAppearance returns the custom CSS and JS that the admin settings set
-// for the public pages. The admin CSS and JS are read from /api/config.
+// GetPublicAppearance returns the site name, logo, and favicon, and the custom CSS
+// and JS that the admin settings set for the public pages. The admin CSS and JS
+// are read from /api/config.
 func (a *App) GetPublicAppearance(c *echo.Context) error {
 	return c.JSON(http.StatusOK, okResp{map[string]string{
-		"custom_css": string(a.cfg.Appearance.PublicCSS),
-		"custom_js":  string(a.cfg.Appearance.PublicJS),
+		"site_name":   a.cfg.SiteName,
+		"logo_url":    a.urlCfg.LogoURL,
+		"favicon_url": a.urlCfg.FaviconURL,
+		"custom_css":  string(a.cfg.Appearance.PublicCSS),
+		"custom_js":   string(a.cfg.Appearance.PublicJS),
 	}})
 }
 

@@ -1,6 +1,32 @@
 import { useEffect } from 'react';
 import { api } from './api.js';
 
+const DEFAULT_TITLE = 'listmonk';
+const DEFAULT_ICON = '/public/static/favicon.png';
+export const DEFAULT_LOGO = '/public/static/logo.svg';
+
+// The site name, logo, and favicon from Settings > General, and the public custom CSS and JS
+// from Settings > Appearance. They load once before the first render: changing them restarts the app.
+let site = {};
+
+export async function loadSite() {
+  try {
+    const data = await api('/api/public/appearance');
+    if (data && typeof data === 'object') site = data;
+  } catch {
+    // Without the settings, the pages use the listmonk name, logo, and icon.
+  }
+}
+
+export function siteInfo() {
+  return site;
+}
+
+function setIcon(href) {
+  const link = document.querySelector('link[rel="icon"]');
+  if (link) link.href = href;
+}
+
 // The custom CSS and JS from Settings > Appearance. A script runs once per page load,
 // so only the style is swapped when the user moves between the public pages and the admin.
 const applied = {};
@@ -29,15 +55,16 @@ export function applyAppearance(kind, css, js) {
   }
 }
 
+// The public and login pages use the site name and favicon. The admin keeps the listmonk ones.
 export function usePublicAppearance() {
   useEffect(() => {
-    if (applied.public) {
-      applyAppearance('public');
-      return;
-    }
-    api('/api/public/appearance')
-      .then((d) => applyAppearance('public', d?.custom_css, d?.custom_js))
-      .catch(() => {});
+    applyAppearance('public', site.custom_css, site.custom_js);
+    document.title = site.site_name || DEFAULT_TITLE;
+    setIcon(site.favicon_url || DEFAULT_ICON);
+    return () => {
+      document.title = DEFAULT_TITLE;
+      setIcon(DEFAULT_ICON);
+    };
   }, []);
 }
 
