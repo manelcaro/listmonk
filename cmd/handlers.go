@@ -288,7 +288,7 @@ func (a *App) RobotsTxt(c *echo.Context) error {
 }
 
 // GetPublicAppearance returns the custom CSS and JS that the admin settings set
-// for the public pages. The admin CSS and JS are read from /api/settings.
+// for the public pages. The admin CSS and JS are read from /api/config.
 func (a *App) GetPublicAppearance(c *echo.Context) error {
 	return c.JSON(http.StatusOK, okResp{map[string]string{
 		"custom_css": string(a.cfg.Appearance.PublicCSS),
