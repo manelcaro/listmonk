@@ -148,7 +148,7 @@ Here is a link for you to click that will be tracked.
 The above example uses an `if` condition to show one of two messages depending on the value of a subscriber attribute. Many such dynamic expressions are possible with Go templating expressions.
 
 ## System templates
-System templates are used for rendering public user-facing pages such as the subscription management page, and in automatically generated system e-mails such as the opt-in confirmation e-mail. These are bundled into listmonk but can be customized by copying the [static directory](https://github.com/knadh/listmonk/tree/master/static) locally, and passing its path to listmonk with the `./listmonk --static-dir=your/custom/path` flag.
+System templates are used in automatically generated system e-mails such as the opt-in confirmation e-mail. These are bundled into listmonk but can be customized by copying the [static directory](https://github.com/knadh/listmonk/tree/master/static) locally, and passing its path to listmonk with the `./listmonk --static-dir=your/custom/path` flag.
 
 You can fetch the static files with:<br>
 `mkdir -p /home/ubuntu/listmonk/static ; wget -O - https://github.com/knadh/listmonk/archive/master.tar.gz | tar xz -C /home/ubuntu/listmonk/static --strip=2 "listmonk-master/static"`
@@ -158,15 +158,9 @@ You can fetch the static files with:<br>
 
 ### Public pages
 
-| /static/public/        |                                                          |
-|------------------------|--------------------------------------------------------------------|
-| `index.html`             | Base template with the header and footer that all pages use.        |
-| `home.html`              | Landing page on the root domain with the login button.              |
-| `message.html`           | Generic success / failure message page.                             |
-| `optin.html`             | Opt-in confirmation page.                                           |
-| `subscription.html`      | Subscription management page with options for data export and wipe. |
-| `subscription-form.html` | List selection and subscription form page.                          |
+The public pages are part of the React frontend in `web/src/public/`: the landing page, the subscription form, the subscription management page with data export and wipe, the opt-in confirmation, and the archive. They are not Go templates, and `--static-dir` does not change them.
 
+Settings > General sets the site name, which is the title of the browser tab, the logo in the header, and the favicon. The texts come from the language file of `app.lang`.
 
 To edit the appearance of the public pages using CSS and Javascript, head to Settings > Appearance > Public:
 

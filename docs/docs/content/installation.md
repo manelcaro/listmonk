@@ -1,42 +1,32 @@
 # Installation
 
-listmonk is a simple binary application that requires a Postgres database instance to run. The binary can be downloaded and run manually, or it can be run as a container with Docker compose.
+listmonk has two parts, and both need a Postgres database with the listmonk schema:
+
+- `web`: Nginx with the React build of `web/`. It renders the admin panel, the login pages, and the public pages, and it forwards the API, tracking, RSS, and webhooks to Go. Its configuration is `web/nginx.conf`.
+- `app`: the Go binary. It answers JSON, composes and sends the messages. It has no HTML pages of its own.
+
+The Go binary does not install or upgrade the database. `install.py` in listmonk-deploy does: `create` on an empty database, `upgrade` on an installed one. listmonk-deploy also has `docker-compose.db.yml`, a blank Postgres in a container that it installs on its first start.
 
 ## Binary
-1. Download the [latest release](https://github.com/knadh/listmonk/releases) and extract the listmonk binary. `amd64` is the main one. It works for Intel and x86 CPUs.
+1. `make dist` builds the `listmonk` binary, with the SQL queries, the e-mail templates, and the language files embedded.
 1. `./listmonk --new-config` to generate config.toml. Edit the file.
-1. `./listmonk --install` to install the tables in the Postgres DB (⩾ 12).
-1. Run `./listmonk` and visit `http://localhost:9000` to create the Super Admin user and login.
-
-!!! Tip
-    To set the Super Admin username and password during installation, set the environment variables:
-    `LISTMONK_ADMIN_USER=myuser LISTMONK_ADMIN_PASSWORD=xxxxx ./listmonk --install`
-
-    To also create a Super Admin API user, for automation, add `LISTMONK_ADMIN_API_USER=myapiuser`. Its API token is written to stderr as `export LISTMONK_ADMIN_API_TOKEN="..."`.
+1. Run `./listmonk`. It listens on `app.address`.
+1. `cd web && npm ci && npm run build` builds the pages into `web/dist`. Serve that directory with Nginx and `web/nginx.conf`. Outside Docker, set `$go_app` to the address of the binary, for example `http://127.0.0.1:9000`, and remove the `resolver` line, which points to Docker's DNS.
+1. Visit Nginx. On an installed database without users, `/admin/login` asks for the first Super Admin user.
 
 
 ## Docker
 
-The latest image is available on DockerHub at `listmonk/listmonk:latest`
-
-The recommended method is to download the [docker-compose.yml](https://github.com/knadh/listmonk/blob/master/docker-compose.yml) file, customize it for your environment and then to simply run `docker compose up -d`.
+The [docker-compose.yml](https://github.com/knadh/listmonk/blob/master/docker-compose.yml) in the repository builds both images from the source and connects to an existing Postgres server. Nginx publishes port `9000`. The Go container publishes no port.
 
 ```shell
-# Download the compose file to the current directory.
-curl -LO https://github.com/knadh/listmonk/raw/master/docker-compose.yml
-
-# To run the latest v7 beta, edit the compose file and
-# change the image to: listmonk/listmonk:beta
-
-# Run the services in the background.
-docker compose up -d
+make dist
+LISTMONK_DB_HOST=db.example.com docker compose up -d --build
 ```
 
 Then, visit `http://localhost:9000` to create the Super Admin user and login.
 
-!!! Tip
-    To set the Super Admin username and password during setup, set the environment variables (only the first time):
-    `LISTMONK_ADMIN_USER=myuser LISTMONK_ADMIN_PASSWORD=xxxxx docker compose up -d`
+`app.root_url` in Settings > General must be the public address of Nginx, because the links in e-mails point there.
 
 
 ### Mounting a custom config.toml
@@ -51,7 +41,7 @@ address = "0.0.0.0:9000"
 
 # Database.
 [db]
-host = "listmonk_db" # Postgres container name in the compose file.
+host = "db.example.com" # The Postgres server.
 port = 5432
 user = "listmonk"
 password = "listmonk"
@@ -71,32 +61,20 @@ max_lifetime = "300s"
     - /path/on/your/host/config.toml:/listmonk/config.toml
 ```
 
-#### 3. Change the `--config ''` flags in the `command:` section to point to the path
+#### 3. Change the empty `--config` flag in the `command:` section to point to the path
 
 ```yaml
-command: [sh, -c, "./listmonk --install --idempotent --yes --config /listmonk/config.toml && ./listmonk --upgrade --yes --config /listmonk/config.toml && ./listmonk --config /listmonk/config.toml"]
+command: ["./listmonk", "--config", "/listmonk/config.toml"]
 ```
 
 -----------
 
-## Nightly
-
-!!! Warning
-    Nightly releases are untested and may have bugs. Use at your own risk. Always take a backup of your Postgres database before using a nightly release.
-
-A nightly build is automatically published with the latest changes merged to the repository. If you want to access the latest changes without waiting for versioned releases, you can obtain the nightly builds and follow the same instructions above.
-
-- **Docker**: `listmonk/listmonk:nightly` (use this as the image name in the docker-compose file)
-- **Binary**: [Download nightly release](https://github.com/knadh/listmonk/releases/nightly)
-
-
 ## Compiling from source
 
-To compile the latest unreleased version (`master` branch):
-
-1. Make sure `go` and `bun` are installed on your system.
+1. Make sure `go`, `node`, and `npm` are installed on your system.
 2. `git clone git@github.com:knadh/listmonk.git`
-3. `cd listmonk && make dist`. This will build the SSR admin frontend and generate the `listmonk` binary.
+3. `cd listmonk && make dist`. This generates the `listmonk` binary.
+4. `cd web && npm ci && npm run build`. This builds the React frontend into `web/dist`.
 
 
 ## Helm chart for Kubernetes

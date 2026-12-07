@@ -34,15 +34,12 @@ FORCE:
 $(BIN): FORCE $(SRC) go.mod go.sum $(SQL) permissions.json
 	CGO_ENABLED=0 go build -o ${BIN} -ldflags="-s -w -X 'main.buildString=${BUILDSTR}' -X 'main.versionString=${VERSION}'" ./cmd
 
-# Run the backend in dev mode. DEV_CONFIG is set by the dev container to use
-# its config and initialize a fresh DB.
+# Run the backend in dev mode. DEV_CONFIG is set by the dev container to use its config.
+# The database is installed by install.py in listmonk-deploy, not by this program.
 GO_RUN = CGO_ENABLED=0 go run -ldflags="-s -w -X 'main.buildString=${BUILDSTR}' -X 'main.versionString=${VERSION}'" ./cmd
 
 .PHONY: run
 run:
-ifneq ($(DEV_CONFIG),)
-	$(GO_RUN) --config="$(DEV_CONFIG)" --install --idempotent --yes
-endif
 	$(GO_RUN) $(if $(DEV_CONFIG),--config="$(DEV_CONFIG)")
 
 # Build the React frontend in web/. Nginx serves web/dist. The web image runs the

@@ -10,37 +10,35 @@ Visit [listmonk.app](https://listmonk.app) for more info. Check out the [**live 
 
 ## Installation
 
+listmonk runs as two parts:
+
+| Part | Contents |
+| --- | --- |
+| `web` | Nginx with the React build of `web/`: the admin panel, the login pages, and the public subscription and archive pages. It forwards the API, tracking, RSS, and webhooks to Go. Its configuration is [web/nginx.conf](web/nginx.conf) |
+| `app` | The Go program: JSON API, message composition, sending, tracking, RSS, webhooks, and OIDC. It has no HTML pages of its own |
+
+The Go program does not create or upgrade the database. `install.py` in listmonk-deploy does.
+
 ### Docker
 
-The latest image is available on DockerHub at [`listmonk/listmonk:latest`](https://hub.docker.com/r/listmonk/listmonk/tags?page=1&ordering=last_updated&name=latest).
-Download and use the sample [docker-compose.yml](https://github.com/knadh/listmonk/blob/master/docker-compose.yml).
-
+[docker-compose.yml](docker-compose.yml) builds both images from this source and connects to an existing PostgreSQL server.
 
 ```shell
-# Download the compose file to the current directory.
-curl -LO https://github.com/knadh/listmonk/raw/master/docker-compose.yml
-
-# Run the services in the background.
-docker compose up -d
+make dist
+LISTMONK_DB_HOST=db.example.com docker compose up -d --build
 ```
-Visit `http://localhost:9000`
 
-See [installation docs](https://listmonk.app/docs/installation)
-
-__________________
+Visit `http://localhost:9000`. On an installed database without users, `/admin/login` asks for the first super admin.
 
 ### Binary
-- Download the [latest release](https://github.com/knadh/listmonk/releases) and extract the listmonk binary.
-- `./listmonk --new-config` to generate config.toml. Edit it.
-- `./listmonk --install` to setup the Postgres DB (or `--upgrade` to upgrade an existing DB. Upgrades are idempotent and running them multiple times have no side effects).
-- Run `./listmonk` and visit `http://localhost:9000`
 
-See [installation docs](https://listmonk.app/docs/installation)
+`make dist` builds `listmonk`, a binary with the SQL queries, the e-mail templates, and the language files. It serves the JSON API on `app.address`. The pages are the build of `web/` (`cd web && npm ci && npm run build`), served by Nginx with `web/nginx.conf` in front of the binary.
+
 __________________
 
 
 ## Developers
-listmonk is free and open source software licensed under AGPLv3. If you are interested in contributing, refer to the [developer setup](https://listmonk.app/docs/developer-setup). The backend is written in Go and the frontend is Vue with Buefy for UI. 
+listmonk is free and open source software licensed under AGPLv3. If you are interested in contributing, refer to the [developer setup](docs/docs/content/developer-setup.md). The backend is written in Go. The frontend is React, built with Vite, in `web/`.
 
 
 ## License

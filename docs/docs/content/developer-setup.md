@@ -1,50 +1,45 @@
 # Developer setup
-The app is a Go backend that server-renders the admin UI (HTML templates with JS, built with [bun](https://bun.sh)). 
+The app has two parts:
+
+- The Go backend in `cmd/` and `internal/`. It answers JSON under `/api`, composes and sends the messages, and serves tracking, RSS, and webhooks.
+- The React frontend in `web/`, built with [Vite](https://vite.dev). It renders the admin panel, the login pages, and the public subscription and archive pages.
+
+In production, Nginx serves the React build and forwards the Go paths to the backend ([web/nginx.conf](https://github.com/knadh/listmonk/blob/master/web/nginx.conf)). In development, the Vite dev server forwards the same paths ([web/vite.config.js](https://github.com/knadh/listmonk/blob/master/web/vite.config.js)).
 
 
 ### Pre-requisites
 - `go`
-- `bun` (if you are working on the admin frontend)
-- Postgres database. If there is no local installation, the demo docker DB can be used for development (`docker compose up demo-db`)
+- `node` and `npm` (for the frontend in `web/`)
+- Postgres database with the listmonk schema. The Go program does not install or upgrade it: `install.py` in listmonk-deploy does. Its `docker-compose.db.yml` runs a blank database in a container and installs it.
 
 
 ### First time setup
 `git clone https://github.com/knadh/listmonk.git`. The project uses go.mod, so it's best to clone it outside the Go src path.
 
-1. Copy `config.toml.sample` as `config.toml` and add your config.
-2. Build the frontend and the binary: `make dist` (builds the SSR admin and the Go binary, embedding the assets). Once the binary is built, run `./listmonk --install` to run the DB setup. For subsequent dev runs, use `make run`.
+1. Copy `config.toml.sample` as `config.toml` and set the `[db]` connection.
+2. Start the backend with `make run`. It listens on `app.address`, `localhost:9000` by default.
+3. Start the frontend: `cd web && npm ci && npm run dev`. Open `http://localhost:5173/admin`. Vite forwards `/api` and the other Go paths to `127.0.0.1:9000`.
+4. Set `app.root_url` in Settings > General to `http://localhost:5173`. The links that Go writes in e-mails and redirects (opt-in, unsubscribe, password reset, e-mail verification, the subscription form) then open the React pages of the dev server.
+
+Changes to Go need a restart of `make run`. Vite reloads the frontend on every change.
 
 > [mailhog](https://github.com/mailhog/MailHog) is an excellent standalone mock SMTP server (with a UI) for testing and dev.
 
 
 ### Running the Docker dev environment
 
-- Run `make build-dev-docker` once to build the dev container which bundles Go, Postgres, Bun etc.
+- Run `make build-dev-docker` once to build the dev container which bundles Go, Node.js, npm, Postgres, and Mailhog.
 - Run `make run-dev-docker` to start it and enter its shell.
-- Inside the shell, run `make run` which builds static assets, initializes a fresh DB, and starts listmonk on `:9000`.
-- For subsequent changes, simply Ctrl-C and re-run `make run` for changes to Go and static files to be picked up.
-
+- The `db` service starts with an empty database. Install it once with `install.py create` from listmonk-deploy, copied or mounted into the container, and a config file whose `[db]` section has `host = "db"` and the `listmonk-dev` user, password, and database. The dev container has Python and the PostgreSQL client.
+- Inside the shell, run `make run` to start the backend on `:9000`.
+- In a second shell of the container, run `cd web && npm ci && npm run dev -- --host` to start the frontend on `:5173`.
 
 Run `make stop-dev-docker` to stop the container and `make rm-dev-docker` to completely remove it.
 
 ### Frontend tests
 
-listmonk maintains a Playwright suite in `tests/` for end-to-end testing the admin UI. It runs in the Docker dev environment that bundles all the necessary dependencies (Postgres, Mailhog, Bun etc.).
-
-#### Running
-
-Follow the steps described above to run and enter the Docker dev environment.
-
-Inside the dev container shell at `/app`:
-
-```sh
-make dist
-
-cd tests
-bun install
-bun playwright install --with-deps chromium
-bun run test
-```
+listmonk maintains a Playwright suite in `tests/` for end-to-end testing. It was written for the earlier server-rendered admin and does not match the React frontend yet.
 
 # Production build
-Run `make dist` to build the SSR admin frontend and the Go binary, embedding the static assets into a single self-contained binary, `listmonk`.
+- `make dist` builds the Go binary with the SQL queries, the e-mail templates, and the language files embedded, as a single file, `listmonk`.
+- `cd web && npm ci && npm run build` builds the frontend into `web/dist`. `web/Dockerfile` builds the same thing inside Docker and packs it with `web/nginx.conf` into an Nginx image.
