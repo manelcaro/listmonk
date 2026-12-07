@@ -5,7 +5,7 @@ listmonk has two parts, and both need a Postgres database with the listmonk sche
 - `web`: Nginx with the React build of `web/`. It renders the admin panel, the login pages, and the public pages, and it forwards the API, tracking, RSS, and webhooks to Go. Its configuration is `web/nginx.conf`.
 - `app`: the Go binary. It answers JSON, composes and sends the messages. It has no HTML pages of its own.
 
-The Go binary does not install or upgrade the database. `install.py` in listmonk-deploy does: `create` on an empty database, `upgrade` on an installed one. listmonk-deploy also has `docker-compose.db.yml`, a blank Postgres in a container that it installs on its first start.
+The Go binary does not install or upgrade the database. `install.py` in listmonk-deploy does: `create` on an empty database, `upgrade` on an installed one. listmonk-deploy also builds and publishes the two images and deploys them to a host over ssh. Its `deploy --blank-db` runs a blank Postgres in a container on that host and installs it.
 
 ## Binary
 1. `make dist` builds the `listmonk` binary, with the SQL queries, the e-mail templates, and the language files embedded.

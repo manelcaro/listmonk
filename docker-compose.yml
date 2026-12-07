@@ -4,7 +4,7 @@
 #   LISTMONK_DB_HOST=db.example.com docker compose up -d --build
 #
 # The database is created and upgraded by install.py in listmonk-deploy, not by this program.
-# listmonk-deploy also has docker-compose.db.yml, a blank PostgreSQL that it installs on first start.
+# Its deploy --blank-db runs a blank PostgreSQL in a container on the target and installs it.
 #
 # All LISTMONK_* env variables also support the LISTMONK_*_FILE pattern for loading secrets from files with Docker secrets and Podman
 # eg: LISTMONK_db__password -> LISTMONK_db__password_FILE=/path/to/file_with_value

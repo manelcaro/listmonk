@@ -10,7 +10,7 @@ In production, Nginx serves the React build and forwards the Go paths to the bac
 ### Pre-requisites
 - `go`
 - `node` and `npm` (for the frontend in `web/`)
-- Postgres database with the listmonk schema. The Go program does not install or upgrade it: `install.py` in listmonk-deploy does. Its `docker-compose.db.yml` runs a blank database in a container and installs it.
+- Postgres database with the listmonk schema. The Go program does not install or upgrade it: `install.py` in listmonk-deploy does. `install.py create --config <file>` installs an empty database, and `install.py deploy --blank-db --db create` runs a blank database in a container on a target host and installs it.
 
 
 ### First time setup
@@ -30,7 +30,7 @@ Changes to Go need a restart of `make run`. Vite reloads the frontend on every c
 
 - Run `make build-dev-docker` once to build the dev container which bundles Go, Node.js, npm, Postgres, and Mailhog.
 - Run `make run-dev-docker` to start it and enter its shell.
-- The `db` service starts with an empty database. Install it once with `install.py create` from listmonk-deploy, copied or mounted into the container, and a config file whose `[db]` section has `host = "db"` and the `listmonk-dev` user, password, and database. The dev container has Python and the PostgreSQL client.
+- The `db` service starts with an empty database. Install it once with `install.py create --config <file>` from a listmonk-deploy checkout mounted into the container. `install.py` needs Python 3.11 or newer and the PostgreSQL client. The `[db]` section of the file has `host = "db"` and the `listmonk-dev` user, password, and database.
 - Inside the shell, run `make run` to start the backend on `:9000`.
 - In a second shell of the container, run `cd web && npm ci && npm run dev -- --host` to start the frontend on `:5173`.
 
