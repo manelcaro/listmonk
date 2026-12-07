@@ -22,11 +22,11 @@ func (c *Core) QueryBounces(campID, subID int, source, typ, orderBy, order strin
 	}
 
 	if orderBy == "campaign_name" {
-		orderBy = "campaigns.name"
+		orderBy = "listmonk.lm_campaigns.name"
 	}
 
 	out := []models.Bounce{}
-	stmt := strings.ReplaceAll(c.q.QueryBounces, "%order%", orderBy+" "+order+", bounces.id "+order)
+	stmt := strings.ReplaceAll(c.q.QueryBounces, "%order%", orderBy+" "+order+", listmonk.lm_bounces.id "+order)
 	if err := c.db.Select(&out, stmt, 0, campID, subID, source, typ, offset, limit, allLists, pq.Array(listIDs)); err != nil {
 		c.log.Printf("error fetching bounces: %v", err)
 		return nil, 0, echo.NewHTTPError(http.StatusInternalServerError,

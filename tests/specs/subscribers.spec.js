@@ -120,9 +120,9 @@ test.describe('Subscribers: listing, search & sort', () => {
 
   test('runs advanced SQL queries', async ({ page }) => {
     const cases = [
-      { sql: "subscribers.attribs->>'city'='Bengaluru'", count: 2 },
-      { sql: "subscribers.attribs->>'city'='Bengaluru' AND id=1", count: 1 },
-      { sql: "(subscribers.attribs->>'good')::BOOLEAN = true AND name like 'Anon%'", count: 1 },
+      { sql: "lm_subscribers.attribs->>'city'='Bengaluru'", count: 2 },
+      { sql: "lm_subscribers.attribs->>'city'='Bengaluru' AND id=1", count: 1 },
+      { sql: "(lm_subscribers.attribs->>'good')::BOOLEAN = true AND name like 'Anon%'", count: 1 },
     ];
 
     for (const c of cases) {
@@ -501,7 +501,7 @@ test.describe('Subscribers: filtered bulk actions', () => {
           list: `/lists/${sourceList}`,
           orphan: '?subscription_status=none',
           search: '?search=target',
-          query: `/lists/${sourceList}?query=${encodeURIComponent("subscribers.email LIKE 'target%' OR subscribers.status = 'enabled'")}`,
+          query: `/lists/${sourceList}?query=${encodeURIComponent("lm_subscribers.email LIKE 'target%' OR lm_subscribers.status = 'enabled'")}`,
           subscription: '?subscription_status=unconfirmed',
           'list query params': `?list_id=${sourceList}`,
         }[scope];
@@ -737,7 +737,7 @@ test.describe('Subscribers: bulk scope safeguards', () => {
     await seedSubscribers(page, 22, { prefix: 'target', status: 'disabled' });
     await seedSubscribers(page, 1, { prefix: 'target-other', status: 'enabled' });
     await seedSubscribers(page, 1, { prefix: 'other', status: 'disabled' });
-    await page.goto(`${SUBSCRIBERS}?search=target&query=${encodeURIComponent("subscribers.status = 'disabled'")}`);
+    await page.goto(`${SUBSCRIBERS}?search=target&query=${encodeURIComponent("lm_subscribers.status = 'disabled'")}`);
     expect(await readTotal(page)).toBe(22);
     await openBulkMenu(page, { selectAll: true });
     const [download] = await Promise.all([

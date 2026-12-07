@@ -128,11 +128,11 @@ curl -u 'username:password' 'http://localhost:9000/api/bounces'
 
 Or by querying the database directly:
 ```sql
-SELECT bounces.created_at,
-    bounces.subscriber_id,
-    subscribers.uuid AS subscriber_uuid,
-    subscribers.email AS email
-FROM bounces
-LEFT JOIN subscribers ON (subscribers.id = bounces.subscriber_id)
-ORDER BY bounces.created_at DESC LIMIT 1000;
+SELECT lm_bounces.created_at,
+    lm_bounces.subscriber_id,
+    lm_subscribers.uuid AS subscriber_uuid,
+    lm_subscribers.email AS email
+FROM listmonk.lm_bounces
+LEFT JOIN listmonk.lm_subscribers ON (lm_subscribers.id = lm_bounces.subscriber_id)
+ORDER BY lm_bounces.created_at DESC LIMIT 1000;
 ```

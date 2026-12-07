@@ -99,7 +99,7 @@ var mcpTools = []mcpTool{
 		Perms: []string{auth.PermSubscribersGetAll, auth.PermSubscribersGet},
 		Args: append(append([]mcpArg{
 			{"search", "string", "Full text search on email and name", false},
-			{"query", "string", "SQL expression on the subscribers table (requires subscribers:sql_query permission), eg: subscribers.attribs->>'city' = 'Bengaluru'", false},
+			{"query", "string", "SQL expression on the subscribers table (requires subscribers:sql_query permission), eg: lm_subscribers.attribs->>'city' = 'Bengaluru'", false},
 			{"list_id", "[]integer", "Filter by list IDs", false},
 			{"status", "string", "enabled|disabled|blocklisted", false},
 			{"subscription_status", "string", "Subscription status on the given lists: unconfirmed|confirmed|unsubscribed", false},

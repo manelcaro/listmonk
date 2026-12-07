@@ -54,7 +54,7 @@ curl -u 'api_username:access_token' 'http://localhost:9000/api/subscribers?list_
 curl -u 'api_username:access_token' -X GET 'http://localhost:9000/api/subscribers' \
     --url-query 'page=1' \
     --url-query 'per_page=100' \
-    --url-query "query=subscribers.name LIKE 'Test%' AND subscribers.attribs->>'city' = 'Bengaluru'"
+    --url-query "query=lm_subscribers.name LIKE 'Test%' AND lm_subscribers.attribs->>'city' = 'Bengaluru'"
 ```
 
 ##### Example Response
@@ -443,7 +443,7 @@ Modify list memberships for multiple subscribers dynamically using a search quer
 | :------------------ | :--------- | :----------------- | :---------------------------------------------------------------------------------------------- |
 | action              | string     | Yes                | Action to be applied: `add`, `remove`, or `unsubscribe`.                                        |
 | target_list_ids     | number\[\] | Yes                | Array of list IDs that the matching subscribers should be added to or removed from.              |
-| query               | string     | No                 | SQL expression to filter subscribers (e.g., `subscribers.email LIKE '%@domain.com'`). |
+| query               | string     | No                 | SQL expression to filter subscribers (e.g., `lm_subscribers.email LIKE '%@domain.com'`). |
 | search              | string     | No                 | Free-text search string targeting name, email, or other general text attributes.                 |
 | list_ids            | number\[\] | No                 | Optional list IDs to limit the query filter scope (only checks subscribers in these source lists). |
 | status              | string     | Required for `add` | Subscription status to set when subscribing: `confirmed`, `unconfirmed`, or `unsubscribed`.    |
@@ -456,7 +456,7 @@ Modify list memberships for multiple subscribers dynamically using a search quer
 curl -u 'api_username:access_token' -X PUT 'http://localhost:9000/api/subscribers/query/lists' \
     -H 'Content-Type: application/json' \
     --data-raw '{
-      "query": "subscribers.email LIKE '\''%@domain.com'\''",
+      "query": "lm_subscribers.email LIKE '\''%@domain.com'\''",
       "action": "add",
       "target_list_ids": [3],
       "status": "confirmed"
@@ -469,7 +469,7 @@ curl -u 'api_username:access_token' -X PUT 'http://localhost:9000/api/subscriber
 curl -u 'api_username:access_token' -X PUT 'http://localhost:9000/api/subscribers/query/lists' \
     -H 'Content-Type: application/json' \
     --data-raw '{
-      "query": "NOT subscribers.email LIKE '\''%@domain.com'\''",
+      "query": "NOT lm_subscribers.email LIKE '\''%@domain.com'\''",
       "action": "remove",
       "target_list_ids": [3]
 }'
@@ -612,7 +612,7 @@ Blocklist subscribers based on SQL expression.
 ```shell
 curl -u 'api_username:access_token' -X POST 'http://localhost:9000/api/subscribers/query/blocklist' \
 -H 'Content-Type: application/json' \
---data-raw '{"query":"subscribers.name LIKE \'John Doe\' AND subscribers.attribs->>'\''city'\'' = '\''Bengaluru'\''"}'
+--data-raw '{"query":"lm_subscribers.name LIKE \'John Doe\' AND lm_subscribers.attribs->>'\''city'\'' = '\''Bengaluru'\''"}'
 ```
 
 ##### Example Response
@@ -742,7 +742,7 @@ Delete subscribers based on SQL expression.
 ```shell
 curl -u 'api_username:access_token' -X POST 'http://localhost:9000/api/subscribers/query/delete' \
 -H 'Content-Type: application/json' \
---data-raw '{"query":"subscribers.name LIKE \'John Doe\' AND subscribers.attribs->>'\''city'\'' = '\''Bengaluru'\''"}'
+--data-raw '{"query":"lm_subscribers.name LIKE \'John Doe\' AND lm_subscribers.attribs->>'\''city'\'' = '\''Bengaluru'\''"}'
 ```
 
 ##### Example Response

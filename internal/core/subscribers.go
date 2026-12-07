@@ -116,7 +116,7 @@ func (c *Core) GetSubscribersByEmail(emails []string) (models.Subscribers, error
 func (c *Core) QuerySubscribers(searchStr, queryExp string, listIDs []int, subStatus, subscriberStatus string, order, orderBy string, offset, limit int) (models.Subscribers, int, error) {
 	// Sort params.
 	if !strSliceContains(orderBy, subQuerySortFields) {
-		orderBy = "subscribers.id"
+		orderBy = "listmonk.lm_subscribers.id"
 	}
 	if order != models.OrderAsc && order != models.OrderDesc {
 		order = models.OrderDesc

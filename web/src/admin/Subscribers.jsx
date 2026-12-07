@@ -270,11 +270,11 @@ export function Subscribers() {
           <textarea
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="subscribers.name LIKE '%user%' or subscribers.status='blocklisted'"
+            placeholder="lm_subscribers.name LIKE '%user%' or lm_subscribers.status='blocklisted'"
             aria-label={t('subscribers.sqlQuery')}
           />
           <p className="small muted">
-            {t('subscribers.sqlHelp')} <code>{"subscribers.attribs->>'city' = 'Bengaluru'"}</code>.{' '}
+            {t('subscribers.sqlHelp')} <code>{"lm_subscribers.attribs->>'city' = 'Bengaluru'"}</code>.{' '}
             <a href="https://listmonk.app/docs/querying-and-segmentation" target="_blank" rel="noopener noreferrer">{t('globals.buttons.learnMore')}</a>
           </p>
           <div className="row end">

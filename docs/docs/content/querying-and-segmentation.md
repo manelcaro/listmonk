@@ -4,17 +4,17 @@ listmonk allows the writing of partial Postgres SQL expressions to query, filter
 
 ## Database fields
 
-These are the fields in the subscriber database that can be queried.
+These are the fields in the subscriber database that can be queried. The subscribers table is `listmonk.lm_subscribers`, and an expression names its fields with the `lm_subscribers.` prefix.
 
-| Field                    | Description                                                                                         |
-| ------------------------ | --------------------------------------------------------------------------------------------------- |
-| `subscribers.uuid`       | The randomly generated unique ID of the subscriber                                                  |
-| `subscribers.email`      | E-mail ID of the subscriber                                                                         |
-| `subscribers.name`       | Name of the subscriber                                                                              |
-| `subscribers.status`     | Status of the subscriber (`enabled`, `disabled`, `blocklisted`)                                     |
-| `subscribers.attribs`    | Map of arbitrary attributes represented as JSON. Accessed via the `->` and `->>` Postgres operator. |
-| `subscribers.created_at` | Timestamp when the subscriber was first added                                                       |
-| `subscribers.updated_at` | Timestamp when the subscriber was modified                                                          |
+| Field                       | Description                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------- |
+| `lm_subscribers.uuid`       | The randomly generated unique ID of the subscriber                                                  |
+| `lm_subscribers.email`      | E-mail ID of the subscriber                                                                         |
+| `lm_subscribers.name`       | Name of the subscriber                                                                              |
+| `lm_subscribers.status`     | Status of the subscriber (`enabled`, `disabled`, `blocklisted`)                                     |
+| `lm_subscribers.attribs`    | Map of arbitrary attributes represented as JSON. Accessed via the `->` and `->>` Postgres operator. |
+| `lm_subscribers.created_at` | Timestamp when the subscriber was first added                                                       |
+| `lm_subscribers.updated_at` | Timestamp when the subscriber was modified                                                          |
 
 ## Sample attributes
 
@@ -44,10 +44,10 @@ Here's a sample JSON map of attributes assigned to an imaginary subscriber.
 
 ```sql
 -- Exact match
-subscribers.email = 'some@domain.com'
+lm_subscribers.email = 'some@domain.com'
 
 -- Partial match to find e-mails that end in @domain.com.
-subscribers.email LIKE '%@domain.com'
+lm_subscribers.email LIKE '%@domain.com'
 
 ```
 
@@ -55,7 +55,7 @@ subscribers.email LIKE '%@domain.com'
 
 ```sql
 -- Find all subscribers whose name starts with John.
-subscribers.email LIKE 'John%'
+lm_subscribers.email LIKE 'John%'
 
 ```
 
@@ -63,14 +63,14 @@ subscribers.email LIKE 'John%'
 
 ```sql
 -- Find all Johns who have been blocklisted.
-subscribers.email LIKE 'John%' AND subscribers.status = 'blocklisted'
+lm_subscribers.email LIKE 'John%' AND lm_subscribers.status = 'blocklisted'
 ```
 
 #### Querying subscribers who viewed the campaign email
 
 ```sql
 -- Find all subscribers who viewed the campaign email.
-EXISTS(SELECT 1 FROM campaign_views WHERE campaign_views.subscriber_id=subscribers.id AND campaign_views.campaign_id=<put_id_of_campaign>)
+EXISTS(SELECT 1 FROM listmonk.lm_campaign_views WHERE lm_campaign_views.subscriber_id=lm_subscribers.id AND lm_campaign_views.campaign_id=<put_id_of_campaign>)
 ```
 
 #### Querying attributes
@@ -80,8 +80,8 @@ EXISTS(SELECT 1 FROM campaign_views WHERE campaign_views.subscriber_id=subscribe
 -- who live in Bengaluru and have done more than 3 projects.
 -- Here 'projects' is cast into an integer so that we can apply the
 -- numerical operator >
-subscribers.attribs->>'city' = 'Bengaluru' AND
-    (subscribers.attribs->>'projects')::INT > 3
+lm_subscribers.attribs->>'city' = 'Bengaluru' AND
+    (lm_subscribers.attribs->>'projects')::INT > 3
 ```
 
 #### Querying nested attributes
@@ -92,10 +92,10 @@ subscribers.attribs->>'city' = 'Bengaluru' AND
 --
 -- The -> operator returns the value as a structure. Here, the "languages" field
 -- The ? operator checks for the existence of a value in a list.
-subscribers.status = 'blocklisted' AND
-    (subscribers.attribs->>'likes_tea')::BOOLEAN = true AND
-    subscribers.attribs->'stack'->'languages' ? 'python' AND
-    subscribers.attribs->'stack'->>'preferred_language' = 'go'
+lm_subscribers.status = 'blocklisted' AND
+    (lm_subscribers.attribs->>'likes_tea')::BOOLEAN = true AND
+    lm_subscribers.attribs->'stack'->'languages' ? 'python' AND
+    lm_subscribers.attribs->'stack'->>'preferred_language' = 'go'
 
 ```
 
