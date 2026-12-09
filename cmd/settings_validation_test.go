@@ -148,6 +148,17 @@ func TestSettingsValidation(t *testing.T) {
 	f(func(s *models.Settings) { s.BounceBoxes[0].ScanInterval = "59s" }, "bounce.mailboxes[0].scan_interval")
 	f(func(s *models.Settings) { s.MaintenanceDB.Vacuum = true; s.MaintenanceDB.VacuumInterval = "bad" }, "maintenance.db.vacuum_cron_interval")
 	f(func(s *models.Settings) { s.AdminCustomJS = "console.log('hello');\n" }, "")
+	f(func(s *models.Settings) { s.EventsWebhookEnabled = false; s.EventsWebhookURL = "" }, "")
+	f(func(s *models.Settings) { s.EventsWebhookEnabled = true; s.EventsWebhookURL = "" }, "events.webhook_url")
+	f(func(s *models.Settings) { s.EventsWebhookEnabled = true; s.EventsWebhookURL = "not a url" }, "events.webhook_url")
+	f(func(s *models.Settings) {
+		s.EventsWebhookEnabled = true
+		s.EventsWebhookURL = "https://stematlas.example.com/hooks/listmonk"
+	}, "")
+	f(func(s *models.Settings) {
+		s.EventsWebhookEnabled = false
+		s.EventsWebhookURL = "https://user:secret@example.com/hook"
+	}, "events.webhook_url")
 }
 
 func TestSettingsURLs(t *testing.T) {

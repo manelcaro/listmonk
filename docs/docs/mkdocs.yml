@@ -53,6 +53,7 @@ nav:
     - "Archives": "archives.md"
     - "Internationalization": "i18n.md"
     - "Integrating with external systems": external-integration.md
+    - "Outbound events": events.md
     - "User roles and permissions": roles-and-permissions.md
     - "OIDC SSO": oidc.md
   - "API":

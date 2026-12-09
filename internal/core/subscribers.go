@@ -392,6 +392,7 @@ func (c *Core) InsertSubscriber(sub models.Subscriber, listIDs []int, listUUIDs 
 		hasOptin = num > 0
 	}
 
+	c.emitSubscriberDiff(models.Subscriber{}, out)
 	return out, hasOptin, nil
 }
 
@@ -409,7 +410,12 @@ func (c *Core) UpdateSubscriber(id int, sub models.Subscriber) (models.Subscribe
 		}
 	}
 
-	_, err := c.q.UpdateSubscriber.Exec(id,
+	before, err := c.GetSubscriber(id, "", "")
+	if err != nil {
+		return models.Subscriber{}, err
+	}
+
+	_, err = c.q.UpdateSubscriber.Exec(id,
 		sub.Email,
 		strings.TrimSpace(sub.Name),
 		sub.Status,
@@ -426,6 +432,7 @@ func (c *Core) UpdateSubscriber(id int, sub models.Subscriber) (models.Subscribe
 		return models.Subscriber{}, err
 	}
 
+	c.emitSubscriberDiff(before, out)
 	return out, nil
 }
 
@@ -450,7 +457,12 @@ func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs 
 		}
 	}
 
-	_, err := c.q.UpdateSubscriberWithLists.Exec(id,
+	before, err := c.GetSubscriber(id, "", "")
+	if err != nil {
+		return models.Subscriber{}, false, err
+	}
+
+	_, err = c.q.UpdateSubscriberWithLists.Exec(id,
 		sub.Email,
 		strings.TrimSpace(sub.Name),
 		sub.Status,
@@ -482,12 +494,13 @@ func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs 
 		hasOptin = num > 0
 	}
 
+	c.emitSubscriberDiff(before, out)
 	return out, hasOptin, nil
 }
 
 // BlocklistSubscribers blocklists the given list of subscribers.
 func (c *Core) BlocklistSubscribers(subIDs []int) error {
-	if _, err := c.q.BlocklistSubscribers.Exec(pq.Array(subIDs)); err != nil {
+	if err := c.scanEvents(c.q.BlocklistSubscribers, pq.Array(subIDs)); err != nil {
 		c.log.Printf("error blocklisting subscribers: %v", err)
 		return echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("subscribers.errorBlocklisting", "error", err.Error()))
@@ -498,7 +511,7 @@ func (c *Core) BlocklistSubscribers(subIDs []int) error {
 
 // BlocklistSubscribersByQuery blocklists the given list of subscribers.
 func (c *Core) BlocklistSubscribersByQuery(searchStr, queryExp string, listIDs []int, subStatus, subscriberStatus string, permittedListIDs []int) error {
-	if err := c.execSubQueryTpl(searchStr, sanitizeSQLExp(queryExp), c.q.BlocklistSubscribersByQuery, listIDs, subStatus, subscriberStatus, pq.Array(permittedListIDs)); err != nil {
+	if err := c.execSubQueryEvents(searchStr, sanitizeSQLExp(queryExp), c.q.BlocklistSubscribersByQuery, listIDs, subStatus, subscriberStatus, pq.Array(permittedListIDs)); err != nil {
 		c.log.Printf("error blocklisting subscribers: %v", err)
 		return echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("subscribers.errorBlocklisting", "error", pqErrMsg(err)))
@@ -540,7 +553,7 @@ func (c *Core) DeleteSubscribersByQuery(searchStr, queryExp string, listIDs []in
 // UnsubscribeByCampaign unsubscribes a given subscriber from lists in a given campaign.
 // If unsubUnconfirmed is true, unsub all unconfirmed subscriptions instead.
 func (c *Core) UnsubscribeByCampaign(subUUID, campUUID string, blocklist, unsubAllUnconfirmed bool) error {
-	if _, err := c.q.UnsubscribeByCampaign.Exec(campUUID, subUUID, blocklist, unsubAllUnconfirmed); err != nil {
+	if err := c.scanEvents(c.q.UnsubscribeByCampaign, campUUID, subUUID, blocklist, unsubAllUnconfirmed); err != nil {
 		c.log.Printf("error unsubscribing: %v", err)
 		return echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscribers}", "error", pqErrMsg(err)))
@@ -555,7 +568,7 @@ func (c *Core) ConfirmOptionSubscription(subUUID string, listUUIDs []string, met
 		meta = models.JSON{}
 	}
 
-	if _, err := c.q.ConfirmSubscriptionOptin.Exec(subUUID, pq.Array(listUUIDs), meta); err != nil {
+	if err := c.scanEvents(c.q.ConfirmSubscriptionOptin, subUUID, pq.Array(listUUIDs), meta); err != nil {
 		c.log.Printf("error confirming subscription: %v", err)
 		return echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscribers}", "error", pqErrMsg(err)))
@@ -768,6 +781,33 @@ func (c *Core) execSubQueryTpl(searchStr, queryExp, baseQueryTpl string, listIDs
 		return err
 	}
 
+	return nil
+}
+
+// execSubQueryEvents runs a subscriber query template that returns event rows.
+func (c *Core) execSubQueryEvents(searchStr, queryExp, baseQueryTpl string, listIDs []int, subStatus, subscriberStatus string, args ...any) error {
+	queryExp, subStatus = models.ApplyOrphanFilter(queryExp, subStatus)
+
+	if len(listIDs) == 0 {
+		listIDs = []int{}
+	}
+
+	ids, err := c.querySubscriberIDs(searchStr, queryExp, listIDs, subStatus, subscriberStatus)
+	if err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	stmt := strings.ReplaceAll(baseQueryTpl, "%query%", "SELECT UNNEST($1::INT[]) AS id")
+	a := append([]any{pq.Array(ids)}, args...)
+
+	var rows []eventRow
+	if err := c.db.Select(&rows, stmt, a...); err != nil {
+		return err
+	}
+	c.emitRows(rows)
 	return nil
 }
 

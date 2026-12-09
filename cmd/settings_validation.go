@@ -20,6 +20,7 @@ import (
 
 	"github.com/gofrs/uuid/v5"
 	"github.com/knadh/koanf/v2"
+	"github.com/knadh/listmonk/internal/eventhook"
 	"github.com/knadh/listmonk/models"
 	"github.com/labstack/echo/v5"
 	"golang.org/x/net/idna"
@@ -388,6 +389,14 @@ func validateSettings(s models.Settings) error {
 		if enabled || v.ScanInterval != "" {
 			duration(v.ScanInterval, p+"scan_interval", time.Minute, math.MaxInt64)
 		}
+	}
+
+	// Outbound event webhook. An empty URL is valid while the switch is off.
+	if s.EventsWebhookURL != "" {
+		check(eventhook.URLOk(s.EventsWebhookURL), "events.webhook_url", "must be an HTTP(S) URL")
+	}
+	if s.EventsWebhookEnabled {
+		text(s.EventsWebhookURL, "events.webhook_url", true)
 	}
 
 	// Scheduled maintenance.

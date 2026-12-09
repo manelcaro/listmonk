@@ -69,6 +69,20 @@ export function GeneralTab({ ctx }) {
         />
       </Section>
 
+      <Section title={t('settings.events.title')}>
+        <Switch ctx={ctx} path="events.webhook_enabled" label={t('settings.events.enabled')} help={t('settings.events.enabledHelp')} />
+        <Text
+          ctx={ctx}
+          path="events.webhook_url"
+          label={t('settings.events.url')}
+          type="url"
+          pattern="https?://.*"
+          maxLength={300}
+          placeholder="https://example.com/hooks/listmonk"
+          help={t('settings.events.urlHelp')}
+        />
+      </Section>
+
       <Section title={tc('globals.terms.subscriptions', 2)}>
         <Switch
           ctx={ctx}

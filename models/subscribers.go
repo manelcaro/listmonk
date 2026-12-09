@@ -48,6 +48,7 @@ type subLists struct {
 // SubscriberListView is a minimal representation of a subscriber's list
 // subscription, parsed from the raw Lists JSON for use in HTML views.
 type SubscriberListView struct {
+	UUID                  string    `json:"uuid"`
 	ID                    int       `json:"id"`
 	Name                  string    `json:"name"`
 	Type                  string    `json:"type"`

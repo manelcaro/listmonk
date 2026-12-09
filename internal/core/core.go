@@ -30,6 +30,7 @@ const (
 type Core struct {
 	h *Hooks
 
+	events        EventFunc
 	consts        Constants
 	optinThrottle *throttle.Throttle
 	i18n          *i18n.I18n

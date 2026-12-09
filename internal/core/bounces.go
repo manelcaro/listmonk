@@ -67,7 +67,7 @@ func (c *Core) RecordBounce(b models.Bounce) error {
 		return echo.NewHTTPError(http.StatusBadRequest, c.i18n.Ts("globals.messages.invalidData")+": "+b.Type)
 	}
 
-	_, err := c.q.RecordBounce.Exec(b.SubscriberUUID,
+	err := c.scanEvents(c.q.RecordBounce, b.SubscriberUUID,
 		b.Email,
 		b.CampaignUUID,
 		b.Type,

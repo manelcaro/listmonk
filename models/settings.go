@@ -187,6 +187,9 @@ type Settings struct {
 		ScanInterval  string `json:"scan_interval"`
 	} `json:"bounce.mailboxes"`
 
+	EventsWebhookEnabled bool   `json:"events.webhook_enabled"`
+	EventsWebhookURL     string `json:"events.webhook_url"`
+
 	MaintenanceDB struct {
 		Vacuum         bool   `json:"vacuum"`
 		VacuumInterval string `json:"vacuum_cron_interval"`

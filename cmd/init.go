@@ -161,6 +161,8 @@ type Config struct {
 	}
 
 	BounceWebhooksEnabled     bool
+	EventsWebhookEnabled      bool
+	EventsWebhookURL          string
 	BounceSESEnabled          bool
 	BounceAzureEnabled        bool
 	BounceSendgridEnabled     bool
@@ -575,6 +577,8 @@ func initConstConfig(ko *koanf.Koanf) *Config {
 	c.Privacy.DomainAllowlist = ko.Strings("privacy.domain_allowlist")
 
 	c.BounceWebhooksEnabled = ko.Bool("bounce.webhooks_enabled")
+	c.EventsWebhookEnabled = ko.Bool("events.webhook_enabled")
+	c.EventsWebhookURL = ko.String("events.webhook_url")
 	c.BounceSESEnabled = ko.Bool("bounce.ses.enabled")
 	c.BounceAzureEnabled = ko.Bool("bounce.azure.enabled")
 	c.BounceSendgridEnabled = ko.Bool("bounce.sendgrid.enabled")
@@ -1067,6 +1071,7 @@ func initHTTPServer(cfg *Config, urlCfg *UrlConfig, i *i18n.I18n, fs stuffbin.Fi
 
 	// Start the server.
 	httpSrv := &http.Server{Addr: ko.String("app.address"), Handler: srv}
+	lo.Printf("listening on %s", httpSrv.Addr)
 	go func() {
 		if err := httpSrv.ListenAndServe(); err != nil {
 			if errors.Is(err, http.ErrServerClosed) {

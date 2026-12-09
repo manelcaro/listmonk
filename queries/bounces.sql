@@ -1,7 +1,7 @@
 -- name: record-bounce
 -- Insert a bounce and count the bounces for the subscriber and either unsubscribe them,
 WITH sub AS (
-    SELECT id, status FROM listmonk.lm_subscribers WHERE CASE WHEN $1 != '' THEN uuid = $1::UUID ELSE email = $2 END
+    SELECT id, uuid, email, status FROM listmonk.lm_subscribers WHERE CASE WHEN $1 != '' THEN uuid = $1::UUID ELSE email = $2 END
 ),
 camp AS (
     SELECT id FROM listmonk.lm_campaigns WHERE $3 != '' AND uuid = $3::UUID
@@ -14,20 +14,38 @@ num AS (
 block1 AS (
     UPDATE listmonk.lm_subscribers SET status='blocklisted'
     WHERE $9 = 'blocklist' AND (SELECT num FROM num) >= $8 AND id = (SELECT id FROM sub) AND (SELECT status FROM sub) != 'blocklisted'
+    RETURNING id
 ),
 block2 AS (
     UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed'
     WHERE $9 = 'unsubscribe' AND (SELECT num FROM num) >= $8 AND subscriber_id = (SELECT id FROM sub) AND (SELECT status FROM sub) != 'blocklisted'
+    RETURNING subscriber_id, list_id
 ),
 bounce AS (
     -- Record the bounce if the subscriber is not already blocklisted;
     INSERT INTO listmonk.lm_bounces (subscriber_id, campaign_id, type, source, meta, created_at)
     SELECT (SELECT id FROM sub), (SELECT id FROM camp), $4, $5, $6, $7
     WHERE NOT EXISTS (SELECT 1 WHERE (SELECT status FROM sub) = 'blocklisted' OR (SELECT num FROM num) > $8)
+    RETURNING subscriber_id
+),
+-- This delete will only run when $9 = 'delete' and the number of bounces exceed $8.
+deleted AS (
+    DELETE FROM listmonk.lm_subscribers
+        WHERE $9 = 'delete' AND (SELECT num FROM num) >= $8 AND id = (SELECT id FROM sub)
+        RETURNING id
 )
--- This delete  will only run when $9 = 'delete' and the number of bounces exceed $8.
-DELETE FROM listmonk.lm_subscribers
-    WHERE $9 = 'delete' AND (SELECT num FROM num) >= $8 AND id = (SELECT id FROM sub);
+SELECT 'bounce'::text AS kind, sub.uuid::text AS subscriber_uuid, sub.email,
+    ''::text AS list_uuid, $4::text AS status, COALESCE($3, '') AS campaign_uuid,
+    $5::text AS source, EXISTS (SELECT 1 FROM block1) AS blocklisted
+FROM bounce b
+JOIN sub ON sub.id = b.subscriber_id
+WHERE (SELECT COUNT(*) FROM deleted) >= 0
+UNION ALL
+SELECT 'subscription'::text, sub.uuid::text, sub.email, l.uuid::text, 'unsubscribed',
+    COALESCE($3, ''), ''::text, false
+FROM block2
+JOIN sub ON sub.id = block2.subscriber_id
+JOIN listmonk.lm_lists l ON l.id = block2.list_id;
 
 -- name: query-bounces
 SELECT COUNT(*) OVER () AS total,

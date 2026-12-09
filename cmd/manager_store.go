@@ -74,8 +74,14 @@ func (s *store) GetCampaign(campID int) (*models.Campaign, error) {
 
 // UpdateCampaignStatus updates a campaign's status.
 func (s *store) UpdateCampaignStatus(campID int, status string) error {
-	_, err := s.queries.UpdateCampaignStatus.Exec(campID, status)
-	return err
+	res, err := s.queries.UpdateCampaignStatus.Exec(campID, status)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		s.core.EmitCampaignStatus(campID, status)
+	}
+	return nil
 }
 
 // UpdateCampaignCounts updates a campaign's status.

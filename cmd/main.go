@@ -20,6 +20,7 @@ import (
 	"github.com/knadh/listmonk/internal/buflog"
 	"github.com/knadh/listmonk/internal/captcha"
 	"github.com/knadh/listmonk/internal/core"
+	"github.com/knadh/listmonk/internal/eventhook"
 	"github.com/knadh/listmonk/internal/events"
 	"github.com/knadh/listmonk/internal/i18n"
 	"github.com/knadh/listmonk/internal/manager"
@@ -235,6 +236,18 @@ func main() {
 		go bounce.Run()
 	}
 
+	// Outbound events. The URL and the switch are read at startup; saving
+	// settings reloads the process when no campaign is running.
+	eventCtx, stopEvents := context.WithCancel(context.Background())
+	eventQueue := eventhook.New(eventhook.Opt{
+		DB:      db,
+		Enabled: ko.Bool("events.webhook_enabled"),
+		URL:     ko.String("events.webhook_url"),
+		Log:     lo,
+	})
+	core.SetEventFunc(eventQueue.Enqueue)
+	go eventQueue.Run(eventCtx)
+
 	// Start cronjobs.
 	initCron(core, db)
 
@@ -299,6 +312,8 @@ func main() {
 
 	closerWait := make(chan bool)
 	<-awaitReload(chReload, closerWait, func() {
+		stopEvents()
+
 		// Stop the HTTP server.
 		ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
 		defer cancel()

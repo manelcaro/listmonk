@@ -142,6 +142,8 @@
   "messengers": [],
   "bounce.enabled": false,
   "bounce.webhooks_enabled": false,
+  "events.webhook_enabled": false,
+  "events.webhook_url": "",
   "bounce.actions": {
     "soft": {
       "count": 2,

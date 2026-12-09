@@ -219,15 +219,38 @@ DELETE FROM listmonk.lm_subscribers a WHERE NOT EXISTS
 -- name: blocklist-subscribers
 WITH b AS (
     UPDATE listmonk.lm_subscribers SET status='blocklisted', updated_at=NOW()
-    WHERE id = ANY($1::INT[])
+    WHERE id = ANY($1::INT[]) AND status <> 'blocklisted'
+    RETURNING id, uuid, email
+),
+u AS (
+    UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
+    WHERE subscriber_id = ANY($1::INT[]) AND status <> 'unsubscribed'
+    RETURNING subscriber_id, list_id
 )
-UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
-    WHERE subscriber_id = ANY($1::INT[]);
+SELECT 'blocklisted'::text AS kind, b.uuid::text AS subscriber_uuid, b.email, ''::text AS list_uuid,
+    ''::text AS status, ''::text AS campaign_uuid, ''::text AS source, false AS blocklisted
+FROM b
+UNION ALL
+SELECT 'subscription'::text, s.uuid::text, s.email, l.uuid::text, 'unsubscribed', ''::text, ''::text, false
+FROM u
+JOIN listmonk.lm_subscribers s ON s.id = u.subscriber_id
+JOIN listmonk.lm_lists l ON l.id = u.list_id;
 
 -- name: add-subscribers-to-lists
-INSERT INTO listmonk.lm_subscriber_lists (subscriber_id, list_id, status)
-    (SELECT a, b, (CASE WHEN $3 != '' THEN $3::listmonk.lm_subscription_status ELSE 'unconfirmed' END) FROM UNNEST($1::INT[]) a, UNNEST($2::INT[]) b)
-    ON CONFLICT (subscriber_id, list_id) DO UPDATE SET status=(CASE WHEN $3 != '' THEN $3::listmonk.lm_subscription_status ELSE listmonk.lm_subscriber_lists.status END);
+WITH ins AS (
+    INSERT INTO listmonk.lm_subscriber_lists (subscriber_id, list_id, status)
+        (SELECT a, b, (CASE WHEN $3 != '' THEN $3::listmonk.lm_subscription_status ELSE 'unconfirmed' END) FROM UNNEST($1::INT[]) a, UNNEST($2::INT[]) b)
+        ON CONFLICT (subscriber_id, list_id) DO UPDATE
+            SET status = EXCLUDED.status, updated_at = NOW()
+            WHERE $3 != '' AND listmonk.lm_subscriber_lists.status IS DISTINCT FROM EXCLUDED.status
+        RETURNING subscriber_id, list_id, status
+)
+SELECT 'subscription'::text AS kind, s.uuid::text AS subscriber_uuid, s.email,
+    l.uuid::text AS list_uuid, ins.status::text AS status,
+    ''::text AS campaign_uuid, ''::text AS source, false AS blocklisted
+FROM ins
+JOIN listmonk.lm_subscribers s ON s.id = ins.subscriber_id
+JOIN listmonk.lm_lists l ON l.id = ins.list_id;
 
 -- name: delete-subscriptions
 DELETE FROM listmonk.lm_subscriber_lists
@@ -239,10 +262,19 @@ WITH subID AS (
 ),
 listIDs AS (
     SELECT id FROM listmonk.lm_lists WHERE uuid = ANY($2::UUID[])
+),
+upd AS (
+    UPDATE listmonk.lm_subscriber_lists SET status='confirmed', meta=meta || $3, updated_at=NOW()
+        WHERE subscriber_id = (SELECT id FROM subID) AND list_id = ANY(SELECT id FROM listIDs)
+            AND status = 'unconfirmed'
+        RETURNING subscriber_id, list_id
 )
-UPDATE listmonk.lm_subscriber_lists SET status='confirmed', meta=meta || $3, updated_at=NOW()
-    WHERE subscriber_id = (SELECT id FROM subID) AND list_id = ANY(SELECT id FROM listIDs)
-        AND status = 'unconfirmed';
+SELECT 'subscription'::text AS kind, s.uuid::text AS subscriber_uuid, s.email,
+    l.uuid::text AS list_uuid, 'confirmed'::text AS status,
+    ''::text AS campaign_uuid, ''::text AS source, false AS blocklisted
+FROM upd
+JOIN listmonk.lm_subscribers s ON s.id = upd.subscriber_id
+JOIN listmonk.lm_lists l ON l.id = upd.list_id;
 
 -- name: unsubscribe-subscribers-from-lists
 WITH listIDs AS (
@@ -250,9 +282,19 @@ WITH listIDs AS (
         SELECT id FROM listmonk.lm_lists WHERE
         (CASE WHEN CARDINALITY($2::INT[]) > 0 THEN id=ANY($2) ELSE uuid=ANY($3::UUID[]) END)
     ) id
+),
+upd AS (
+    UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
+        WHERE (subscriber_id, list_id) = ANY(SELECT a, b FROM UNNEST($1::INT[]) a, UNNEST((SELECT id FROM listIDs)) b)
+            AND status <> 'unsubscribed'
+        RETURNING subscriber_id, list_id
 )
-UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
-    WHERE (subscriber_id, list_id) = ANY(SELECT a, b FROM UNNEST($1::INT[]) a, UNNEST((SELECT id FROM listIDs)) b);
+SELECT 'subscription'::text AS kind, s.uuid::text AS subscriber_uuid, s.email,
+    l.uuid::text AS list_uuid, 'unsubscribed'::text AS status,
+    ''::text AS campaign_uuid, ''::text AS source, false AS blocklisted
+FROM upd
+JOIN listmonk.lm_subscribers s ON s.id = upd.subscriber_id
+JOIN listmonk.lm_lists l ON l.id = upd.list_id;
 
 -- name: unsubscribe-by-campaign
 -- Unsubscribes a subscriber given a campaign UUID (from all the lists in the campaign) and the subscriber UUID.
@@ -264,17 +306,34 @@ WITH lists AS (
     LEFT JOIN listmonk.lm_campaigns ON (listmonk.lm_campaign_lists.campaign_id = listmonk.lm_campaigns.id)
     WHERE listmonk.lm_campaigns.uuid = $1
 ),
+prev AS (
+    SELECT id, status FROM listmonk.lm_subscribers WHERE uuid = $2
+),
 sub AS (
     UPDATE listmonk.lm_subscribers SET status = (CASE WHEN $3 IS TRUE THEN 'blocklisted' ELSE status END)
-    WHERE uuid = $2 RETURNING id
+    WHERE uuid = $2 RETURNING id, uuid, email
+),
+upd AS (
+    UPDATE listmonk.lm_subscriber_lists SET status = 'unsubscribed', updated_at=NOW() WHERE
+        subscriber_id = (SELECT id FROM sub) AND status != 'unsubscribed' AND
+        CASE
+            WHEN $3 IS TRUE THEN list_id != 0
+            WHEN $4 IS TRUE THEN status = 'unconfirmed'
+            ELSE list_id = ANY(SELECT list_id FROM lists)
+        END
+    RETURNING subscriber_id, list_id
 )
-UPDATE listmonk.lm_subscriber_lists SET status = 'unsubscribed', updated_at=NOW() WHERE
-    subscriber_id = (SELECT id FROM sub) AND status != 'unsubscribed' AND
-    CASE
-        WHEN $3 IS TRUE THEN list_id != 0
-        WHEN $4 IS TRUE THEN status = 'unconfirmed'
-        ELSE list_id = ANY(SELECT list_id FROM lists)
-    END;
+SELECT 'subscription'::text AS kind, s.uuid::text AS subscriber_uuid, s.email,
+    l.uuid::text AS list_uuid, 'unsubscribed'::text AS status,
+    $1::text AS campaign_uuid, ''::text AS source, false AS blocklisted
+FROM upd
+JOIN listmonk.lm_subscribers s ON s.id = upd.subscriber_id
+JOIN listmonk.lm_lists l ON l.id = upd.list_id
+UNION ALL
+SELECT 'blocklisted'::text, sub.uuid::text, sub.email, ''::text, ''::text, $1::text, ''::text, false
+FROM sub
+JOIN prev ON prev.id = sub.id
+WHERE $3 IS TRUE AND prev.status IS DISTINCT FROM 'blocklisted';
 
 -- name: delete-unconfirmed-subscriptions
 WITH optins AS (
@@ -405,17 +464,38 @@ WITH subs AS (
 ),
 b AS (
     UPDATE listmonk.lm_subscribers SET status='blocklisted', updated_at=NOW()
-    WHERE id = ANY(SELECT id FROM subs)
+    WHERE id = ANY(SELECT id FROM subs) AND status <> 'blocklisted'
+    RETURNING id, uuid, email
+),
+u AS (
+    UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
+    WHERE subscriber_id = ANY(SELECT id FROM subs) AND status <> 'unsubscribed'
+    RETURNING subscriber_id, list_id
 )
-UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
-    WHERE subscriber_id = ANY(SELECT id FROM subs);
+SELECT 'blocklisted'::text AS kind, b.uuid::text AS subscriber_uuid, b.email, ''::text AS list_uuid,
+    ''::text AS status, ''::text AS campaign_uuid, ''::text AS source, false AS blocklisted
+FROM b
+UNION ALL
+SELECT 'subscription'::text, s.uuid::text, s.email, l.uuid::text, 'unsubscribed', ''::text, ''::text, false
+FROM u
+JOIN listmonk.lm_subscribers s ON s.id = u.subscriber_id
+JOIN listmonk.lm_lists l ON l.id = u.list_id;
 
 -- name: add-subscribers-to-lists-by-query
 -- raw: true
-WITH subs AS (%query%)
-INSERT INTO listmonk.lm_subscriber_lists (subscriber_id, list_id, status)
-    (SELECT a, b, (CASE WHEN $3 != '' THEN $3::listmonk.lm_subscription_status ELSE 'unconfirmed' END) FROM UNNEST(ARRAY(SELECT id FROM subs)) a, UNNEST($2::INT[]) b)
-    ON CONFLICT (subscriber_id, list_id) DO NOTHING;
+WITH subs AS (%query%),
+ins AS (
+    INSERT INTO listmonk.lm_subscriber_lists (subscriber_id, list_id, status)
+        (SELECT a, b, (CASE WHEN $3 != '' THEN $3::listmonk.lm_subscription_status ELSE 'unconfirmed' END) FROM UNNEST(ARRAY(SELECT id FROM subs)) a, UNNEST($2::INT[]) b)
+        ON CONFLICT (subscriber_id, list_id) DO NOTHING
+        RETURNING subscriber_id, list_id, status
+)
+SELECT 'subscription'::text AS kind, s.uuid::text AS subscriber_uuid, s.email,
+    l.uuid::text AS list_uuid, ins.status::text AS status,
+    ''::text AS campaign_uuid, ''::text AS source, false AS blocklisted
+FROM ins
+JOIN listmonk.lm_subscribers s ON s.id = ins.subscriber_id
+JOIN listmonk.lm_lists l ON l.id = ins.list_id;
 
 -- name: delete-subscriptions-by-query
 -- raw: true
@@ -425,9 +505,19 @@ DELETE FROM listmonk.lm_subscriber_lists
 
 -- name: unsubscribe-subscribers-from-lists-by-query
 -- raw: true
-WITH subs AS (%query%)
-UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
-    WHERE (subscriber_id, list_id) = ANY(SELECT a, b FROM UNNEST(ARRAY(SELECT id FROM subs)) a, UNNEST($2::INT[]) b);
+WITH subs AS (%query%),
+upd AS (
+    UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
+        WHERE (subscriber_id, list_id) = ANY(SELECT a, b FROM UNNEST(ARRAY(SELECT id FROM subs)) a, UNNEST($2::INT[]) b)
+            AND status <> 'unsubscribed'
+        RETURNING subscriber_id, list_id
+)
+SELECT 'subscription'::text AS kind, s.uuid::text AS subscriber_uuid, s.email,
+    l.uuid::text AS list_uuid, 'unsubscribed'::text AS status,
+    ''::text AS campaign_uuid, ''::text AS source, false AS blocklisted
+FROM upd
+JOIN listmonk.lm_subscribers s ON s.id = upd.subscriber_id
+JOIN listmonk.lm_lists l ON l.id = upd.list_id;
 
 
 -- privacy

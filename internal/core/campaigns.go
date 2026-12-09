@@ -308,7 +308,11 @@ func (c *Core) UpdateCampaignStatus(id int, status string) (models.Campaign, err
 			c.i18n.Ts("globals.messages.notFound", "name", "{globals.terms.campaign}", "error", pqErrMsg(err)))
 	}
 
+	prev := cm.Status
 	cm.Status = status
+	if status != prev {
+		c.EmitCampaignStatus(id, status)
+	}
 	return cm, nil
 }
 
