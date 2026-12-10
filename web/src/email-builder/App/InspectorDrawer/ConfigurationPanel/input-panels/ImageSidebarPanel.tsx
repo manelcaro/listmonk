@@ -5,7 +5,7 @@ import {
 } from '@mui/icons-material';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import { Checkbox, FormControlLabel, Stack, ToggleButton } from '@mui/material';
-import { ImageProps } from '@usewaypoint/block-image';
+import { ImageProps } from '@manelcaro/email-builder-js';
 import React, { useState } from 'react';
 
 import { ImgPropsSchema, ListmonkImageProps } from '../../../../documents/editor/core';

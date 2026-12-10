@@ -1,14 +1,12 @@
 import { z } from 'zod';
 
-import { ColumnsContainerPropsSchema as BaseColumnsContainerPropsSchema } from '@usewaypoint/block-columns-container';
+import { ColumnsContainerPropsSchema as BaseColumnsContainerPropsSchema } from '@manelcaro/email-builder-js';
 
-const BasePropsShape = BaseColumnsContainerPropsSchema.shape.props.unwrap().unwrap().shape;
+const baseProps = BaseColumnsContainerPropsSchema.shape.props.unwrap().unwrap();
 
-const ColumnsContainerPropsSchema = z.object({
-  style: BaseColumnsContainerPropsSchema.shape.style,
-  props: z
-    .object({
-      ...BasePropsShape,
+const ColumnsContainerPropsSchema = BaseColumnsContainerPropsSchema.extend({
+  props: baseProps
+    .extend({
       columns: z.tuple([
         z.object({ childrenIds: z.array(z.string()) }),
         z.object({ childrenIds: z.array(z.string()) }),

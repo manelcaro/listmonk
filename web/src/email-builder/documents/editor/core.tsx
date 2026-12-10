@@ -1,19 +1,19 @@
 import React from 'react';
 import { z } from 'zod';
 
-import { Avatar, AvatarPropsSchema } from '@usewaypoint/block-avatar';
-import { Button, ButtonPropsSchema } from '@usewaypoint/block-button';
-import { Divider, DividerPropsSchema } from '@usewaypoint/block-divider';
-import { Heading, HeadingPropsSchema } from '@usewaypoint/block-heading';
-import { Html, HtmlPropsSchema } from '@usewaypoint/block-html';
-import { Image, ImagePropsSchema } from '@usewaypoint/block-image';
-import { Spacer, SpacerPropsSchema } from '@usewaypoint/block-spacer';
-import { Text, TextPropsSchema } from '@usewaypoint/block-text';
+import { Avatar, AvatarPropsSchema } from '@manelcaro/email-builder-js';
+import { Button, ButtonPropsSchema } from '@manelcaro/email-builder-js';
+import { Divider, DividerPropsSchema } from '@manelcaro/email-builder-js';
+import { Heading, HeadingPropsSchema } from '@manelcaro/email-builder-js';
+import { Html, HtmlPropsSchema } from '@manelcaro/email-builder-js';
+import { Image, ImagePropsSchema } from '@manelcaro/email-builder-js';
+import { Spacer, SpacerPropsSchema } from '@manelcaro/email-builder-js';
+import { Text, TextPropsSchema } from '@manelcaro/email-builder-js';
 import {
   buildBlockComponent,
   buildBlockConfigurationDictionary,
   buildBlockConfigurationSchema,
-} from '@usewaypoint/document-core';
+} from '@manelcaro/email-builder-js';
 
 import ColumnsContainerEditor from '../blocks/ColumnsContainer/ColumnsContainerEditor';
 import ColumnsContainerPropsSchema from '../blocks/ColumnsContainer/ColumnsContainerPropsSchema';

@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from '@usewaypoint/email-builder';
+import { renderToStaticMarkup } from '@manelcaro/email-builder-js';
 import { TEditorConfiguration } from './documents/editor/core';
 import { postProcessForOutlook } from './outlook';
 
