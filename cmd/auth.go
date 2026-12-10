@@ -699,20 +699,26 @@ func (a *App) createFirstUser(c *echo.Context, email, username, password, passwo
 	}
 
 	// Create the default "Super Admin" with all permissions if it doesn't exist.
-	if _, err := a.core.GetRole(auth.SuperAdminRoleID); err != nil {
+	roleID, err := a.core.GetSuperAdminRoleID()
+	if err != nil {
+		return err
+	}
+	if roleID == 0 {
 		r := auth.Role{
 			Type: auth.RoleTypeUser,
-			Name: null.NewString("Super Admin", true),
+			Name: null.NewString(auth.SuperAdminRoleName, true),
 		}
 		for p := range a.cfg.Permissions {
 			r.Permissions = append(r.Permissions, p)
 		}
 
-		// Create the role in the DB.
-		if _, err := a.core.CreateRole(r); err != nil {
+		created, err := a.core.CreateRole(r)
+		if err != nil {
 			return err
 		}
+		roleID = created.ID
 	}
+	auth.SetSuperAdminRoleID(roleID)
 
 	// Create the super admin user in the DB.
 	u := auth.User{
@@ -723,7 +729,7 @@ func (a *App) createFirstUser(c *echo.Context, email, username, password, passwo
 		Name:          username,
 		Password:      null.NewString(password, true),
 		Email:         null.NewString(email, true),
-		UserRoleID:    auth.SuperAdminRoleID,
+		UserRoleID:    roleID,
 		Status:        auth.UserStatusEnabled,
 	}
 	if _, err := a.core.CreateUser(u); err != nil {

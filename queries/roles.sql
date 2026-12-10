@@ -28,6 +28,10 @@ SELECT p.*, COALESCE(l.listPerms, '[]'::JSONB) AS "list_permissions" FROM mainro
     LEFT JOIN listPerms l ON p.id = l.parent_id ORDER BY %order%;
 
 
+-- name: get-super-admin-role
+-- The name matches auth.SuperAdminRoleName.
+SELECT id FROM listmonk.lm_roles WHERE type = 'user' AND name = 'Super Admin' AND parent_id IS NULL;
+
 -- name: create-role
 INSERT INTO listmonk.lm_roles (name, type, permissions, created_at, updated_at) VALUES($1, $2, $3, NOW(), NOW()) RETURNING *;
 

@@ -8,8 +8,6 @@ import { t, ts, tc } from '../i18n.js';
 import { useSession } from './session.jsx';
 import './settings.css';
 
-const SUPER_ADMIN_ROLE_ID = 1;
-
 const KINDS = {
   user: { api: '/api/roles/users', base: '/admin/users/roles', title: 'users.userRoles' },
   list: { api: '/api/roles/lists', base: '/admin/users/roles/lists', title: 'users.listRoles' },
@@ -20,9 +18,14 @@ const RISKY = {
   'users:manage': 'https://listmonk.app/docs/roles-and-permissions/#:~:text=users:manage',
 };
 
+function isSuperAdminRole(id, config) {
+  const superID = Number(config?.super_admin_role_id);
+  return superID > 0 && Number(id) === superID;
+}
+
 function RolesList({ kind }) {
   const k = KINDS[kind];
-  const { can } = useSession();
+  const { can, config } = useSession();
   const canManage = can('roles:manage');
   const navigate = useNavigate();
   const toast = useToast();
@@ -62,7 +65,7 @@ function RolesList({ kind }) {
       key: 'name',
       label: tc('globals.terms.role', 1),
       render: (r) => (
-        <Link to={`${k.base}/${r.id}`} style={r.id === SUPER_ADMIN_ROLE_ID ? { fontWeight: 700 } : undefined}>{r.name}</Link>
+        <Link to={`${k.base}/${r.id}`} style={isSuperAdminRole(r.id, config) ? { fontWeight: 700 } : undefined}>{r.name}</Link>
       ),
     },
     {
@@ -83,7 +86,7 @@ function RolesList({ kind }) {
         <>
           <Link to={`${k.base}/${r.id}`}>{t('globals.buttons.edit')}</Link>
           <button type="button" className="secondary small" disabled={act.busy} onClick={() => clone(r)}>{t('globals.buttons.clone')}</button>
-          {r.id !== SUPER_ADMIN_ROLE_ID ? (
+          {!isSuperAdminRole(r.id, config) ? (
             <button type="button" className="danger small" disabled={act.busy} onClick={() => remove(r)}>{t('globals.buttons.delete')}</button>
           ) : null}
         </>
@@ -165,7 +168,7 @@ export function UserRole() {
     }
   }, [role?.id, role?.updated_at]);
 
-  const disabled = !can('roles:manage') || Number(id) === SUPER_ADMIN_ROLE_ID;
+  const disabled = !can('roles:manage') || isSuperAdminRole(id, config);
   const allPerms = groups.flatMap((g) => g.permissions);
 
   const toggle = (p, on) => setPerms((cur) => {
@@ -193,7 +196,7 @@ export function UserRole() {
       </PageHead>
       {!isNew ? <Loading state={all} /> : null}
       {notFound ? <Notice error={ts('globals.messages.notFound', { name: tc('globals.terms.role', 1) })} /> : null}
-      {Number(id) === SUPER_ADMIN_ROLE_ID ? <Notice>{t('roles.superAdminLocked')}</Notice> : null}
+      {isSuperAdminRole(id, config) ? <Notice>{t('roles.superAdminLocked')}</Notice> : null}
       {isNew || role ? (
         <form onSubmit={onSubmit}>
           <fieldset className="plain-fieldset" disabled={disabled || save.busy}>

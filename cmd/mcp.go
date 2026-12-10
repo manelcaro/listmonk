@@ -660,7 +660,7 @@ func (t mcpTool) makeSchema() map[string]any {
 
 // mcpHasPerm checks if the user has any of the given permissions. No perms means no restriction.
 func mcpHasPerm(u auth.User, perms []string) bool {
-	if len(perms) == 0 || u.UserRole.ID == auth.SuperAdminRoleID {
+	if len(perms) == 0 || auth.IsSuperAdminRole(u.UserRole.ID) {
 		return true
 	}
 

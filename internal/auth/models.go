@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"sync/atomic"
 
 	"github.com/labstack/echo/v5"
 	"github.com/lib/pq"
@@ -27,8 +28,9 @@ const (
 )
 
 const (
-	// SuperAdminRoleID is the database ID of the primordial super admin role.
-	SuperAdminRoleID = 1
+	// SuperAdminRoleName is the name of the primordial super admin role.
+	// The database id is whatever row has this name; it is not a fixed number.
+	SuperAdminRoleName = "Super Admin"
 
 	// User.
 	UserTypeUser       = "user"
@@ -40,6 +42,24 @@ const (
 	RoleTypeUser = "user"
 	RoleTypeList = "list"
 )
+
+// superAdminRoleID is the id of the Super Admin role loaded from the database.
+var superAdminRoleID atomic.Int64
+
+// SetSuperAdminRoleID stores the id of the Super Admin role.
+func SetSuperAdminRoleID(id int) {
+	superAdminRoleID.Store(int64(id))
+}
+
+// SuperAdminRoleID returns the id loaded by SetSuperAdminRoleID. It is 0 until that role exists.
+func SuperAdminRoleID() int {
+	return int(superAdminRoleID.Load())
+}
+
+// IsSuperAdminRole reports whether id is the loaded Super Admin role.
+func IsSuperAdminRole(id int) bool {
+	return id != 0 && id == SuperAdminRoleID()
+}
 
 // List of all granular permissions.
 const (
@@ -161,7 +181,7 @@ type ListRole struct {
 // HasPerm checks if the user has a specific permission.
 func (u *User) HasPerm(perm string) bool {
 	// Short-circuit if the user is the primordial super admin.
-	if u.UserRoleID == SuperAdminRoleID {
+	if IsSuperAdminRole(u.UserRole.ID) {
 		return true
 	}
 
@@ -204,7 +224,7 @@ func (u *User) HasListPerm(types PermType, listIDs ...int) error {
 
 func (u *User) hasListPerm(perm string, listID int) bool {
 	// Short-circuit if the user is the primordial super admin.
-	if u.UserRoleID == SuperAdminRoleID {
+	if IsSuperAdminRole(u.UserRole.ID) {
 		return true
 	}
 
@@ -226,7 +246,7 @@ func (u *User) GetPermittedLists(types PermType) (bool, []int) {
 	}
 
 	// Short-circuit if the user is the primordial super admin.
-	if u.UserRoleID == SuperAdminRoleID {
+	if IsSuperAdminRole(u.UserRole.ID) {
 		return true, nil
 	}
 

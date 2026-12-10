@@ -61,12 +61,12 @@ test.describe('First-time user setup', () => {
       page.locator('button[type=submit]').click(),
     ]);
 
-    // The new user is the "Super Admin" (role id 1).
+    // The new user has the Super Admin role, whatever id the database assigned.
     await page.goto(USERS);
     const row = userRow(page, 'super');
     await openMenu(row);
     await Promise.all([page.waitForURL('**/admin/users/*'), row.getByTestId('btn-edit').click()]);
-    await expect(page.locator('select[name=user_role]')).toHaveValue('1');
+    await expect(page.locator('select[name=user_role] option:checked')).toHaveText('Super Admin');
   });
 });
 

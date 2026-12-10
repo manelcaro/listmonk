@@ -315,7 +315,7 @@ func installUser(username, password, apiUsername string, q *models.Queries) {
 
 	// Create the Super Admin role in the DB.
 	var role auth.Role
-	if err := q.CreateRole.Get(&role, "Super Admin", auth.RoleTypeUser, pq.Array(perms)); err != nil {
+	if err := q.CreateRole.Get(&role, auth.SuperAdminRoleName, auth.RoleTypeUser, pq.Array(perms)); err != nil {
 		lo.Fatalf("error creating super admin role: %v", err)
 	}
 

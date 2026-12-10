@@ -13,12 +13,16 @@ INSERT INTO listmonk.lm_users (username, password_login, password, email, name, 
     ), $4, $5, $6, (SELECT id FROM listmonk.lm_roles WHERE id = $7 AND type = 'user'), (SELECT id FROM listmonk.lm_roles WHERE id = $8 AND type = 'list'), $9) RETURNING id;
 
 -- name: update-user
-WITH u AS (
+WITH super AS (
+    -- The name matches auth.SuperAdminRoleName.
+    SELECT id FROM listmonk.lm_roles WHERE type = 'user' AND name = 'Super Admin' AND parent_id IS NULL
+),
+u AS (
     -- Edit is only allowed if there are more than 1 active super users or
     -- if the only superadmin user's status/role isn't being changed.
     SELECT
         CASE
-            WHEN (SELECT COUNT(*) FROM listmonk.lm_users WHERE id != $1 AND status = 'enabled' AND type = 'user' AND user_role_id = 1) = 0  AND ($8 != 1 OR $10 != 'enabled')
+            WHEN (SELECT COUNT(*) FROM listmonk.lm_users WHERE id != $1 AND status = 'enabled' AND type = 'user' AND user_role_id = (SELECT id FROM super)) = 0 AND ($8 != (SELECT id FROM super) OR $10 != 'enabled')
             THEN FALSE
             ELSE TRUE
         END AS canEdit
@@ -48,8 +52,12 @@ UPDATE listmonk.lm_users SET
     WHERE id=$1 AND (SELECT canEdit FROM u) = TRUE;
 
 -- name: delete-users
-WITH u AS (
-    SELECT COUNT(*) AS num FROM listmonk.lm_users WHERE NOT(id = ANY($1)) AND user_role_id=1 AND type='user' AND status='enabled'
+WITH super AS (
+    -- The name matches auth.SuperAdminRoleName.
+    SELECT id FROM listmonk.lm_roles WHERE type = 'user' AND name = 'Super Admin' AND parent_id IS NULL
+),
+u AS (
+    SELECT COUNT(*) AS num FROM listmonk.lm_users WHERE NOT(id = ANY($1)) AND user_role_id = (SELECT id FROM super) AND type='user' AND status='enabled'
 )
 DELETE FROM listmonk.lm_users WHERE id = ANY($1) AND (SELECT num FROM u) > 0;
 

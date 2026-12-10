@@ -7,6 +7,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/knadh/listmonk/internal/auth"
 	"github.com/knadh/listmonk/internal/captcha"
 	"github.com/labstack/echo/v5"
 	null "gopkg.in/volatiletech/null.v6"
@@ -33,15 +34,16 @@ type serverConfig struct {
 		CustomCSS string `json:"custom_css"`
 		CustomJS  string `json:"custom_js"`
 	} `json:"appearance"`
-	MediaProvider string          `json:"media_provider"`
-	Messengers    []string        `json:"messengers"`
-	Langs         []i18nLang      `json:"langs"`
-	Lang          string          `json:"lang"`
-	Permissions   json.RawMessage `json:"permissions"`
-	Update        *AppUpdate      `json:"update"`
-	NeedsRestart  bool            `json:"needs_restart"`
-	HasLegacyUser bool            `json:"has_legacy_user"`
-	Version       string          `json:"version"`
+	MediaProvider    string          `json:"media_provider"`
+	Messengers       []string        `json:"messengers"`
+	Langs            []i18nLang      `json:"langs"`
+	Lang             string          `json:"lang"`
+	Permissions      json.RawMessage `json:"permissions"`
+	Update           *AppUpdate      `json:"update"`
+	NeedsRestart     bool            `json:"needs_restart"`
+	HasLegacyUser    bool            `json:"has_legacy_user"`
+	Version          string          `json:"version"`
+	SuperAdminRoleID int             `json:"super_admin_role_id"`
 }
 
 func (a *App) makeServerConfig() (serverConfig, error) {
@@ -102,6 +104,7 @@ func (a *App) makeServerConfig() (serverConfig, error) {
 	out.Update = a.update
 	a.Unlock()
 	out.Version = versionString
+	out.SuperAdminRoleID = auth.SuperAdminRoleID()
 
 	return out, nil
 }

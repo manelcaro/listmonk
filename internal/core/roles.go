@@ -1,6 +1,7 @@
 package core
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 
@@ -26,6 +27,20 @@ func (c *Core) GetRoles(searchStr, orderBy, order string) ([]auth.Role, error) {
 	}
 
 	return out, nil
+}
+
+// GetSuperAdminRoleID returns the id of the role named Super Admin.
+// A missing role returns 0 and a nil error.
+func (c *Core) GetSuperAdminRoleID() (int, error) {
+	var id int
+	if err := c.q.GetSuperAdminRole.Get(&id); err != nil {
+		if err == sql.ErrNoRows {
+			return 0, nil
+		}
+		return 0, echo.NewHTTPError(http.StatusInternalServerError,
+			c.i18n.Ts("globals.messages.errorFetching", "name", "role", "error", pqErrMsg(err)))
+	}
+	return id, nil
 }
 
 // GetRole retrieves a role.

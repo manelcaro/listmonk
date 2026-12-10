@@ -17,8 +17,9 @@ func mcpTestServer() *echo.Echo {
 	e := echo.New()
 	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
-			u := auth.User{Type: auth.UserTypeAPI, UserRoleID: auth.SuperAdminRoleID}
-			u.UserRole.ID = auth.SuperAdminRoleID
+			auth.SetSuperAdminRoleID(2)
+			u := auth.User{Type: auth.UserTypeAPI}
+			u.UserRole.ID = auth.SuperAdminRoleID()
 			c.Set(auth.UserHTTPCtxKey, u)
 			return next(c)
 		}

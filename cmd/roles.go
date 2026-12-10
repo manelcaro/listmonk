@@ -74,7 +74,7 @@ func (a *App) UpdateUserRole(c *echo.Context) error {
 	id := getID(c)
 
 	// ID 1 is reserved for the Super Admin user role.
-	if id == auth.SuperAdminRoleID {
+	if auth.IsSuperAdminRole(id) {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidID"))
 	}
 
@@ -110,7 +110,7 @@ func (a *App) UpdateListRole(c *echo.Context) error {
 	id := getID(c)
 
 	// ID 1 is reserved for the Super Admin user role.
-	if id == auth.SuperAdminRoleID {
+	if auth.IsSuperAdminRole(id) {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidID"))
 	}
 
@@ -147,7 +147,7 @@ func (a *App) DeleteRole(c *echo.Context) error {
 	id := getID(c)
 
 	// ID 1 is reserved for the Super Admin user role.
-	if id == auth.SuperAdminRoleID {
+	if auth.IsSuperAdminRole(id) {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidID"))
 	}
 
