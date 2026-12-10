@@ -74,7 +74,7 @@ const EmailBuilder = forwardRef(function EmailBuilder({
     <div className="email-builder-container" style={{ position: 'relative', height, overflow: 'hidden' }}>
       <ThemeProvider theme={theme}>
         <ScopedCssBaseline sx={{ height: '100%' }}>
-          <App data={{}} height={height} />
+          <App height={height} />
         </ScopedCssBaseline>
       </ThemeProvider>
     </div>

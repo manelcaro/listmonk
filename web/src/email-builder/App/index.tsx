@@ -1,5 +1,5 @@
 import { Stack, useTheme } from '@mui/material';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import { TEditorConfiguration } from '../documents/editor/core';
 import { setDocument, subscribeDocument, useInspectorDrawerOpen, useReadOnly, useSamplesDrawerOpen } from '../documents/editor/EditorContext';
@@ -39,20 +39,22 @@ export default function App(props: AppProps) {
   const marginLeftTransition = useDrawerTransition('margin-left', samplesDrawerOpen);
   const marginRightTransition = useDrawerTransition('margin-right', inspectorDrawerOpen);
 
-  if (props.data) {
-    setDocument(props.data)
-  } else {
-    setDocument(DEFAULT_SOURCE)
-  }
+  // The document is loaded by EmailBuilder before this renders. Writing it here, on every
+  // render, notifies the form and paints this component again.
+  const dataKey = props.data && Object.keys(props.data).length > 0 ? JSON.stringify(props.data) : '';
+  useEffect(() => {
+    if (!dataKey) return;
+    setDocument(JSON.parse(dataKey));
+  }, [dataKey]);
 
-  if (props.onChange) {
-    subscribeDocument ((document) => {
-      props.onChange?.(
-        document,
-        renderHtmlWithMeta(document, { rootBlockId: 'root', outlook: Boolean(document.root?.data?.outlook) })
-      )
-    })
-  }
+  const onChangeRef = useRef(props.onChange);
+  onChangeRef.current = props.onChange;
+  useEffect(() => subscribeDocument((document) => {
+    onChangeRef.current?.(
+      document,
+      renderHtmlWithMeta(document, { rootBlockId: 'root', outlook: Boolean(document.root?.data?.outlook) })
+    );
+  }), []);
 
   return (
     <>
