@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -1218,11 +1219,22 @@ func awaitReload(sigChan chan os.Signal, closerWait chan bool, closer func()) ch
 	out := make(chan bool)
 
 	// Respawn a new process and exit the running one.
+	// Windows has no execve, so the new process is started and this one exits.
 	respawn := func() {
+		if runtime.GOOS == "windows" {
+			cmd := exec.Command(os.Args[0], os.Args[1:]...)
+			cmd.Env = os.Environ()
+			cmd.Stdin = os.Stdin
+			cmd.Stdout = os.Stdout
+			cmd.Stderr = os.Stderr
+			if err := cmd.Start(); err != nil {
+				lo.Fatalf("error spawning process: %v", err)
+			}
+			os.Exit(0)
+		}
 		if err := syscall.Exec(os.Args[0], os.Args, os.Environ()); err != nil {
 			lo.Fatalf("error spawning process: %v", err)
 		}
-		os.Exit(0)
 	}
 
 	// Listen for reload signal.
