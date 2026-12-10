@@ -30,6 +30,15 @@ func (c *Core) GetSettings() (models.Settings, error) {
 			c.i18n.Ts("settings.errorEncoding", "error", err.Error()))
 	}
 
+	// A missing key is the same as the default: the public credit stays visible.
+	// A stored false must stay false, so this only fills the gap.
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(b), &raw); err == nil {
+		if _, ok := raw["appearance.public.show_powered_by"]; !ok {
+			out.ShowPoweredBy = true
+		}
+	}
+
 	return out, nil
 }
 

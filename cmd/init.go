@@ -146,10 +146,11 @@ type Config struct {
 	} `koanf:"security"`
 
 	Appearance struct {
-		AdminCSS  []byte `koanf:"admin.custom_css"`
-		AdminJS   []byte `koanf:"admin.custom_js"`
-		PublicCSS []byte `koanf:"public.custom_css"`
-		PublicJS  []byte `koanf:"public.custom_js"`
+		AdminCSS      []byte `koanf:"admin.custom_css"`
+		AdminJS       []byte `koanf:"admin.custom_js"`
+		PublicCSS     []byte `koanf:"public.custom_css"`
+		PublicJS      []byte `koanf:"public.custom_js"`
+		ShowPoweredBy bool   `koanf:"public.show_powered_by"`
 	}
 
 	HasLegacyUser bool
@@ -565,6 +566,10 @@ func initConstConfig(ko *koanf.Koanf) *Config {
 
 	if err := ko.UnmarshalWithConf("appearance", &c.Appearance, koanf.UnmarshalConf{FlatPaths: true}); err != nil {
 		lo.Fatalf("error loading app.appearance config: %v", err)
+	}
+	// A database that has not stored the key yet keeps the public credit visible.
+	if !ko.Exists("appearance.public.show_powered_by") {
+		c.Appearance.ShowPoweredBy = true
 	}
 
 	c.FromEmail = getDefaultFromEmail(ko)

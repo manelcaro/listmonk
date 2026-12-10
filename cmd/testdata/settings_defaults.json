@@ -203,6 +203,7 @@
   "appearance.admin.custom_js": "",
   "appearance.public.custom_css": "",
   "appearance.public.custom_js": "",
+  "appearance.public.show_powered_by": true,
   "maintenance.db": {
     "vacuum": false,
     "vacuum_cron_interval": "0 2 * * *"

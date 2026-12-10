@@ -433,6 +433,14 @@ export function AppearanceTab({ ctx }) {
       <p className="muted">
         {sub === 'admin' ? t('settings.appearance.adminHelp') : t('settings.appearance.publicHelp')}
       </p>
+      {sub === 'public' ? (
+        <Switch
+          ctx={ctx}
+          path="appearance.public.show_powered_by"
+          label={t('settings.appearance.showPoweredBy')}
+          help={t('settings.appearance.showPoweredByHelp')}
+        />
+      ) : null}
       <Suspense fallback={<p className="muted">{t('settings.appearance.loadingEditor')}</p>}>
         <Section title={t('settings.appearance.customCSS')}>
           <CodeEditor

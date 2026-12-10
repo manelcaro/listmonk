@@ -731,6 +731,8 @@
     "settings.appearance.customJS": "JavaScript adicional",
     "settings.appearance.loadingEditor": "Cargando el editor de código.",
     "settings.appearance.publicHelp": "CSS y JavaScript personalizado para aplicar en las páginas públicas.",
+    "settings.appearance.showPoweredBy": "Mostrar «Powered by listmonk»",
+    "settings.appearance.showPoweredByHelp": "Muestra el crédito de listmonk en el pie de las páginas públicas.",
     "settings.bounces.azureSharedSecret": "Secreto Compartido de Azure Event Grid",
     "settings.bounces.azureSharedSecretHeader": "Nombre del Encabezado de Secreto Compartido de Azure",
     "settings.bounces.azureSharedSecretHeaderHelp": "Nombre opcional del encabezado HTTP para leer el secreto compartido de Azure. Si está vacío, listmonk usa X-Listmonk-Webhook-Secret.",

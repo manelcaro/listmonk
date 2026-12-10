@@ -287,16 +287,24 @@ func (a *App) RobotsTxt(c *echo.Context) error {
 	return c.Blob(http.StatusOK, "text/plain; charset=utf-8", b)
 }
 
-// GetPublicAppearance returns the site name, logo, and favicon, and the custom CSS
-// and JS that the admin settings set for the public pages. The admin CSS and JS
-// are read from /api/config.
+// GetPublicAppearance returns the site name, logo, and favicon, the custom CSS
+// and JS that the admin settings set for the public pages, and whether the
+// public footer shows the listmonk credit. The admin CSS and JS are read from /api/config.
 func (a *App) GetPublicAppearance(c *echo.Context) error {
-	return c.JSON(http.StatusOK, okResp{map[string]string{
-		"site_name":   a.cfg.SiteName,
-		"logo_url":    a.urlCfg.LogoURL,
-		"favicon_url": a.urlCfg.FaviconURL,
-		"custom_css":  string(a.cfg.Appearance.PublicCSS),
-		"custom_js":   string(a.cfg.Appearance.PublicJS),
+	return c.JSON(http.StatusOK, okResp{struct {
+		SiteName      string `json:"site_name"`
+		LogoURL       string `json:"logo_url"`
+		FaviconURL    string `json:"favicon_url"`
+		CustomCSS     string `json:"custom_css"`
+		CustomJS      string `json:"custom_js"`
+		ShowPoweredBy bool   `json:"show_powered_by"`
+	}{
+		SiteName:      a.cfg.SiteName,
+		LogoURL:       a.urlCfg.LogoURL,
+		FaviconURL:    a.urlCfg.FaviconURL,
+		CustomCSS:     string(a.cfg.Appearance.PublicCSS),
+		CustomJS:      string(a.cfg.Appearance.PublicJS),
+		ShowPoweredBy: a.cfg.Appearance.ShowPoweredBy,
 	}})
 }
 

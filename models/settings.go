@@ -199,4 +199,5 @@ type Settings struct {
 	AdminCustomJS   string `json:"appearance.admin.custom_js"`
 	PublicCustomCSS string `json:"appearance.public.custom_css"`
 	PublicCustomJS  string `json:"appearance.public.custom_js"`
+	ShowPoweredBy   bool   `json:"appearance.public.show_powered_by"`
 }

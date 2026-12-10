@@ -80,6 +80,9 @@ function toForm(data) {
     actions[typ] = { count: 2, action: 'none', ...actions[typ] };
   });
   d['bounce.actions'] = actions;
+  if (typeof d['appearance.public.show_powered_by'] !== 'boolean') {
+    d['appearance.public.show_powered_by'] = true;
+  }
   return d;
 }
 

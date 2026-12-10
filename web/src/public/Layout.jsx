@@ -11,9 +11,11 @@ export default function PublicLayout({ children, wide }) {
         <Link to="/"><img src={site.logo_url || DEFAULT_LOGO} alt={site.site_name || 'listmonk'} className="logo" /></Link>
       </header>
       <main className={`card${wide ? ' wide' : ''}`}>{children}</main>
-      <footer className="public-footer muted">
-        {t('public.poweredBy')} <a href="https://listmonk.app" target="_blank" rel="noreferrer">listmonk</a>
-      </footer>
+      {site.show_powered_by !== false && (
+        <footer className="public-footer muted">
+          {t('public.poweredBy')} <a href="https://listmonk.app" target="_blank" rel="noreferrer">listmonk</a>
+        </footer>
+      )}
     </div>
   );
 }
