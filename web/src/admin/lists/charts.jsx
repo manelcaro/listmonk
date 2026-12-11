@@ -101,7 +101,8 @@ function niceStep(raw) {
 }
 
 // Multi-series line chart. series: [{label, color, points: [{t, y}], dashed, note}].
-export function LineChart({ series, interval = 'day', height = 220, legend = true, empty = t('analytics.noData') }) {
+// area paints a fill under each line, as on the dashboard.
+export function LineChart({ series, interval = 'day', height = 220, legend = true, area = false, empty = t('analytics.noData') }) {
   const { xs, rows } = useMemo(() => alignSeries(series, interval), [series, interval]);
   const [hover, setHover] = useState(null);
 
@@ -147,8 +148,11 @@ export function LineChart({ series, interval = 'day', height = 220, legend = tru
             const s = series[si];
             const color = s.color || COLORS[si % COLORS.length];
             const d = ys.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+            const floor = y(0).toFixed(1);
+            const areaD = `${d} L${x(n - 1).toFixed(1)},${floor} L${x(0).toFixed(1)},${floor} Z`;
             return (
               <g key={si}>
+                {n > 1 && area && !s.dashed ? <path d={areaD} fill={color} fillOpacity="0.15" stroke="none" /> : null}
                 {n > 1 ? <path d={d} fill="none" stroke={color} strokeWidth="2" strokeDasharray={s.dashed ? '6 4' : undefined} /> : null}
                 {(n === 1 || hover !== null) ? (
                   <circle cx={x(hover ?? 0)} cy={y(ys[hover ?? 0])} r="3.5" fill={color} />

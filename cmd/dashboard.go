@@ -22,9 +22,10 @@ var processStartedAt = time.Now()
 
 // systemStats holds system metrics.
 type systemStats struct {
-	Uptime   string `json:"uptime"`
-	NumCPU   int    `json:"num_cpu"`
-	AppMemMB uint64 `json:"app_mem_mb"`
+	Uptime    string `json:"uptime"`
+	NumCPU    int    `json:"num_cpu"`
+	AppMemMB  uint64 `json:"app_mem_mb"`
+	AppMemPct int    `json:"app_mem_pct"`
 
 	HasHostMem bool   `json:"has_host_mem"`
 	MemUsedMB  uint64 `json:"mem_used_mb"`
@@ -36,6 +37,9 @@ type systemStats struct {
 	Load5   string `json:"load5"`
 	Load15  string `json:"load15"`
 	LoadPct int    `json:"load_pct"`
+
+	HasCPU bool `json:"has_cpu"`
+	CPUPct int  `json:"cpu_pct"`
 
 	CacheSlowQueries bool `json:"cache_slow_queries"`
 }
@@ -108,8 +112,8 @@ func getSystemStats() systemStats {
 		NumCPU: runtime.NumCPU(),
 	}
 
-	// Process memory (RSS on Linux, otherwise memory reserved by the Go runtime).
-	if rss, ok := readProcRSS(); ok {
+	// Process memory: RSS on Linux, working set on Windows, otherwise Go's reserved memory.
+	if rss, ok := readPlatformProcess(); ok {
 		s.AppMemMB = rss / 1024 / 1024
 	} else {
 		var m runtime.MemStats
@@ -117,12 +121,31 @@ func getSystemStats() systemStats {
 		s.AppMemMB = m.Sys / 1024 / 1024
 	}
 
-	if total, avail, ok := readMemInfo(); ok && total > 0 {
+	if total, avail, ok := readPlatformMemory(); ok && total > 0 {
 		used := total - avail
 		s.HasHostMem = true
 		s.MemUsedMB = used / 1024 / 1024
 		s.MemTotalMB = total / 1024 / 1024
 		s.MemPct = int(float64(used) / float64(total) * 100)
+	}
+	if s.AppMemMB > 0 {
+		pct := 1
+		if s.MemTotalMB > 0 {
+			pct = int(float64(s.AppMemMB) / float64(s.MemTotalMB) * 100)
+		} else {
+			var m runtime.MemStats
+			runtime.ReadMemStats(&m)
+			if m.Sys > 0 {
+				pct = int(float64(m.Alloc) / float64(m.Sys) * 100)
+			}
+		}
+		if pct < 1 {
+			pct = 1
+		}
+		if pct > 100 {
+			pct = 100
+		}
+		s.AppMemPct = pct
 	}
 
 	if l1, l5, l15, ok := readLoadAvg(); ok {
@@ -131,6 +154,9 @@ func getSystemStats() systemStats {
 		s.Load5 = fmt.Sprintf("%.2f", l5)
 		s.Load15 = fmt.Sprintf("%.2f", l15)
 		s.LoadPct = min(int(l1/float64(s.NumCPU)*100), 100)
+	} else if pct, ok := readPlatformCPU(); ok {
+		s.HasCPU = true
+		s.CPUPct = pct
 	}
 
 	return s

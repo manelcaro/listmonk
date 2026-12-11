@@ -1,63 +1,208 @@
-import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Archive,
+  ChartColumn,
+  ChevronRight,
+  CircleUser,
+  FileCode,
+  Images,
+  LayoutDashboard,
+  List,
+  LogOut,
+  MailWarning,
+  Megaphone,
+  PanelLeft,
+  Newspaper,
+  Plus,
+  ScrollText,
+  Settings,
+  Shield,
+  Upload,
+  UserRound,
+  Users,
+  Wrench,
+} from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAdminAppearance } from '../appearance.js';
 import { t, ts } from '../i18n.js';
 import { Button, Notice, ToastProvider } from '../ui.jsx';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+} from '@/components/ui/sidebar';
 import { SessionProvider, useSession } from './session.jsx';
 
 const nav = () => [
-  { group: '', items: [{ to: '/admin', label: t('globals.terms.dashboard'), end: true }] },
+  {
+    group: '',
+    items: [{ to: '/admin', label: t('globals.terms.dashboard'), end: true, icon: LayoutDashboard }],
+  },
   {
     group: t('globals.terms.lists'),
+    icon: List,
     items: [
-      { to: '/admin/lists', label: t('menu.allLists'), end: true },
-      { to: '/admin/lists/forms', label: t('globals.terms.forms'), end: true },
-      { to: '/admin/lists/analytics', label: t('globals.terms.analytics'), end: true },
+      { to: '/admin/lists', label: t('menu.allLists'), end: true, icon: List },
+      { to: '/admin/lists?status=archived', label: t('globals.terms.archived'), icon: Archive },
+      { to: '/admin/lists/analytics', label: t('globals.terms.analytics'), end: true, icon: ChartColumn },
+      { to: '/admin/lists/forms', label: t('globals.terms.forms'), end: true, icon: Newspaper },
     ],
   },
   {
     group: t('globals.terms.subscribers'),
+    icon: Users,
     perms: ['subscribers:get', 'subscribers:get_all', 'subscribers:import', 'bounces:get'],
     items: [
-      { to: '/admin/subscribers', label: t('menu.allSubscribers'), end: true, perms: ['subscribers:get', 'subscribers:get_all'] },
-      { to: '/admin/subscribers/import', label: t('globals.terms.import'), perms: ['subscribers:import'] },
-      { to: '/admin/subscribers/bounces', label: t('globals.terms.bounces'), perms: ['bounces:get'] },
+      { to: '/admin/subscribers', label: t('menu.allSubscribers'), end: true, icon: Users, perms: ['subscribers:get', 'subscribers:get_all'] },
+      { to: '/admin/subscribers/import', label: t('globals.terms.import'), icon: Upload, perms: ['subscribers:import'] },
+      { to: '/admin/subscribers/bounces', label: t('globals.terms.bounces'), icon: MailWarning, perms: ['bounces:get'] },
     ],
   },
   {
     group: t('globals.terms.campaigns'),
+    icon: Megaphone,
     perms: ['campaigns:get', 'campaigns:get_all', 'campaigns:manage', 'campaigns:manage_all', 'media:get', 'templates:get', 'campaigns:get_analytics'],
     items: [
-      { to: '/admin/campaigns', label: t('menu.allCampaigns'), end: true, perms: ['campaigns:get', 'campaigns:get_all'] },
-      { to: '/admin/campaigns/new', label: t('globals.buttons.createNew'), perms: ['campaigns:manage', 'campaigns:manage_all'] },
-      { to: '/admin/campaigns/media', label: t('globals.terms.media'), perms: ['media:get'] },
-      { to: '/admin/templates', label: t('globals.terms.templates'), perms: ['templates:get'] },
-      { to: '/admin/campaigns/analytics', label: t('globals.terms.analytics'), perms: ['campaigns:get_analytics'] },
+      { to: '/admin/campaigns', label: t('menu.allCampaigns'), end: true, icon: Megaphone, perms: ['campaigns:get', 'campaigns:get_all'] },
+      { to: '/admin/campaigns/new', label: t('globals.buttons.createNew'), icon: Plus, perms: ['campaigns:manage', 'campaigns:manage_all'] },
+      { to: '/admin/campaigns/media', label: t('globals.terms.media'), icon: Images, perms: ['media:get'] },
+      { to: '/admin/templates', label: t('globals.terms.templates'), icon: FileCode, perms: ['templates:get'] },
+      { to: '/admin/campaigns/analytics', label: t('globals.terms.analytics'), icon: ChartColumn, perms: ['campaigns:get_analytics'] },
     ],
   },
   {
     group: t('globals.terms.users'),
+    icon: UserRound,
     perms: ['users:get', 'roles:get'],
     items: [
-      { to: '/admin/users', label: t('globals.terms.users'), end: true, perms: ['users:get'] },
-      { to: '/admin/users/roles', label: t('users.userRoles'), end: true, perms: ['roles:get'] },
-      { to: '/admin/users/roles/lists', label: t('users.listRoles'), perms: ['roles:get'] },
+      { to: '/admin/users', label: t('globals.terms.users'), end: true, icon: UserRound, perms: ['users:get'] },
+      { to: '/admin/users/roles', label: t('users.userRoles'), end: true, icon: Shield, perms: ['roles:get'] },
+      { to: '/admin/users/roles/lists', label: t('users.listRoles'), icon: Shield, perms: ['roles:get'] },
     ],
   },
   {
     group: t('globals.terms.settings'),
+    icon: Settings,
     perms: ['settings:get', 'settings:maintain'],
     items: [
-      { to: '/admin/settings', label: t('globals.terms.settings'), end: true, perms: ['settings:get'] },
-      { to: '/admin/settings/maintenance', label: t('globals.terms.maintenance'), perms: ['settings:maintain'] },
-      { to: '/admin/settings/logs', label: t('globals.terms.logs'), perms: ['settings:get'] },
+      { to: '/admin/settings', label: t('globals.terms.settings'), end: true, icon: Settings, perms: ['settings:get'] },
+      { to: '/admin/settings/maintenance', label: t('globals.terms.maintenance'), icon: Wrench, perms: ['settings:maintain'] },
+      { to: '/admin/settings/logs', label: t('globals.terms.logs'), icon: ScrollText, perms: ['settings:get'] },
     ],
   },
 ];
 
+function isCurrent(pathname, search, to, end) {
+  const [path, query = ''] = to.split('?');
+  const have = new URLSearchParams(search);
+  if (query) {
+    if (pathname !== path) return false;
+    const want = new URLSearchParams(query);
+    for (const [key, value] of want) if (have.get(key) !== value) return false;
+    return true;
+  }
+  if (end && pathname === '/admin/lists' && have.get('status') === 'archived') return false;
+  if (end) return pathname === path;
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+function sectionActive(pathname, items) {
+  return items.some((item) => {
+    if (item.to === '/admin') return pathname === '/admin';
+    return pathname === item.to || pathname.startsWith(`${item.to}/`);
+  });
+}
+
+function MenuItems({ items, pathname, search, nested, onPick }) {
+  return (
+    <SidebarMenu className={nested ? 'pl-4 group-data-[collapsible=icon]:pl-0' : ''}>
+      {items.map((i) => {
+        const Icon = i.icon;
+        return (
+          <SidebarMenuItem key={i.to}>
+            <SidebarMenuButton
+              asChild
+              size="sm"
+              isActive={isCurrent(pathname, search, i.to, i.end)}
+              className="h-7 !text-[#f2f6fb] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+            >
+              <Link to={i.to} onClick={onPick}>
+                <Icon className="size-4 shrink-0 text-[#f2f6fb]" strokeWidth={2} />
+                <span className="group-data-[collapsible=icon]:hidden">{i.label}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        );
+      })}
+    </SidebarMenu>
+  );
+}
+
+function MenuGroup({ group, icon: Icon, items, pathname, search, openedFromRail }) {
+  const { state, setOpen: setSidebarOpen } = useSidebar();
+  const collapsed = state === 'collapsed';
+  const contains = sectionActive(pathname, items);
+  const [open, setOpen] = useState(contains);
+  useEffect(() => {
+    if (contains) setOpen(true);
+  }, [contains]);
+  function choose() {
+    if (!openedFromRail.current) return;
+    openedFromRail.current = false;
+    setSidebarOpen(false);
+  }
+  if (!group) {
+    return (
+      <SidebarGroup className="px-2 py-0.5 group-data-[collapsible=icon]:px-0">
+        <SidebarGroupContent>
+          <MenuItems items={items} pathname={pathname} search={search} onPick={choose} />
+        </SidebarGroupContent>
+      </SidebarGroup>
+    );
+  }
+  return (
+    <SidebarGroup className="px-2 py-0.5 group-data-[collapsible=icon]:px-0">
+      <button
+        type="button"
+        aria-expanded={open && !collapsed}
+        onClick={() => {
+          if (collapsed) {
+            openedFromRail.current = true;
+            setSidebarOpen(true);
+            setOpen(true);
+            return;
+          }
+          setOpen((value) => !value);
+        }}
+        className={`flex h-8 w-full items-center gap-2 rounded-md border-0 px-2 text-left text-sm !text-[#f2f6fb] hover:bg-[#2c4366] group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 ${collapsed && contains ? '!bg-[#2c4366]' : 'bg-transparent'}`}
+      >
+        <Icon className="size-4 shrink-0 text-[#f2f6fb]" strokeWidth={2} />
+        <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">{group}</span>
+        <ChevronRight className={`size-4 shrink-0 text-[#d5deea] transition-transform group-data-[collapsible=icon]:hidden ${open ? 'rotate-90' : ''}`} />
+      </button>
+      {open && !collapsed ? (
+        <SidebarGroupContent>
+          <MenuItems items={items} pathname={pathname} search={search} nested onPick={choose} />
+        </SidebarGroupContent>
+      ) : null}
+    </SidebarGroup>
+  );
+}
+
 function Nav() {
   const { profile, can } = useSession();
+  const { pathname, search } = useLocation();
   async function logout() {
     try {
       const out = await api('/api/logout', { method: 'POST' });
@@ -66,23 +211,57 @@ function Nav() {
       window.location.assign('/admin/login');
     }
   }
-  const itemClass = ({ isActive }) => `block rounded px-2 py-1 !text-[#f2f6fb] no-underline ${isActive ? 'bg-[#2c4366] !text-white' : 'hover:bg-[#2c4366] hover:!text-white'}`;
+  const { toggleSidebar, setOpen: setSidebarOpen } = useSidebar();
+  const openedFromRail = useRef(false);
   return (
-    <nav className="w-full shrink-0 bg-[#132033] px-3 py-4 text-[0.92rem] md:w-[220px]">
-      <NavLink to="/admin" className="mb-4 block text-lg font-bold !text-white no-underline" end>listmonk</NavLink>
-      {nav().filter((g) => !g.perms || can(...g.perms)).map((g) => (
-        <div key={g.group || 'home'}>
-          {g.group ? <div className="mb-1 mt-4 text-[0.72rem] font-semibold uppercase tracking-wide text-[#d5deea]">{g.group}</div> : null}
-          {g.items.filter((i) => !i.perms || can(...i.perms)).map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.end} className={itemClass}>{i.label}</NavLink>
-          ))}
-        </div>
-      ))}
-      <div className="mt-6 border-t border-[#2a3b55] pt-3">
-        <NavLink to="/admin/user/profile" className={itemClass}>{profile.name || profile.username}</NavLink>
-        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={logout}>{t('globals.buttons.logout')}</Button>
-      </div>
-    </nav>
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="px-2 py-3 group-data-[collapsible=icon]:px-0">
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="flex h-8 w-full items-center justify-start gap-2 border-0 bg-transparent px-2 text-sm font-semibold !text-[#f2f6fb] group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+        >
+          <PanelLeft className="size-4 shrink-0" />
+          <span className="truncate group-data-[collapsible=icon]:hidden">listmonk</span>
+        </button>
+      </SidebarHeader>
+      <SidebarContent>
+        {nav().filter((g) => !g.perms || can(...g.perms)).map((g) => (
+          <MenuGroup
+            key={g.group || 'home'}
+            group={g.group}
+            icon={g.icon}
+            pathname={pathname}
+            search={search}
+            openedFromRail={openedFromRail}
+            items={g.items.filter((i) => !i.perms || can(...i.perms))}
+          />
+        ))}
+      </SidebarContent>
+      <SidebarFooter className="p-2 group-data-[collapsible=icon]:px-0">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              isActive={isCurrent(pathname, search, '/admin/user/profile', true)}
+              size="sm"
+              className="h-7 !text-[#f2f6fb] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+            >
+              <NavLink to="/admin/user/profile" onClick={() => { if (!openedFromRail.current) return; openedFromRail.current = false; setSidebarOpen(false); }}>
+                <CircleUser className="size-4 shrink-0 text-[#f2f6fb]" strokeWidth={2} />
+                <span className="group-data-[collapsible=icon]:hidden">{profile.name || profile.username}</span>
+              </NavLink>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton size="sm" className="h-7 !text-[#f2f6fb] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0" onClick={logout}>
+              <LogOut className="size-4 shrink-0 text-[#f2f6fb]" strokeWidth={2} />
+              <span className="group-data-[collapsible=icon]:hidden">{t('globals.buttons.logout')}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
   );
 }
 
@@ -121,13 +300,18 @@ function Shell() {
   if (session.error) return <div className="m-8"><Notice error={session.error} /></div>;
   if (!session.profile) return null;
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <SidebarProvider style={{ '--sidebar-width': '220px' }}>
       <Nav />
-      <main className="min-w-0 flex-1 px-4 py-4 md:px-8 md:py-6">
-        <Banners />
-        <Outlet />
-      </main>
-    </div>
+      <SidebarInset className="min-w-0">
+        <div className="flex items-center gap-2 border-b border-border px-3 py-2 md:hidden">
+          <SidebarTrigger className="text-foreground" />
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col px-4 py-4 md:px-8 md:py-6">
+          <Banners />
+          <Outlet />
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }
 
