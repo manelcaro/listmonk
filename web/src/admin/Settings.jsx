@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, asRows } from '../api.js';
 import { t, tc, ts } from '../i18n.js';
-import { Loading, Notice, PageHead, Tabs, useLoad, useToast } from '../ui.jsx';
+import { Loading, Notice, PageHead, Tabs, useLoad, useToast , Button } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import { AppearanceTab, GeneralTab, MediaTab, PerformanceTab, PrivacyTab } from './settings/BasicTabs.jsx';
 import { BOUNCE_TYPES, BouncesTab } from './settings/BouncesTab.jsx';
@@ -10,7 +10,6 @@ import { MessengersTab } from './settings/MessengersTab.jsx';
 import { SecurityTab } from './settings/SecurityTab.jsx';
 import { SmtpTab, smtpPayload } from './settings/SmtpTab.jsx';
 import { awaitRestart, commas, hasDummy, isDummy, lines, setIn } from './settings/common.jsx';
-import './settings.css';
 
 // label is a translation key; it is translated when rendered.
 const TABS = [
@@ -257,10 +256,10 @@ export function Settings() {
   };
 
   return (
-    <form className="settings-form" onSubmit={onSubmit}>
+    <form className="flex flex-col" onSubmit={onSubmit}>
       <PageHead title={config?.version ? `${t('globals.terms.settings')} (${config.version})` : t('globals.terms.settings')}>
         {canManage ? (
-          <button type="submit" disabled={!form || Boolean(busy)}>{busy || t('globals.buttons.save')}</button>
+          <Button type="submit" disabled={!form || Boolean(busy)} variant="default">{busy || t('globals.buttons.save')}</Button>
         ) : null}
       </PageHead>
       <Loading state={state} />
@@ -268,22 +267,22 @@ export function Settings() {
       {!canManage && form ? <Notice>{t('settings.page.readOnly')}</Notice> : null}
       {form ? (
         <>
-          <div className="toolbar settings-search">
-            <input
+          <div className="mb-3 flex flex-wrap items-center gap-2 max-w-sm">
+            <input 
               type="search"
               placeholder={t('settings.page.search')}
               aria-label={t('settings.page.search')}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setSearch(e.target.value)}
             />
-            {searching ? <span className="muted small">{matches ? tc('settings.page.matching', matches) : t('settings.page.noMatch')}</span> : null}
+            {searching ? <span className="text-muted-foreground text-sm">{matches ? tc('settings.page.matching', matches) : t('settings.page.noMatch')}</span> : null}
           </div>
           {!searching ? <Tabs tabs={TABS.map((x) => ({ ...x, label: t(x.label) }))} active={tab} onChange={(id) => navigate(`/admin/settings/${id}`)} /> : null}
-          <fieldset ref={panelsRef} className="plain-fieldset" disabled={!canManage || Boolean(busy)}>
+          <fieldset ref={panelsRef} className="m-0 min-w-0 border-0 p-0" disabled={!canManage || Boolean(busy)}>
             {searching ? TABS.map((x) => (
-              <div key={x.id} className="settings-panel">
+              <div key={x.id} className="[&_h2]:mb-2 [&_h2]:mt-5 [&_h2]:text-base">
                 <h2>
-                  <button type="button" className="link" onClick={() => { setSearch(''); navigate(`/admin/settings/${x.id}`); }}>{t(x.label)}</button>
+                  <Button type="button" variant="link" onClick={() => { setSearch(''); navigate(`/admin/settings/${x.id}`); }}>{t(x.label)}</Button>
                 </h2>
                 {body(x.id)}
               </div>

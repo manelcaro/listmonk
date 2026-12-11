@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api.js';
-import { Notice, PageHead, useAction, useToast } from '../../ui.jsx';
+import { Notice, PageHead, useAction, useToast , Button } from '../../ui.jsx';
 import { t, ts } from '../../i18n.js';
 import { useSession } from '../session.jsx';
 import {
@@ -92,10 +92,10 @@ export function CampaignNew() {
           onContentType={onContentType}
         />
         <Notice error={action.error} />
-        <div className="row end" style={{ marginTop: '1rem' }}>
-          <button type="submit" disabled={action.busy || !form.lists.length}>{action.busy ? t('campaigns.creating') : t('globals.buttons.continue')}</button>
+        <div className="flex flex-wrap items-center gap-3 justify-end" style={{ marginTop: '1rem' }}>
+          <Button type="submit" disabled={action.busy || !form.lists.length} variant="default">{action.busy ? t('campaigns.creating') : t('globals.buttons.continue')}</Button>
         </div>
-        {!form.lists.length ? <p className="muted small right">{t('campaigns.chooseList')}</p> : null}
+        {!form.lists.length ? <p className="text-muted-foreground text-sm text-right">{t('campaigns.chooseList')}</p> : null}
       </form>
     </>
   );

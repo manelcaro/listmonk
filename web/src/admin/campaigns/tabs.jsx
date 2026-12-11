@@ -3,8 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, qs } from '../../api.js';
 import { locale, t, ts } from '../../i18n.js';
 import {
-  Check, Field, Notice, Tag, confirmAction, formatDate, useAction, useLoad, useToast,
-} from '../../ui.jsx';
+  Check, Field, Notice, Tag, confirmAction, formatDate, useAction, useLoad, useToast, Button } from '../../ui.jsx';
 import {
   COLORS, LineChart, LinksTable, isoDaysAgo, nowISO, toPoints,
 } from '../lists/charts.jsx';
@@ -23,9 +22,9 @@ export function OverviewTab({ camp, live }) {
   const lists = Array.isArray(camp.lists) ? camp.lists : [];
   const analytics = can('campaigns:get_analytics');
   const counter = (label, value, to) => (
-    <div className="box">
-      <div className="muted small">{label}</div>
-      <div className="stat">{to ? <Link to={to}>{num(value)}</Link> : num(value)}</div>
+    <div className="rounded-md border border-border bg-card p-4">
+      <div className="text-muted-foreground text-sm">{label}</div>
+      <div className="text-3xl font-semibold">{to ? <Link to={to}>{num(value)}</Link> : num(value)}</div>
     </div>
   );
 
@@ -36,45 +35,45 @@ export function OverviewTab({ camp, live }) {
 
   return (
     <>
-      <div className="grid two" style={{ marginBottom: '1rem' }}>
-        <div className="box">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]" style={{ marginBottom: '1rem' }}>
+        <div className="rounded-md border border-border bg-card p-4">
           <h3>{camp.subject}</h3>
-          <p className="muted small">{camp.from_email}</p>
-          <p className="small">
+          <p className="text-muted-foreground text-sm">{camp.from_email}</p>
+          <p className="text-sm">
             <StatusTag status={camp.status} />
             {camp.type === 'optin' ? <> <Tag kind="info">{t('campaigns.overviewOptin')}</Tag></> : null}
             {' '}
             {when}
           </p>
-          <p className="small muted">{ts('campaigns.overviewUpdated', { date: formatDate(camp.updated_at) })}</p>
+          <p className="text-sm text-muted-foreground">{ts('campaigns.overviewUpdated', { date: formatDate(camp.updated_at) })}</p>
         </div>
-        <div className="box">
+        <div className="rounded-md border border-border bg-card p-4">
           <h3>{t('globals.terms.lists')}</h3>
-          <div className="row">
+          <div className="flex flex-wrap items-center gap-3">
             {lists.length ? lists.map((l) => (l.id ? (
-              <Link key={l.id} to={`/admin/subscribers/lists/${l.id}`} className="tag info">{l.name}</Link>
-            ) : <span key={l.name} className="tag">{ts('campaigns.deletedList', { name: l.name })}</span>)) : <span className="muted">{t('campaigns.noLists')}</span>}
+              <Link key={l.id} to={`/admin/subscribers/lists/${l.id}`} className="text-primary">{l.name}</Link>
+            ) : <span key={l.name} className="">{ts('campaigns.deletedList', { name: l.name })}</span>)) : <span className="text-muted-foreground">{t('campaigns.noLists')}</span>}
           </div>
           {camp.tags?.length ? (
-            <p className="row small">
-              {camp.tags.map((tag) => <Link key={tag} to={`/admin/campaigns?tag=${encodeURIComponent(tag)}`} className="tag">#{tag}</Link>)}
+            <p className="flex flex-wrap items-center gap-3 text-sm">
+              {camp.tags.map((tag) => <Link key={tag} to={`/admin/campaigns?tag=${encodeURIComponent(tag)}`} className="">#{tag}</Link>)}
             </p>
           ) : null}
-          <p className="row">
-            <button type="button" className="secondary small copy-chip" title={t('globals.buttons.copy')} onClick={() => copyText(camp.id, toast)}>{t('globals.fields.id')} {camp.id}</button>
-            <button type="button" className="secondary small copy-chip" title={t('globals.buttons.copy')} onClick={() => copyText(camp.uuid, toast)}>{t('globals.fields.uuid')} {camp.uuid}</button>
+          <p className="flex flex-wrap items-center gap-3">
+            <Button type="button" className="font-mono text-xs" title={t('globals.buttons.copy')} variant="outline" size="sm" onClick={() => copyText(camp.id, toast)}>{t('globals.fields.id')} {camp.id}</Button>
+            <Button type="button" className="font-mono text-xs" title={t('globals.buttons.copy')} variant="outline" size="sm" onClick={() => copyText(camp.uuid, toast)}>{t('globals.fields.uuid')} {camp.uuid}</Button>
           </p>
         </div>
       </div>
 
-      <div className="grid overview-stats">
-        <div className="box">
-          <div className="muted small">{t('globals.terms.sent')}</div>
-          <div className="stat">{num(sent)}{toSend && camp.status !== 'finished' ? <span className="muted small"> / {num(toSend)}</span> : null}</div>
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [&_.stat_a]:no-underline">
+        <div className="rounded-md border border-border bg-card p-4">
+          <div className="text-muted-foreground text-sm">{t('globals.terms.sent')}</div>
+          <div className="text-3xl font-semibold">{num(sent)}{toSend && camp.status !== 'finished' ? <span className="text-muted-foreground text-sm"> / {num(toSend)}</span> : null}</div>
           {camp.status === 'running' ? (
             <>
               <progress value={sent} max={toSend || 1} style={{ width: '100%' }} aria-label={t('globals.terms.progress')} />
-              <div className="small muted">{pct}% · {Math.round(live?.rate || 0)} / {t('globals.terms.minuteShort')}</div>
+              <div className="text-sm text-muted-foreground">{pct}% · {Math.round(live?.rate || 0)} / {t('globals.terms.minuteShort')}</div>
             </>
           ) : null}
         </div>
@@ -102,23 +101,23 @@ function CampaignCharts({ camp }) {
   const clickSeries = useMemo(() => [{ label: t('globals.terms.clicks'), color: COLORS[2], points: toPoints(clicks.data) }], [clicks.data]);
 
   const chart = (title, state, series) => (
-    <div className="box">
-      <h3 style={{ marginTop: 0 }}>{title} <span className="muted small">({t('globals.terms.last90Days')})</span></h3>
+    <div className="rounded-md border border-border bg-card p-4">
+      <h3 style={{ marginTop: 0 }}>{title} <span className="text-muted-foreground text-sm">({t('globals.terms.last90Days')})</span></h3>
       <Notice error={state.error} />
-      {state.loading ? <p className="muted">{t('globals.messages.loading')}</p> : !state.error ? <LineChart series={series} interval={interval} legend={false} /> : null}
+      {state.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : !state.error ? <LineChart series={series} interval={interval} legend={false} /> : null}
     </div>
   );
 
   return (
-    <div className="stack" style={{ marginTop: '1rem' }}>
-      <div className="grid two">
+    <div className="flex flex-col gap-4" style={{ marginTop: '1rem' }}>
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
         {chart(t('globals.terms.views'), views, viewSeries)}
         {chart(t('globals.terms.clicks'), clicks, clickSeries)}
       </div>
-      <div className="box">
+      <div className="rounded-md border border-border bg-card p-4">
         <h3 style={{ marginTop: 0 }}>{t('globals.terms.links')}</h3>
         <Notice error={links.error} />
-        {links.loading ? <p className="muted">{t('globals.messages.loading')}</p> : !links.error ? <LinksTable links={links.data} /> : null}
+        {links.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : !links.error ? <LinksTable links={links.data} /> : null}
       </div>
     </div>
   );
@@ -126,9 +125,9 @@ function CampaignCharts({ camp }) {
 
 export function AttribsTab({ form, set, editable }) {
   return (
-    <div className="box">
+    <div className="rounded-md border border-border bg-card p-4">
       <Field label={t('globals.terms.attribs')} help={t('campaigns.attribsHelp')}>
-        <textarea className="code" value={form.attribsStr} spellCheck={false} disabled={!editable} onChange={(e) => set({ attribsStr: e.target.value })} />
+        <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" value={form.attribsStr} spellCheck={false} disabled={!editable} onChange={(e) => set({ attribsStr: e.target.value })} />
       </Field>
     </div>
   );
@@ -154,29 +153,29 @@ export function AttachmentsTab({ form, set, editable, pickMedia }) {
   }
 
   return (
-    <div className="box">
-      <p className="muted small">{t('campaigns.attachHelp')}</p>
+    <div className="rounded-md border border-border bg-card p-4">
+      <p className="text-muted-foreground text-sm">{t('campaigns.attachHelp')}</p>
       {form.media.length ? (
-        <div className="media-grid">
+        <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(160px,1fr))]">
           {form.media.map((m) => (
-            <div key={m.id || m.filename} className="item">
-              <span className="thumb">
+            <div key={m.id || m.filename} className="flex flex-col gap-1 rounded-md border border-border bg-card p-2 text-sm break-all">
+              <span className="flex h-28 items-center justify-center overflow-hidden bg-[#f7f9fb] text-lg font-bold text-muted-foreground no-underline [&_img]:h-28 [&_img]:w-full [&_img]:object-contain">
                 {m.thumb_url ? <img src={m.thumb_url} alt={m.filename} /> : <span>{fileExt(m.filename)}</span>}
               </span>
               <strong>{m.filename}</strong>
-              {!m.id ? <span className="error small">{t('campaigns.attachDeleted')}</span> : null}
+              {!m.id ? <span className="border-destructive bg-red-50 text-destructive text-sm">{t('campaigns.attachDeleted')}</span> : null}
               {editable ? (
-                <span className="actions">
-                  <button type="button" className="danger small" onClick={() => remove(m)}>{t('globals.buttons.remove')}</button>
+                <span className="mt-auto flex flex-wrap gap-1">
+                  <Button type="button" variant="destructive" size="sm" onClick={() => remove(m)}>{t('globals.buttons.remove')}</Button>
                 </span>
               ) : null}
             </div>
           ))}
         </div>
-      ) : <p className="muted">{t('campaigns.attachNone')}</p>}
+      ) : <p className="text-muted-foreground">{t('campaigns.attachNone')}</p>}
       {editable ? (
-        <div className="row end" style={{ marginTop: '0.75rem' }}>
-          <button type="button" onClick={() => pickMedia(add, true)}>{t('campaigns.addAttachments')}</button>
+        <div className="flex flex-wrap items-center gap-3 justify-end" style={{ marginTop: '0.75rem' }}>
+          <Button type="button" variant="default" onClick={() => pickMedia(add, true)}>{t('campaigns.addAttachments')}</Button>
         </div>
       ) : null}
     </div>
@@ -236,7 +235,7 @@ export function ArchiveTab({
   }
 
   return (
-    <div className="box">
+    <div className="rounded-md border border-border bg-card p-4">
       {!canArchive ? <Notice>{t('campaigns.archiveUnavailable')}</Notice> : null}
       <Check
         label={t('campaigns.archiveEnable')}
@@ -244,35 +243,35 @@ export function ArchiveTab({
         disabled={!editable}
         onChange={(archive) => set({ archive })}
       />
-      <p className="muted small">{t('campaigns.archiveInfo')}</p>
+      <p className="text-muted-foreground text-sm">{t('campaigns.archiveInfo')}</p>
       {form.archive ? (
-        <fieldset className="bare-fieldset" disabled={!editable}>
+        <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!editable}>
           <Field label={t('campaigns.archiveTemplate')} help={form.content_type === 'visual' ? t('campaigns.archiveVisualHelp') : ''}>
-            <select
+            <select 
               value={form.archive_template_id ?? ''}
               disabled={form.content_type === 'visual'}
-              onChange={(e) => set({ archive_template_id: e.target.value ? Number(e.target.value) : null })}
+              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ archive_template_id: e.target.value ? Number(e.target.value) : null })}
             >
               {!form.archive_template_id ? <option value="">{t('globals.terms.none')}</option> : null}
               {templatesOf(templates, 'campaign').map((tp) => <option key={tp.id} value={tp.id}>{tp.name}</option>)}
             </select>
           </Field>
           <Field label={t('globals.fields.slug')} help={t('campaigns.archiveSlugHelp')}>
-            <input value={form.archive_slug} maxLength={200} onChange={(e) => set({ archive_slug: e.target.value })} />
+            <input value={form.archive_slug} maxLength={200} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ archive_slug: e.target.value })} />
           </Field>
-          <p className="small"><a href={url} target="_blank" rel="noopener noreferrer">{url}</a></p>
+          <p className="text-sm"><a href={url} target="_blank" rel="noopener noreferrer">{url}</a></p>
           <Field label={t('campaigns.archiveMeta')} help={t('campaigns.archiveMetaHelp')}>
-            <textarea className="code" style={{ minHeight: '12rem' }} spellCheck={false} value={form.archiveMetaStr} onChange={(e) => set({ archiveMetaStr: e.target.value })} />
+            <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" style={{ minHeight: '12rem' }} spellCheck={false} value={form.archiveMetaStr} onChange={(e) => set({ archiveMetaStr: e.target.value })} />
           </Field>
           {['', '{}'].includes((form.archiveMetaStr || '').trim()) ? (
-            <button type="button" className="secondary small" onClick={() => set({ archiveMetaStr: DEFAULT_META })}>{t('campaigns.archiveInsertDefault')}</button>
+            <Button type="button" variant="outline" size="sm" onClick={() => set({ archiveMetaStr: DEFAULT_META })}>{t('campaigns.archiveInsertDefault')}</Button>
           ) : null}
         </fieldset>
       ) : null}
       <Notice error={action.error} />
-      <div className="row end" style={{ marginTop: '0.75rem' }}>
-        {form.archive ? <button type="button" className="secondary" onClick={preview}>{t('campaigns.archivePreview')}</button> : null}
-        {editable ? <button type="button" onClick={save} disabled={action.busy}>{action.busy ? t('globals.buttons.saving') : t('campaigns.archiveSave')}</button> : null}
+      <div className="flex flex-wrap items-center gap-3 justify-end" style={{ marginTop: '0.75rem' }}>
+        {form.archive ? <Button type="button" onClick={preview} variant="outline">{t('campaigns.archivePreview')}</Button> : null}
+        {editable ? <Button type="button" onClick={save} disabled={action.busy} variant="default">{action.busy ? t('globals.buttons.saving') : t('campaigns.archiveSave')}</Button> : null}
       </div>
     </div>
   );

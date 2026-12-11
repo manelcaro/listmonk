@@ -6,13 +6,13 @@ export default function PublicLayout({ children, wide }) {
   usePublicAppearance();
   const site = siteInfo();
   return (
-    <div className="public">
-      <header className="public-header">
-        <Link to="/"><img src={site.logo_url || DEFAULT_LOGO} alt={site.site_name || 'listmonk'} className="logo" /></Link>
+    <div className={`mx-auto px-4 py-6 ${wide ? 'max-w-5xl' : 'max-w-[680px]'}`}>
+      <header className="mb-4 text-center">
+        <Link to="/"><img src={site.logo_url || DEFAULT_LOGO} alt={site.site_name || 'listmonk'} className="mx-auto max-h-12 max-w-full" /></Link>
       </header>
-      <main className={`card${wide ? ' wide' : ''}`}>{children}</main>
+      <main className="rounded-md border border-border bg-card p-6">{children}</main>
       {site.show_powered_by !== false && (
-        <footer className="public-footer muted">
+        <footer className="mt-6 text-center text-sm text-muted-foreground">
           {t('public.poweredBy')} <a href="https://listmonk.app" target="_blank" rel="noreferrer">listmonk</a>
         </footer>
       )}

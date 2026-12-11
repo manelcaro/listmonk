@@ -134,55 +134,55 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
   const messengers = [...new Set([...(config?.messengers || ['email']), form.messenger].filter(Boolean))];
   const visual = form.content_type === 'visual';
   return (
-    <div className="grid two">
-      <div className="box">
+    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+      <div className="rounded-md border border-border bg-card p-4">
         <h3>{tc('globals.terms.campaign', 1)}</h3>
         <Field label={t('globals.fields.name')}>
-          <input value={form.name} maxLength={200} required autoFocus={isNew} onChange={(e) => set({ name: e.target.value })} />
+          <input value={form.name} maxLength={200} required autoFocus={isNew} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ name: e.target.value })} />
         </Field>
         <Field label={t('globals.fields.subject')} help={t('campaigns.subjectHelp')}>
-          <input value={form.subject} maxLength={5000} required onChange={(e) => set({ subject: e.target.value })} />
+          <input value={form.subject} maxLength={5000} required className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ subject: e.target.value })} />
         </Field>
         <Field label={t('globals.terms.tags')}>
           <TagsInput value={form.tags} onChange={(tags) => set({ tags })} />
         </Field>
       </div>
 
-      <div className="box">
+      <div className="rounded-md border border-border bg-card p-4">
         <h3>{t('globals.terms.lists')}</h3>
         <ListPicker lists={lists} value={form.lists} onChange={(ids) => set({ lists: ids })} />
       </div>
 
-      <div className="box">
+      <div className="rounded-md border border-border bg-card p-4">
         <h3>{t('campaigns.sending')}</h3>
         <Field label={t('globals.fields.fromAddress')}>
-          <input
+          <input 
             value={form.from_email}
             list="campaign-from-emails"
             maxLength={2000}
             required
             placeholder={t('campaigns.fromAddressPlaceholder')}
-            onChange={(e) => set({ from_email: e.target.value })}
+            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ from_email: e.target.value })}
           />
           <datalist id="campaign-from-emails">
             {(config?.from_emails || []).map((e) => <option key={e} value={e} />)}
           </datalist>
         </Field>
         <Field label={tc('globals.terms.messenger', 1)}>
-          <select value={form.messenger} onChange={(e) => set({ messenger: e.target.value })}>
+          <select value={form.messenger} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ messenger: e.target.value })}>
             {messengers.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </Field>
         <Field label={t('globals.fields.format')} help={isNew ? '' : t('campaigns.formatHelp')}>
-          <select value={form.content_type} disabled={!isNew} onChange={(e) => onContentType(e.target.value)}>
+          <select value={form.content_type} disabled={!isNew} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => onContentType(e.target.value)}>
             {FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
           </select>
         </Field>
         {isNew ? (
           <Field label={visual ? t('campaigns.visualTemplate') : tc('globals.terms.template', 1)} help={visual ? t('campaigns.visualTemplateHelp') : ''}>
-            <select
+            <select 
               value={form.template_id ?? ''}
-              onChange={(e) => set({ template_id: e.target.value ? Number(e.target.value) : null })}
+              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ template_id: e.target.value ? Number(e.target.value) : null })}
             >
               {visual ? <option value="">{t('globals.terms.none')}</option> : null}
               {templatesOf(templates, visual ? 'campaign_visual' : 'campaign').map((tpl) => (
@@ -193,7 +193,7 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
         ) : null}
       </div>
 
-      <div className="box">
+      <div className="rounded-md border border-border bg-card p-4">
         <h3>{t('campaigns.schedule')}</h3>
         <Check
           label={t('campaigns.sendLater')}
@@ -202,27 +202,27 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
         />
         {form.sendLater ? (
           <Field label={t('globals.fields.dateAndTime')}>
-            <input type="datetime-local" value={form.sendAt} onChange={(e) => set({ sendAt: e.target.value })} />
+            <input type="datetime-local" value={form.sendAt} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ sendAt: e.target.value })} />
           </Field>
         ) : null}
       </div>
 
-      <div className="box">
+      <div className="rounded-md border border-border bg-card p-4">
         <h3>{t('globals.fields.customHeaders')}</h3>
         <Check label={t('campaigns.addCustomHeaders')} checked={form.headersOn} onChange={(on) => set({ headersOn: on })} />
         {form.headersOn ? (
           <Field label={t('campaigns.headers')} help={t('campaigns.headersHelp')}>
-            <textarea className="code" style={{ minHeight: '8rem' }} value={form.headersStr} spellCheck={false} onChange={(e) => set({ headersStr: e.target.value })} />
+            <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" style={{ minHeight: '8rem' }} value={form.headersStr} spellCheck={false} onChange={(e) => set({ headersStr: e.target.value })} />
           </Field>
         ) : null}
       </div>
 
       {isNew && form.content_type !== 'plain' ? (
-        <div className="box">
+        <div className="rounded-md border border-border bg-card p-4">
           <h3>{t('campaigns.altTextTitle')}</h3>
           <Check label={t('campaigns.addAltText')} checked={form.altbody !== null} onChange={(on) => set({ altbody: on ? '' : null })} />
           {form.altbody !== null ? (
-            <textarea rows={6} value={form.altbody} onChange={(e) => set({ altbody: e.target.value })} />
+            <textarea rows={6} value={form.altbody} className="min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" onChange={(e) => set({ altbody: e.target.value })} />
           ) : null}
         </div>
       ) : null}

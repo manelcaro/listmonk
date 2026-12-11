@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, asRows, qs } from '../api.js';
-import { Loading, Notice, PageHead, Pager, Table, confirmAction, formatDate, useAction, useLoad, useToast } from '../ui.jsx';
+import { Loading, Notice, PageHead, Pager, Table, confirmAction, formatDate, useAction, useLoad, useToast , Button } from '../ui.jsx';
 import { t, tc, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
 import { BounceMetaModal, SortHeader, StatusTag } from './subscribers/common.jsx';
@@ -129,10 +129,10 @@ export function Bounces() {
       render: (b) => (
         <>
           {canSubs && b.subscriber_id ? (
-            <Link to={`/admin/subscribers/${b.subscriber_id}`} className={`sub-email${b.subscriber_status === 'blocklisted' ? ' struck' : ''}`}>{b.email}</Link>
-          ) : <span className="sub-email">{b.email}</span>}
+            <Link to={`/admin/subscribers/${b.subscriber_id}`} className={`font-semibold ${b.subscriber_status === 'blocklisted' ? 'text-muted-foreground line-through' : ''}`}>{b.email}</Link>
+          ) : <span className="font-semibold">{b.email}</span>}
           {b.subscriber_status && b.subscriber_status !== 'enabled' ? <> <StatusTag status={b.subscriber_status} /></> : null}
-          {b.subscriber_name ? <div className="muted small">{b.subscriber_name}</div> : null}
+          {b.subscriber_name ? <div className="text-muted-foreground text-sm">{b.subscriber_name}</div> : null}
         </>
       ),
     },
@@ -141,11 +141,11 @@ export function Bounces() {
       label: sort(t('globals.terms.campaign'), 'campaign_name'),
       render: (b) => {
         const c = parseCampaign(b.campaign);
-        if (!c?.id) return <span className="muted">-</span>;
+        if (!c?.id) return <span className="text-muted-foreground">-</span>;
         return (
           <>
             <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link>{' '}
-            <button type="button" className="link small" title={ts('globals.messages.filterBy', { name: c.name })} onClick={() => setFilter({ campaign_id: c.id })}>{t('globals.buttons.filter')}</button>
+            <Button type="button" title={ts('globals.messages.filterBy', { name: c.name })} variant="link" size="sm" onClick={() => setFilter({ campaign_id: c.id })}>{t('globals.buttons.filter')}</Button>
           </>
         );
       },
@@ -153,26 +153,26 @@ export function Bounces() {
     {
       key: 'source',
       label: sort(t('globals.fields.source'), 'source'),
-      render: (b) => <button type="button" className="link" title={ts('globals.messages.filterBy', { name: b.source })} onClick={() => setFilter({ source: b.source })}>{b.source}</button>,
+      render: (b) => <Button type="button" title={ts('globals.messages.filterBy', { name: b.source })} variant="link" onClick={() => setFilter({ source: b.source })}>{b.source}</Button>,
     },
     {
       key: 'type',
       label: sort(t('globals.fields.type'), 'type'),
       render: (b) => (
-        <button type="button" className="link" title={ts('globals.messages.filterBy', { name: b.type })} onClick={() => setFilter({ type: b.type })}>
+        <Button type="button" title={ts('globals.messages.filterBy', { name: b.type })} variant="link" onClick={() => setFilter({ type: b.type })}>
           <StatusTag status={b.type} />
-        </button>
+        </Button>
       ),
     },
     { key: 'created_at', label: sort(t('globals.fields.createdAt'), 'created_at'), render: (b) => formatDate(b.created_at) },
     {
       key: 'actions',
       label: '',
-      className: 'actions',
+      className: 'text-right whitespace-nowrap',
       render: (b) => (
         <>
-          <button type="button" className="small secondary" onClick={() => setMeta(b)}>{t('globals.buttons.view')}</button>{' '}
-          {canManage ? <button type="button" className="small danger" disabled={busy} onClick={() => onDeleteOne(b)}>{t('globals.buttons.delete')}</button> : null}
+          <Button type="button" variant="outline" size="sm" onClick={() => setMeta(b)}>{t('globals.buttons.view')}</Button>{' '}
+          {canManage ? <Button type="button" disabled={busy} variant="destructive" size="sm" onClick={() => onDeleteOne(b)}>{t('globals.buttons.delete')}</Button> : null}
         </>
       ),
     },
@@ -184,24 +184,24 @@ export function Bounces() {
         {canSubs ? <Link to="/admin/subscribers">{t('globals.terms.subscribers')}</Link> : null}
       </PageHead>
 
-      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setFilter({ source: source.trim() }); }}>
-        <select value={filters.type} onChange={(e) => setFilter({ type: e.target.value })} aria-label={t('globals.fields.type')}>
+      <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); setFilter({ source: source.trim() }); }}>
+        <select value={filters.type} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter({ type: e.target.value })} aria-label={t('globals.fields.type')}>
           <option value="">{t('bounces.anyType')}</option>
           {TYPES.map((type) => <option key={type} value={type}>{t(`bounces.${type}`)}</option>)}
         </select>
-        <input list="bounce-sources" value={source} onChange={(e) => setSource(e.target.value)} placeholder={t('globals.fields.source')} aria-label={t('globals.fields.source')} />
+        <input list="bounce-sources" value={source} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setSource(e.target.value)} placeholder={t('globals.fields.source')} aria-label={t('globals.fields.source')} />
         <datalist id="bounce-sources">
           {SOURCES.map((s) => <option key={s} value={s} />)}
         </datalist>
-        <button type="submit">{t('globals.buttons.filter')}</button>
-        <select value={filters.per_page} onChange={(e) => setFilter({ per_page: e.target.value })} aria-label={t('globals.terms.perPage')}>
+        <Button type="submit" variant="default">{t('globals.buttons.filter')}</Button>
+        <select value={filters.per_page} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter({ per_page: e.target.value })} aria-label={t('globals.terms.perPage')}>
           {PER_PAGE.map((n) => <option key={n} value={n}>{ts('globals.terms.numPerPage', { num: n })}</option>)}
         </select>
-        {hasFilters ? <button type="button" className="link" onClick={() => setFilter({ source: '', type: '', campaign_id: '' })}>{t('globals.buttons.clearFilters')}</button> : null}
+        {hasFilters ? <Button type="button" variant="link" onClick={() => setFilter({ source: '', type: '', campaign_id: '' })}>{t('globals.buttons.clearFilters')}</Button> : null}
       </form>
 
       {hasFilters ? (
-        <div className="filters-active">
+        <div className="mb-2 flex flex-wrap gap-1">
           {filters.type ? <FilterChip label={ts('bounces.filterType', { value: filters.type })} onClear={() => setFilter({ type: '' })} /> : null}
           {filters.source ? <FilterChip label={ts('bounces.filterSource', { value: filters.source })} onClear={() => setFilter({ source: '' })} /> : null}
           {filters.campaign_id ? <FilterChip label={ts('bounces.filterCampaign', { id: filters.campaign_id })} onClear={() => setFilter({ campaign_id: '' })} /> : null}
@@ -212,19 +212,19 @@ export function Bounces() {
       <Loading state={state} />
 
       {count > 0 ? (
-        <div className="bulk-bar">
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-accent px-2 py-2">
           <strong>{allMatching ? ts('bounces.allSelected', { num: total }) : ts('globals.messages.numSelected', { num: selected.size })}</strong>
           {!allMatching && total > rows.length && selected.size === rows.length ? (
-            <button type="button" className="link" onClick={() => setAllMatching(true)}>{ts('bounces.selectAllMatching', { num: total })}</button>
+            <Button type="button" variant="link" onClick={() => setAllMatching(true)}>{ts('bounces.selectAllMatching', { num: total })}</Button>
           ) : null}
-          <span className="spacer" />
+          <span className="flex-1" />
           {canManage ? (
             <>
-              <button type="button" className="small secondary" disabled={busy} onClick={onBlocklistSelected}>{t('bounces.blocklistSubscribers')}</button>
-              <button type="button" className="small danger" disabled={busy} onClick={onDeleteSelected}>{ts('bounces.deleteCount', { num: count })}</button>
+              <Button type="button" disabled={busy} onClick={onBlocklistSelected} variant="outline" size="sm">{t('bounces.blocklistSubscribers')}</Button>
+              <Button type="button" disabled={busy} onClick={onDeleteSelected} variant="destructive" size="sm">{ts('bounces.deleteCount', { num: count })}</Button>
             </>
           ) : null}
-          <button type="button" className="small link" onClick={clearSelection}>{t('globals.buttons.clearSelection')}</button>
+          <Button type="button" onClick={clearSelection} variant="link" size="sm">{t('globals.buttons.clearSelection')}</Button>
         </div>
       ) : null}
 
@@ -250,9 +250,9 @@ export function Bounces() {
 
 function FilterChip({ label, onClear }) {
   return (
-    <span className="tag">
+    <span className="">
       {label}
-      <button type="button" className="link" aria-label={ts('bounces.removeFilter', { label })} onClick={onClear}>×</button>
+      <Button type="button" aria-label={ts('bounces.removeFilter', { label })} onClick={onClear} variant="link">×</Button>
     </span>
   );
 }

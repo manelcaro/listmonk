@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import {
-  Field, Modal, Notice, PageHead, Tag, useAction, useToast,
-} from '../ui.jsx';
+  Field, Modal, Notice, PageHead, Tag, useAction, useToast, Button } from '../ui.jsx';
 import { t, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
-import './settings.css';
 
 function EmailDialog({ onClose }) {
   const [email, setEmail] = useState('');
@@ -22,18 +20,18 @@ function EmailDialog({ onClose }) {
     <Modal title={t('users.changeEmail')} onClose={onClose}>
       {sent ? (
         <>
-          <p className="notice">{t('users.emailChangeSent')}</p>
-          <div className="row end"><button type="button" onClick={onClose}>{t('globals.buttons.close')}</button></div>
+          <p className="border-l-4 border-primary bg-accent px-3 py-2">{t('users.emailChangeSent')}</p>
+          <div className="flex flex-wrap items-center gap-3 justify-end"><Button type="button" onClick={onClose} variant="default">{t('globals.buttons.close')}</Button></div>
         </>
       ) : (
         <form onSubmit={onSubmit}>
           <Field label={t('users.newEmail')} help={t('users.newEmailHelp')}>
-            <input type="email" required maxLength={200} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input type="email" required maxLength={200} autoComplete="email" value={email} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <Notice error={act.error} />
-          <div className="row end">
-            <button type="button" className="secondary" onClick={onClose}>{t('globals.buttons.cancel')}</button>
-            <button type="submit" disabled={act.busy}>{act.busy ? t('globals.buttons.sending') : t('globals.buttons.continue')}</button>
+          <div className="flex flex-wrap items-center gap-3 justify-end">
+            <Button type="button" onClick={onClose} variant="outline">{t('globals.buttons.cancel')}</Button>
+            <Button type="submit" disabled={act.busy} variant="default">{act.busy ? t('globals.buttons.sending') : t('globals.buttons.continue')}</Button>
           </div>
         </form>
       )}
@@ -100,31 +98,31 @@ function TwoFactor({ profile, onChanged }) {
   }
 
   return (
-    <section className="box settings-box">
-      <div className="row">
+    <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
+      <div className="flex flex-wrap items-center gap-3">
         <h3>{t('users.twoFA')}</h3>
         {enabled ? <Tag kind="ok">{t('users.twoFAOnTotp')}</Tag> : <Tag>{t('users.twoFAOff')}</Tag>}
-        <span className="spacer" />
-        {enabled && !disabling ? <button type="button" className="danger small" onClick={() => setDisabling(true)}>{t('globals.buttons.disable')}</button> : null}
-        {!enabled && !setup ? <button type="button" className="small" disabled={act.busy} onClick={start}>{t('globals.buttons.enable')}</button> : null}
+        <span className="flex-1" />
+        {enabled && !disabling ? <Button type="button" variant="destructive" size="sm" onClick={() => setDisabling(true)}>{t('globals.buttons.disable')}</Button> : null}
+        {!enabled && !setup ? <Button type="button" disabled={act.busy} onClick={start} variant="default" size="sm">{t('globals.buttons.enable')}</Button> : null}
       </div>
-      <p className="muted">
+      <p className="text-muted-foreground">
         {enabled ? ts('users.twoFAEnabledDesc', { type: 'TOTP' }) : t('users.twoFANotEnabled')}
       </p>
 
       {setup ? (
-        <div className="qr-box">
+        <div className="mt-3 flex flex-wrap items-start gap-5 [&_img]:h-[200px] [&_img]:w-[200px] [&_img]:rounded-md [&_img]:border [&_img]:border-border [&_img]:bg-white">
           <img src={`data:image/png;base64,${setup.qr}`} alt={t('users.totpQR')} />
           <form onSubmit={confirmEnable}>
-            <p className="small">{t('users.totpScanQR')}</p>
+            <p className="text-sm">{t('users.totpScanQR')}</p>
             <Field label={t('globals.fields.secretKey')}>
-              <div className="row nowrap">
-                <span className="secret-code">{setup.secret}</span>
-                <button type="button" className="secondary small" onClick={copySecret}>{t('globals.buttons.copy')}</button>
+              <div className="flex flex-wrap items-center gap-3 flex-nowrap">
+                <span className="break-all rounded-md border border-border bg-[#f7f9fb] px-2 py-1 font-mono">{setup.secret}</span>
+                <Button type="button" onClick={copySecret} variant="outline" size="sm">{t('globals.buttons.copy')}</Button>
               </div>
             </Field>
             <Field label={t('users.totpCode')} help={t('users.totpCodeHelp')}>
-              <input
+              <input 
                 required
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -132,12 +130,12 @@ function TwoFactor({ profile, onChanged }) {
                 pattern="[0-9]{6}"
                 placeholder="000000"
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
               />
             </Field>
-            <div className="row">
-              <button type="submit" disabled={act.busy}>{t('globals.buttons.enable')}</button>
-              <button type="button" className="secondary" onClick={cancel}>{t('globals.buttons.cancel')}</button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="submit" disabled={act.busy} variant="default">{t('globals.buttons.enable')}</Button>
+              <Button type="button" onClick={cancel} variant="outline">{t('globals.buttons.cancel')}</Button>
             </div>
           </form>
         </div>
@@ -146,11 +144,11 @@ function TwoFactor({ profile, onChanged }) {
       {disabling ? (
         <form onSubmit={confirmDisable}>
           <Field label={t('globals.fields.password')} help={t('users.twoFADisablePassword')}>
-            <input type="password" required minLength={8} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input type="password" required minLength={8} autoComplete="current-password" value={password} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setPassword(e.target.value)} />
           </Field>
-          <div className="row">
-            <button type="submit" className="danger" disabled={act.busy}>{t('globals.buttons.disable')}</button>
-            <button type="button" className="secondary" onClick={cancel}>{t('globals.buttons.cancel')}</button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={act.busy} variant="destructive">{t('globals.buttons.disable')}</Button>
+            <Button type="button" onClick={cancel} variant="outline">{t('globals.buttons.cancel')}</Button>
           </div>
         </form>
       ) : null}
@@ -201,46 +199,46 @@ export function Profile() {
         {profile.list_role?.name ? <Tag>{profile.list_role.name}</Tag> : null}
       </PageHead>
 
-      <div className="grid two">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
         <div>
-          <form className="box settings-box" onSubmit={onSubmit}>
+          <form className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0" onSubmit={onSubmit}>
             <h3>@{profile.username}</h3>
             {!isAPI ? (
               <Field label={t('globals.fields.email')}>
-                <div className="row nowrap">
-                  <input type="email" disabled value={profile.email || ''} />
+                <div className="flex flex-wrap items-center gap-3 flex-nowrap">
+                  <input type="email" disabled value={profile.email || ''}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
                   {profile.password_login ? (
-                    <button type="button" className="secondary" onClick={() => setEmailOpen(true)}>{t('globals.buttons.change')}</button>
+                    <Button type="button" variant="outline" onClick={() => setEmailOpen(true)}>{t('globals.buttons.change')}</Button>
                   ) : null}
                 </div>
               </Field>
             ) : null}
             <Field label={t('globals.fields.name')}>
-              <input maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+              <input maxLength={200} value={name} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setName(e.target.value)} />
             </Field>
             {profile.password_login ? (
-              <div className="grid two">
+              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
                 <Field label={t('globals.fields.newPassword')} help={t('users.passwordMinKeep')}>
-                  <input type="password" minLength={8} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <input type="password" minLength={8} maxLength={200} autoComplete="new-password" value={password} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setPassword(e.target.value)} />
                 </Field>
                 <Field label={t('globals.fields.passwordRepeat')}>
-                  <input
+                  <input 
                     type="password"
                     minLength={8}
                     maxLength={200}
                     autoComplete="new-password"
                     required={Boolean(password)}
                     value={password2}
-                    onChange={(e) => setPassword2(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setPassword2(e.target.value)}
                   />
                 </Field>
               </div>
             ) : (
-              <p className="muted small">{t('users.passwordLoginDisabled')}</p>
+              <p className="text-muted-foreground text-sm">{t('users.passwordLoginDisabled')}</p>
             )}
             <Notice error={save.error} />
-            <div className="row end">
-              <button type="submit" disabled={save.busy}>{save.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button>
+            <div className="flex flex-wrap items-center gap-3 justify-end">
+              <Button type="submit" disabled={save.busy} variant="default">{save.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button>
             </div>
           </form>
         </div>

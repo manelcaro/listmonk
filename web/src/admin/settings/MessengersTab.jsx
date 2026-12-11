@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { t, ts } from '../../i18n.js';
-import { confirmAction } from '../../ui.jsx';
+import { confirmAction , Button } from '../../ui.jsx';
 import { Num, PASSWORD_HELP, Text } from './common.jsx';
 
 export function newMessenger() {
@@ -27,16 +27,16 @@ function MessengerItem({ ctx, item, n }) {
   }
 
   return (
-    <details className="box settings-item" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="rounded-md border border-border bg-card p-4 mb-4 [&_summary]:flex [&_summary]:cursor-pointer [&_summary]:flex-wrap [&_summary]:items-center [&_summary]:gap-2" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
-        <span className="muted">#{n + 1}</span> <strong>{item.name || item.root_url}</strong>
-        <span className="spacer" />
-        <span className="row" onClick={(e) => e.stopPropagation()} role="presentation">
-          <label className="check-field">
+        <span className="text-muted-foreground">#{n + 1}</span> <strong>{item.name || item.root_url}</strong>
+        <span className="flex-1" />
+        <span className="flex flex-wrap items-center gap-3" onClick={(e) => e.stopPropagation()} role="presentation">
+          <label className="flex items-start gap-2">
             <input type="checkbox" checked={Boolean(item.enabled)} onChange={(e) => ctx.set(p('enabled'), e.target.checked)} />
             <span>{t('globals.terms.enabled')}</span>
           </label>
-          <button type="button" className="danger small" onClick={remove}>{t('globals.buttons.delete')}</button>
+          <Button type="button" onClick={remove} variant="destructive" size="sm">{t('globals.buttons.delete')}</Button>
         </span>
       </summary>
 
@@ -52,13 +52,13 @@ function MessengerItem({ ctx, item, n }) {
         placeholder="https://postback.messenger.net/path"
         help={t('settings.messengers.urlHelp')}
       />
-      <div className="grid two">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
         <Text ctx={ctx} path={p('username')} label={t('globals.fields.username')} maxLength={200} />
         <Text ctx={ctx} path={p('password')} label={t('globals.fields.password')} type="password" maxLength={200} placeholder={PASSWORD_HELP} help={PASSWORD_HELP} />
       </div>
 
       <h4>{t('globals.terms.connection')}</h4>
-      <div className="grid">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
         <Num ctx={ctx} path={p('max_conns')} label={t('globals.fields.maxConns')} min={1} max={65535} placeholder="25" help={t('settings.mailserver.maxConnsHelp')} />
         <Num ctx={ctx} path={p('max_msg_retries')} label={t('globals.fields.retries')} min={1} max={1000} placeholder="2" help={t('settings.mailserver.retriesHelp')} />
         <Text
@@ -78,9 +78,9 @@ export function MessengersTab({ ctx }) {
   const items = ctx.form.messengers || [];
   return (
     <>
-      <p className="muted">{t('settings.messengers.description')}</p>
+      <p className="text-muted-foreground">{t('settings.messengers.description')}</p>
       {items.map((item, n) => <MessengerItem key={item._key} ctx={ctx} item={item} n={n} />)}
-      <button type="button" onClick={() => ctx.set('messengers', [...items, newMessenger()])}>{t('settings.messengers.add')}</button>
+      <Button type="button" variant="default" onClick={() => ctx.set('messengers', [...items, newMessenger()])}>{t('settings.messengers.add')}</Button>
     </>
   );
 }

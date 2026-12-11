@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Check, Field, Modal, Notice, Tag, useAction, useLoad } from '../../ui.jsx';
+import { Check, Field, Modal, Notice, Tag, useAction, useLoad , Button } from '../../ui.jsx';
 import { t, ts } from '../../i18n.js';
-import '../subscribers.css';
 
 export const LISTS_PATH = '/api/lists?minimal=true&per_page=all';
 
@@ -52,9 +51,9 @@ export function SortHeader({ label, field, orderBy, order, onSort }) {
   const on = orderBy === field;
   const next = on && order === 'asc' ? 'desc' : 'asc';
   return (
-    <button type="button" className={`link sort-head${on ? ' on' : ''}`} onClick={() => onSort(field, next)}>
+    <Button type="button" className={`text-sm font-semibold ${on ? 'text-primary' : ''}`} variant="link" onClick={() => onSort(field, next)}>
       {label}{on ? (order === 'asc' ? ' ▲' : ' ▼') : ''}
-    </button>
+    </Button>
   );
 }
 
@@ -71,19 +70,19 @@ export function ListPicker({ lists, value, onChange, statusOf, known = [], disab
   const available = lists.filter((l) => !chosen.has(l.id));
 
   return (
-    <div className="list-picker">
+    <div className="rounded-md border border-input bg-background">
       {value.length ? (
-        <div className="chips">
+        <div className="mb-1 flex flex-wrap gap-1">
           {value.map((id) => {
             const l = byID.get(id);
             const st = statusOf ? statusOf(id) : '';
             return (
-              <span key={id} className="chip">
+              <span key={id} className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm">
                 {l ? l.name : ts('subscribers.listNumber', { id })}
                 {l?.optin === 'double' ? <Tag kind="info">{t('lists.optins.double')}</Tag> : null}
                 {st ? <StatusTag status={st} /> : null}
                 {!disabled ? (
-                  <button type="button" className="link" aria-label={ts('globals.buttons.removeNamed', { name: l ? l.name : id })} onClick={() => onChange(value.filter((x) => x !== id))}>×</button>
+                  <Button type="button" aria-label={ts('globals.buttons.removeNamed', { name: l ? l.name : id })} variant="link" onClick={() => onChange(value.filter((x) => x !== id))}>×</Button>
                 ) : null}
               </span>
             );
@@ -91,7 +90,7 @@ export function ListPicker({ lists, value, onChange, statusOf, known = [], disab
         </div>
       ) : null}
       {!disabled ? (
-        <select value="" onChange={(e) => e.target.value && onChange([...value, Number(e.target.value)])} disabled={!available.length}>
+        <select value="" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => e.target.value && onChange([...value, Number(e.target.value)])} disabled={!available.length}>
           <option value="">{available.length ? `${placeholder || t('subscribers.addList')}...` : t('globals.messages.noMoreLists')}</option>
           {available.map((l) => (
             <option key={l.id} value={l.id}>
@@ -126,11 +125,11 @@ export function ManageListsModal({ title, target, lists, onSubmit, onClose }) {
   return (
     <Modal title={title || t('subscribers.manageLists')} onClose={onClose}>
       <form onSubmit={submit}>
-        {target ? <p className="muted">{target}</p> : null}
+        {target ? <p className="text-muted-foreground">{target}</p> : null}
         <Notice error={error} />
-        <div className="field">
+        <div className="my-2 flex flex-col gap-1.5">
           <span>{t('globals.fields.action')}</span>
-          <div className="radio-row">
+          <div className="my-1 flex flex-wrap items-center gap-4">
             {[['add', t('globals.buttons.add')], ['remove', t('globals.buttons.remove')], ['unsubscribe', t('subscribers.markUnsubscribed')]].map(([v, label]) => (
               <label key={v}>
                 <input type="radio" name="manage-action" value={v} checked={action === v} onChange={() => setAction(v)} />
@@ -150,9 +149,9 @@ export function ManageListsModal({ title, target, lists, onSubmit, onClose }) {
             onChange={setPreconfirm}
           />
         ) : null}
-        <div className="row end">
-          <button type="button" className="secondary" onClick={onClose}>{t('globals.buttons.close')}</button>
-          <button type="submit" disabled={busy || !ids.length}>{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button>
+        <div className="flex flex-wrap items-center gap-3 justify-end">
+          <Button type="button" onClick={onClose} variant="outline">{t('globals.buttons.close')}</Button>
+          <Button type="submit" disabled={busy || !ids.length} variant="default">{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button>
         </div>
       </form>
     </Modal>
@@ -168,9 +167,9 @@ export function BounceMetaModal({ id, title, onClose }) {
   }
   return (
     <Modal title={title || ts('subscribers.bounceNumber', { id })} onClose={onClose} wide>
-      {state.loading ? <p className="muted">{t('globals.messages.loading')}</p> : null}
+      {state.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : null}
       <Notice error={state.error} />
-      {state.data ? <pre className="json-meta">{typeof meta === 'string' ? meta : JSON.stringify(meta ?? {}, null, 2)}</pre> : null}
+      {state.data ? <pre className="max-h-[65vh] overflow-auto font-mono text-sm">{typeof meta === 'string' ? meta : JSON.stringify(meta ?? {}, null, 2)}</pre> : null}
     </Modal>
   );
 }

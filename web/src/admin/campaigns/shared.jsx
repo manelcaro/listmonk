@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { HtmlFrame, Loading, Modal, Tag } from '../../ui.jsx';
+import { HtmlFrame, Loading, Modal, Tag , Button } from '../../ui.jsx';
 import { t, ts } from '../../i18n.js';
 
 export function parseTags(text) {
@@ -19,11 +19,11 @@ export function TagsInput({ value, onChange, placeholder, disabled }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   return (
-    <input
+    <input 
       value={text}
       placeholder={placeholder ?? t('campaigns.tagsPlaceholder')}
       disabled={disabled}
-      onChange={(e) => {
+      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => {
         setText(e.target.value);
         onChange(parseTags(e.target.value));
       }}
@@ -45,7 +45,7 @@ export async function copyText(text, toast) {
   }
 }
 
-// Converts an ISO date to the value of an <input type="datetime-local"> in local time.
+// Converts an ISO date to the value of an <input type="datetime-local" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"> in local time.
 export function toLocalInput(value) {
   if (!value) return '';
   const d = new Date(value);
@@ -83,7 +83,7 @@ export function PreviewModal({ title, load, plain, onClose }) {
     <Modal title={title || t('globals.buttons.preview')} onClose={onClose} wide>
       <Loading state={state} />
       {state.data !== null && !state.error ? (
-        plain ? <pre className="preview-text">{state.data}</pre> : <HtmlFrame html={state.data} title={title || t('globals.buttons.preview')} />
+        plain ? <pre className="max-h-[70vh] overflow-auto">{state.data}</pre> : <HtmlFrame html={state.data} title={title || t('globals.buttons.preview')} />
       ) : null}
     </Modal>
   );
@@ -96,29 +96,29 @@ export function ListPicker({ lists, value, onChange, disabled }) {
   const shown = lists.filter((l) => !filter || l.name.toLowerCase().includes(filter.toLowerCase()));
   const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   return (
-    <div className="list-picker">
+    <div className="rounded-md border border-input bg-background">
       {value.length ? (
-        <div className="chosen">
+        <div className="flex flex-wrap gap-1 border-b border-border px-2 py-1">
           {value.map((id) => (
             <Tag key={id} kind="info">
               {byId.get(id)?.name || ts('campaigns.listId', { id })}
-              {!disabled ? <button type="button" className="link" aria-label={t('globals.buttons.remove')} onClick={() => toggle(id)}> ×</button> : null}
+              {!disabled ? <Button type="button" aria-label={t('globals.buttons.remove')} variant="link" onClick={() => toggle(id)}> ×</Button> : null}
             </Tag>
           ))}
         </div>
       ) : null}
-      <input className="filter" placeholder={t('campaigns.filterLists')} value={filter} onChange={(e) => setFilter(e.target.value)} disabled={disabled} />
-      <div className="options">
+      <input className="rounded-none border-0 border-b border-border h-9 w-full rounded-md border border-input bg-background px-2 text-sm" placeholder={t('campaigns.filterLists')} value={filter} onChange={(e) => setFilter(e.target.value)} disabled={disabled} />
+      <div className="max-h-56 overflow-y-auto px-2 py-1">
         {shown.length ? shown.map((l) => (
-          <label key={l.id} className="check-field">
+          <label key={l.id} className="flex items-start gap-2">
             <input type="checkbox" checked={value.includes(l.id)} onChange={() => toggle(l.id)} disabled={disabled} />
             <span>
               {l.name}
-              {l.subscriber_count !== undefined ? <span className="muted small"> ({l.subscriber_count})</span> : null}
-              {l.optin === 'double' ? <span className="muted small"> {t('lists.optins.double')}</span> : null}
+              {l.subscriber_count !== undefined ? <span className="text-muted-foreground text-sm"> ({l.subscriber_count})</span> : null}
+              {l.optin === 'double' ? <span className="text-muted-foreground text-sm"> {t('lists.optins.double')}</span> : null}
             </span>
           </label>
-        )) : <p className="muted small">{t('campaigns.noLists')}</p>}
+        )) : <p className="text-muted-foreground text-sm">{t('campaigns.noLists')}</p>}
       </div>
     </div>
   );

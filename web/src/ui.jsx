@@ -1,6 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { toast, Toaster } from 'sonner';
 import { api } from './api.js';
 import { locale, t, ts } from './i18n.js';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Table as DataTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs as TabRoot, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+export { Button };
 
 // Loads a GET endpoint. Pass null as the path to skip loading.
 export function useLoad(path) {
@@ -44,18 +54,14 @@ export function useAction() {
 const ToastContext = createContext(() => {});
 
 export function ToastProvider({ children }) {
-  const [items, setItems] = useState([]);
   const push = useCallback((message, kind = 'ok') => {
-    const id = Math.random().toString(36).slice(2);
-    setItems((list) => [...list, { id, message, kind }]);
-    setTimeout(() => setItems((list) => list.filter((i) => i.id !== id)), 5000);
+    if (kind === 'error') toast.error(message);
+    else toast.success(message);
   }, []);
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="toasts">
-        {items.map((i) => <div key={i.id} className={`toast ${i.kind}`}>{i.message}</div>)}
-      </div>
+      <Toaster position="bottom-right" closeButton />
     </ToastContext.Provider>
   );
 }
@@ -70,144 +76,127 @@ export function PageHead({ title, children }) {
     document.title = `${title} - listmonk`;
   }, [title]);
   return (
-    <div className="page-head">
-      <h1>{title}</h1>
-      <span className="spacer" />
+    <div className="mb-4 flex flex-wrap items-center gap-3">
+      <h1 className="m-0 text-2xl font-semibold">{title}</h1>
+      <span className="flex-1" />
       {children}
     </div>
   );
 }
 
 export function Notice({ error, children }) {
-  if (error) return <p className="notice error">{error}</p>;
-  if (children) return <p className="notice">{children}</p>;
+  if (error) return <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive" role="alert">{error}</p>;
+  if (children) return <p className="border-l-4 border-primary bg-accent px-3 py-2">{children}</p>;
   return null;
 }
 
 export function Loading({ state }) {
-  if (state.loading && !state.data) return <p className="muted">{t('globals.messages.loading')}</p>;
-  if (state.error) return <p className="notice error">{state.error}</p>;
+  if (state.loading && !state.data) return <p className="text-sm text-muted-foreground">{t('globals.messages.loading')}</p>;
+  if (state.error) return <Notice error={state.error} />;
   return null;
 }
 
 export function Table({ rows, columns, empty = t('globals.messages.noRecords'), rowKey, selected, onSelect }) {
-  if (!rows.length) return <p className="muted">{empty}</p>;
+  if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>;
   const keyOf = (row, i) => (rowKey ? rowKey(row) : row.id ?? row.uuid ?? i);
   const allSelected = selected && rows.every((r, i) => selected.has(keyOf(r, i)));
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            {selected ? (
-              <th className="check">
-                <input
-                  type="checkbox"
-                  checked={allSelected}
-                  onChange={() => onSelect(allSelected ? new Set() : new Set(rows.map(keyOf)))}
-                  aria-label={t('globals.messages.selectAllRows')}
-                />
-              </th>
-            ) : null}
-            {columns.map((c) => <th key={c.key} className={c.className}>{c.label}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => {
-            const k = keyOf(row, i);
-            return (
-              <tr key={k}>
-                {selected ? (
-                  <td className="check">
-                    <input
-                      type="checkbox"
-                      checked={selected.has(k)}
-                      onChange={() => {
-                        const next = new Set(selected);
-                        if (next.has(k)) next.delete(k); else next.add(k);
-                        onSelect(next);
-                      }}
-                      aria-label={t('globals.messages.selectRow')}
-                    />
-                  </td>
-                ) : null}
-                {columns.map((c) => (
-                  <td key={c.key} className={c.className}>{c.render ? c.render(row) : String(row[c.key] ?? '')}</td>
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <DataTable>
+      <TableHeader>
+        <TableRow>
+          {selected ? (
+            <TableHead className="w-8">
+              <Checkbox
+                checked={allSelected}
+                onCheckedChange={() => onSelect(allSelected ? new Set() : new Set(rows.map(keyOf)))}
+                aria-label={t('globals.messages.selectAllRows')}
+              />
+            </TableHead>
+          ) : null}
+          {columns.map((c) => <TableHead key={c.key} className={c.className}>{c.label}</TableHead>)}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row, i) => {
+          const k = keyOf(row, i);
+          return (
+            <TableRow key={k}>
+              {selected ? (
+                <TableCell className="w-8">
+                  <Checkbox
+                    checked={selected.has(k)}
+                    onCheckedChange={() => {
+                      const next = new Set(selected);
+                      if (next.has(k)) next.delete(k); else next.add(k);
+                      onSelect(next);
+                    }}
+                    aria-label={t('globals.messages.selectRow')}
+                  />
+                </TableCell>
+              ) : null}
+              {columns.map((c) => (
+                <TableCell key={c.key} className={c.className}>{c.render ? c.render(row) : String(row[c.key] ?? '')}</TableCell>
+              ))}
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </DataTable>
   );
 }
 
 export function Pager({ page, perPage, total, onPage }) {
   const records = `${t('globals.terms.records')}: ${total}`;
-  if (!total || !perPage || total <= perPage) return total ? <p className="muted">{records}</p> : null;
+  if (!total || !perPage || total <= perPage) return total ? <p className="text-sm text-muted-foreground">{records}</p> : null;
   const pages = Math.ceil(total / perPage);
   return (
-    <div className="pager">
-      <button type="button" className="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t('globals.buttons.previous')}</button>
+    <div className="my-3 flex items-center gap-3">
+      <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t('globals.buttons.previous')}</Button>
       <span>{ts('globals.terms.pageOf', { page, pages })}. {records}</span>
-      <button type="button" className="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>{t('globals.buttons.next')}</button>
+      <Button type="button" variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>{t('globals.buttons.next')}</Button>
     </div>
   );
 }
 
 export function Modal({ title, onClose, children, wide }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
   return (
-    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-label={title}>
-        <header>
-          <h2>{title}</h2>
-          <button type="button" className="link" onClick={onClose} aria-label={t('globals.buttons.close')}>{t('globals.buttons.close')}</button>
-        </header>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className={wide ? 'max-h-[90vh] overflow-y-auto sm:max-w-5xl' : 'max-h-[90vh] overflow-y-auto sm:max-w-xl'} aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export function Tabs({ tabs, active, onChange }) {
   return (
-    <div className="tabs" role="tablist">
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          role="tab"
-          aria-selected={active === tab.id}
-          className={active === tab.id ? 'active' : ''}
-          onClick={() => onChange(tab.id)}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
+    <TabRoot value={active} onValueChange={onChange}>
+      <TabsList variant="line" className="mb-4 h-auto w-full justify-start">
+        {tabs.map((tab) => (
+          <TabsTrigger key={tab.id} value={tab.id}>{tab.label}</TabsTrigger>
+        ))}
+      </TabsList>
+    </TabRoot>
   );
 }
 
 export function Field({ label, help, children }) {
   return (
-    <label className="field">
-      <span>{label}</span>
+    <div className="my-3 flex flex-col gap-1.5">
+      {label ? <Label>{label}</Label> : null}
       {children}
-      {help ? <small className="muted">{help}</small> : null}
-    </label>
+      {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
+    </div>
   );
 }
 
 export function Check({ label, checked, onChange, ...rest }) {
   return (
-    <label className="check-field">
-      <input type="checkbox" checked={Boolean(checked)} onChange={(e) => onChange(e.target.checked)} {...rest} />
+    <label className="my-2 flex items-start gap-2">
+      <Checkbox className="mt-0.5" checked={Boolean(checked)} onCheckedChange={(value) => onChange(value === true)} {...rest} />
       <span>{label}</span>
     </label>
   );
@@ -244,8 +233,15 @@ export function formatDate(value) {
   return d.toLocaleString(locale);
 }
 
+const tagVariant = { danger: 'destructive', info: 'outline', warn: 'secondary', ok: 'secondary' };
+
 export function Tag({ children, kind }) {
-  return <span className={`tag ${kind || ''}`}>{children}</span>;
+  const tone = kind === 'ok'
+    ? 'border-transparent bg-[#ecfdf3] text-[#067647]'
+    : kind === 'warn'
+      ? 'border-transparent bg-[#fffaeb] text-[#b54708]'
+      : '';
+  return <Badge variant={tagVariant[kind] || 'secondary'} className={tone}>{children}</Badge>;
 }
 
 export function confirmAction(message) {

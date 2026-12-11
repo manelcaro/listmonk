@@ -1,6 +1,5 @@
 ﻿import { useMemo, useState } from 'react';
 import { locale, t, ts } from '../../i18n.js';
-import '../lists.css';
 
 export const COLORS = ['#0055d4', '#ffb50d', '#41ac9c', '#ee7d5b', '#7fc7bc', '#3a82d6', '#688ed9', '#ffc43d'];
 
@@ -106,7 +105,7 @@ export function LineChart({ series, interval = 'day', height = 220, legend = tru
   const { xs, rows } = useMemo(() => alignSeries(series, interval), [series, interval]);
   const [hover, setHover] = useState(null);
 
-  if (!xs.length) return <p className="muted">{empty}</p>;
+  if (!xs.length) return <p className="text-muted-foreground">{empty}</p>;
 
   const W = 640;
   const H = height;
@@ -129,12 +128,12 @@ export function LineChart({ series, interval = 'day', height = 220, legend = tru
   const slot = n === 1 ? span : span / (n - 1);
 
   return (
-    <div className="chart">
-      <div className="chart-area">
+    <div className="mt-2 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full [&_svg]:overflow-visible [&_svg_text]:fill-muted-foreground [&_.grid-line]:stroke-border [&_.hover-line]:stroke-[#9aa6b4]">
+      <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={series.map((s) => s.label).join(', ')} onMouseLeave={() => setHover(null)}>
           {ticks.map((v) => (
             <g key={v}>
-              <line className="grid-line" x1={L} x2={W - R} y1={y(v)} y2={y(v)} />
+              <line className="stroke-border" x1={L} x2={W - R} y1={y(v)} y2={y(v)} />
               <text x={L - 6} y={y(v) + 4} textAnchor="end">{num(v)}</text>
             </g>
           ))}
@@ -143,7 +142,7 @@ export function LineChart({ series, interval = 'day', height = 220, legend = tru
               {formatBucket(xs[i], interval)}
             </text>
           ))}
-          {hover !== null ? <line className="hover-line" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} /> : null}
+          {hover !== null ? <line className="stroke-[#9aa6b4]" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} /> : null}
           {rows.map((ys, si) => {
             const s = series[si];
             const color = s.color || COLORS[si % COLORS.length];
@@ -170,11 +169,11 @@ export function LineChart({ series, interval = 'day', height = 220, legend = tru
           ))}
         </svg>
         {hover !== null ? (
-          <div className={`chart-tip${x(hover) > W / 2 ? ' left' : ''}`} style={{ left: `${(x(hover) / W) * 100}%` }}>
+          <div className={`pointer-events-none absolute top-0 z-[2] whitespace-nowrap rounded border border-border bg-card px-2 py-1 text-sm shadow-md ${x(hover) > W / 2 ? '-translate-x-full' : 'ml-2'}`} style={{ left: `${(x(hover) / W) * 100}%` }}>
             <strong>{formatBucket(xs[hover], interval)}</strong>
             {rows.map((ys, si) => (
               <div key={si}>
-                <span className="swatch" style={{ background: series[si].color || COLORS[si % COLORS.length] }} />
+                <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm align-middle" style={{ background: series[si].color || COLORS[si % COLORS.length] }} />
                 {series[si].label}: {num(ys[hover])}
               </div>
             ))}
@@ -182,10 +181,10 @@ export function LineChart({ series, interval = 'day', height = 220, legend = tru
         ) : null}
       </div>
       {legend ? (
-        <div className="chart-legend-list">
+        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {series.map((s, si) => (
             <span key={si}>
-              <span className={`swatch${s.dashed ? ' dashed' : ''}`} style={{ background: s.color || COLORS[si % COLORS.length], borderColor: s.color || COLORS[si % COLORS.length] }} />
+              <span className={`mr-1 inline-block h-2.5 w-2.5 align-middle ${s.dashed ? 'h-0 w-3.5 rounded-none border-t-2 border-dashed bg-transparent' : 'rounded-sm'}`} style={{ background: s.dashed ? 'transparent' : (s.color || COLORS[si % COLORS.length]), borderColor: s.color || COLORS[si % COLORS.length] }} />
               {s.label}: <strong>{s.note ?? num(sumPoints(s.points))}</strong>
             </span>
           ))}
@@ -214,7 +213,7 @@ export function DonutChart({ slices }) {
   const active = hover !== null ? slices[hover] : null;
 
   return (
-    <div className="donut">
+    <div className="text-center [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-[180px] [&_.donut-value]:fill-foreground [&_.donut-value]:font-semibold [&_.donut-label]:fill-muted-foreground">
       <svg viewBox="0 0 140 140" role="img" aria-label={slices.map((s) => `${s.label}: ${s.note ?? num(s.value)}`).join(', ')} onMouseLeave={() => setHover(null)}>
         <g transform="rotate(-90 70 70)">
           {arcs.map((a) => (a.len > 0 ? (
@@ -235,7 +234,7 @@ export function DonutChart({ slices }) {
         <text x="70" y="68" textAnchor="middle" className="donut-value">{active ? (active.note ?? num(active.value)) : num(total)}</text>
         <text x="70" y="84" textAnchor="middle" className="donut-label">{active ? ts('analytics.chartPctTotal', { pct: (((active.value || 0) / total) * 100).toFixed(1) }) : t('analytics.chartTotal')}</text>
       </svg>
-      {active ? <div className="donut-name">{active.label}</div> : null}
+      {active ? <div className="break-words text-sm text-muted-foreground">{active.label}</div> : null}
     </div>
   );
 }
@@ -243,24 +242,24 @@ export function DonutChart({ slices }) {
 // Link click counts as a table with a proportional bar.
 export function LinksTable({ links }) {
   const rows = links || [];
-  if (!rows.length) return <p className="muted">{t('analytics.chartNoLinks')}</p>;
+  if (!rows.length) return <p className="text-muted-foreground">{t('analytics.chartNoLinks')}</p>;
   const max = Math.max(1, ...rows.map((l) => l.count));
   return (
-    <div className="table-wrap">
+    <div className="overflow-x-auto rounded-md border border-border bg-card">
       <table>
         <thead>
           <tr>
             <th>{t('globals.terms.url')}</th>
-            <th className="num">{t('globals.terms.clicks')}</th>
-            <th className="link-bar-col" />
+            <th className="text-right">{t('globals.terms.clicks')}</th>
+            <th className="w-[30%]" />
           </tr>
         </thead>
         <tbody>
           {rows.map((l) => (
             <tr key={l.url}>
-              <td className="link-url"><a href={l.url} target="_blank" rel="noopener noreferrer">{l.url}</a></td>
-              <td className="num">{num(l.count)}</td>
-              <td className="link-bar-col"><span className="link-bar" style={{ width: `${(l.count / max) * 100}%` }} /></td>
+              <td className="max-w-xl break-words"><a href={l.url} target="_blank" rel="noopener noreferrer">{l.url}</a></td>
+              <td className="text-right">{num(l.count)}</td>
+              <td className="w-[30%]"><span className="mt-2 block h-2 min-w-0.5 rounded-full bg-primary" style={{ width: `${(l.count / max) * 100}%` }} /></td>
             </tr>
           ))}
         </tbody>

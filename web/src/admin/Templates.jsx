@@ -5,13 +5,11 @@ import {
 import { api, asRows, fetchText, qs } from '../api.js';
 import { t, ts } from '../i18n.js';
 import {
-  Check, Field, HtmlFrame, Loading, Notice, PageHead, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast,
-} from '../ui.jsx';
+  Check, Field, HtmlFrame, Loading, Notice, PageHead, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast, Button } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import EmailBuilder from '../email-builder/index.jsx';
 import { MediaPicker } from './Media.jsx';
 import { PreviewModal, copyText } from './campaigns/shared.jsx';
-import './campaigns.css';
 
 // The labels are translation keys, resolved when rendering.
 const TYPES = [
@@ -103,12 +101,12 @@ export function Templates() {
     {
       key: 'name',
       label: t('globals.fields.name'),
-      className: 'camp-name',
+      className: '[&_a]:font-semibold [&_a]:no-underline',
       render: (tpl) => (
         <>
           <Link to={`/admin/templates/${tpl.id}`}>{tpl.name}</Link>
           {tpl.is_default ? <> <Tag kind="ok">{t('globals.terms.default')}</Tag></> : null}
-          {tpl.type === 'tx' && tpl.subject ? <div className="subject">{tpl.subject}</div> : null}
+          {tpl.type === 'tx' && tpl.subject ? <div className="text-sm text-muted-foreground">{tpl.subject}</div> : null}
         </>
       ),
     },
@@ -116,32 +114,29 @@ export function Templates() {
       key: 'type',
       label: t('globals.fields.type'),
       render: (tpl) => (
-        <button type="button" className="link" title={ts('globals.messages.filterBy', { name: typeLabel(tpl.type) })} onClick={() => setParam({ type: tpl.type })}>
+        <Button type="button" title={ts('globals.messages.filterBy', { name: typeLabel(tpl.type) })} variant="link" onClick={() => setParam({ type: tpl.type })}>
           <Tag kind={tpl.type === 'tx' ? 'warn' : 'info'}>{typeLabel(tpl.type)}</Tag>
-        </button>
+        </Button>
       ),
     },
-    { key: 'created_at', label: t('globals.fields.createdAt'), className: 'camp-dates', render: (tpl) => formatDate(tpl.created_at) },
-    { key: 'updated_at', label: t('globals.fields.updatedAt'), className: 'camp-dates', render: (tpl) => formatDate(tpl.updated_at) },
+    { key: 'created_at', label: t('globals.fields.createdAt'), className: 'whitespace-nowrap text-xs', render: (tpl) => formatDate(tpl.created_at) },
+    { key: 'updated_at', label: t('globals.fields.updatedAt'), className: 'whitespace-nowrap text-xs', render: (tpl) => formatDate(tpl.updated_at) },
     {
       key: 'actions',
       label: '',
-      className: 'actions',
+      className: 'text-right whitespace-nowrap',
       render: (tpl) => (
-        <div className="camp-actions">
-          <button
-            type="button"
-            className="secondary small"
-            onClick={() => setPreview({ title: tpl.name, load: () => fetchText(`/api/templates/${tpl.id}/preview`) })}
+        <div className="flex flex-wrap justify-end gap-1 text-sm">
+          <Button type="button" variant="outline" size="sm" onClick={() => setPreview({ title: tpl.name, load: () => fetchText(`/api/templates/${tpl.id}/preview`) })}
           >
             {t('globals.buttons.preview')}
-          </button>
+          </Button>
           <Link to={`/admin/templates/${tpl.id}`}>{canManage ? t('globals.buttons.edit') : t('globals.buttons.view')}</Link>
-          {canManage ? <button type="button" className="secondary small" onClick={() => clone(tpl)}>{t('globals.buttons.clone')}</button> : null}
+          {canManage ? <Button type="button" variant="outline" size="sm" onClick={() => clone(tpl)}>{t('globals.buttons.clone')}</Button> : null}
           {canManage && !tpl.is_default && tpl.type === 'campaign' ? (
-            <button type="button" className="secondary small" onClick={() => setDefault(tpl)}>{t('globals.buttons.setDefault')}</button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setDefault(tpl)}>{t('globals.buttons.setDefault')}</Button>
           ) : null}
-          {canManage && !tpl.is_default ? <button type="button" className="danger small" onClick={() => remove(tpl)}>{t('globals.buttons.delete')}</button> : null}
+          {canManage && !tpl.is_default ? <Button type="button" variant="destructive" size="sm" onClick={() => remove(tpl)}>{t('globals.buttons.delete')}</Button> : null}
         </div>
       ),
     },
@@ -150,21 +145,21 @@ export function Templates() {
   return (
     <>
       <PageHead title={`${t('globals.terms.templates')}${state.data ? ` (${rows.length})` : ''}`}>
-        {canManage ? <button type="button" onClick={() => navigate('/admin/templates/new')}>{t('templates.newTemplate')}</button> : null}
+        {canManage ? <Button type="button" variant="default" onClick={() => navigate('/admin/templates/new')}>{t('templates.newTemplate')}</Button> : null}
       </PageHead>
-      <div className="toolbar">
-        <form className="row" onSubmit={(e) => { e.preventDefault(); setParam({ query: search.trim() }); }}>
-          <input placeholder={t('templates.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button type="submit" className="secondary">{t('globals.buttons.search')}</button>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); setParam({ query: search.trim() }); }}>
+          <input placeholder={t('templates.search')} value={search} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setSearch(e.target.value)} />
+          <Button type="submit" variant="outline">{t('globals.buttons.search')}</Button>
         </form>
-        <select value={type} onChange={(e) => setParam({ type: e.target.value })} aria-label={t('globals.fields.type')}>
+        <select value={type} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setParam({ type: e.target.value })} aria-label={t('globals.fields.type')}>
           <option value="">{t('globals.terms.allTypes')}</option>
           {TYPES.map((x) => <option key={x.value} value={x.value}>{t(x.label)}</option>)}
         </select>
-        <select value={sort} onChange={(e) => setParam({ sort: e.target.value })} aria-label={t('templates.sort')}>
+        <select value={sort} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setParam({ sort: e.target.value })} aria-label={t('templates.sort')}>
           {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label()}</option>)}
         </select>
-        {query || type ? <button type="button" className="link" onClick={() => setParams(new URLSearchParams())}>{t('globals.buttons.clearFilters')}</button> : null}
+        {query || type ? <Button type="button" variant="link" onClick={() => setParams(new URLSearchParams())}>{t('globals.buttons.clearFilters')}</Button> : null}
       </div>
       <Loading state={state} />
       {state.data ? <Table rows={rows} columns={columns} empty={t('templates.empty')} /> : null}
@@ -199,7 +194,7 @@ function LivePreview({ type, body }) {
     };
   }, [type, body]);
   return (
-    <div className="tpl-live">
+    <div className="mt-3">
       <Notice error={state.error} />
       <HtmlFrame html={state.html} title={t('templates.livePreview')} />
     </div>
@@ -314,26 +309,23 @@ export function TemplateEdit() {
       <PageHead title={title}>
         {tpl?.is_default ? <Tag kind="ok">{t('globals.terms.default')}</Tag> : null}
         <Link to="/admin/templates">{t('templates.all')}</Link>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setPreview({ title: form.name || t('globals.buttons.preview'), load: () => previewBody(form.type, form.body) })}
+        <Button type="button" variant="outline" onClick={() => setPreview({ title: form.name || t('globals.buttons.preview'), load: () => previewBody(form.type, form.body) })}
         >
           {t('globals.buttons.preview')}
-        </button>
+        </Button>
       </PageHead>
       <form onSubmit={submit}>
-        <fieldset className="bare-fieldset" disabled={!canManage}>
-          <div className="box" style={{ marginBottom: '1rem' }}>
-            <div className="grid two">
+        <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!canManage}>
+          <div className="rounded-md border border-border bg-card p-4" style={{ marginBottom: '1rem' }}>
+            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
               <Field label={t('globals.fields.name')}>
-                <input value={form.name} maxLength={200} required autoFocus={isNew} onChange={(e) => set({ name: e.target.value })} />
+                <input value={form.name} maxLength={200} required autoFocus={isNew} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ name: e.target.value })} />
               </Field>
               <Field label={t('globals.fields.type')} help={isNew ? '' : t('templates.typeLocked')}>
-                <select
+                <select 
                   value={form.type}
                   disabled={!isNew}
-                  onChange={(e) => {
+                  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => {
                     set({ type: e.target.value });
                     setBuilderKey((k) => k + 1);
                   }}
@@ -344,19 +336,20 @@ export function TemplateEdit() {
             </div>
             {form.type === 'tx' ? (
               <Field label={t('globals.fields.subject')} help={t('templates.subjectHelp')}>
-                <input value={form.subject} maxLength={200} required onChange={(e) => set({ subject: e.target.value })} />
+                <input value={form.subject} maxLength={200} required className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ subject: e.target.value })} />
               </Field>
             ) : null}
           </div>
 
-          <div className="box">
-            <div className="row" style={{ marginBottom: '0.5rem' }}>
+          <div className="rounded-md border border-border bg-card p-4">
+            <div className="flex flex-wrap items-center gap-3" style={{ marginBottom: '0.5rem' }}>
               <h3 style={{ margin: 0 }}>{t('globals.fields.content')}</h3>
-              <span className="spacer" />
-              {!visual && canManage ? <button type="button" className="secondary small" onClick={insertImage}>{t('editor.insertImage')}</button> : null}
+              <span className="flex-1" />
+              {!visual && canManage ? <Button type="button" onClick={insertImage} variant="outline" size="sm">{t('editor.insertImage')}</Button> : null}
               <Check label={t('templates.livePreview')} checked={live} onChange={setLive} />
             </div>
             {visual && canManage ? (
+              <div className="editor-builder">
               <EmailBuilder
                 key={builderKey}
                 ref={builder}
@@ -364,13 +357,14 @@ export function TemplateEdit() {
                 onChange={(source, body) => set({ body_source: source, body })}
                 onSelectMedia={() => setPicker({ onPick: (m) => builder.current?.insertMedia(m.url) })}
               />
+              </div>
             ) : null}
-            {visual && !canManage && form.body_source ? <EmailBuilder key={builderKey} initialSource={form.body_source} readOnly /> : null}
+            {visual && !canManage && form.body_source ? <div className="editor-builder"><EmailBuilder key={builderKey} initialSource={form.body_source} readOnly /></div> : null}
             {visual && !canManage && !form.body_source ? <HtmlFrame html={form.body} title={t('globals.fields.content')} /> : null}
             {!visual ? (
-              <textarea
+              <textarea 
                 ref={code}
-                className="code"
+                className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm"
                 value={form.body}
                 spellCheck={false}
                 aria-label={t('templates.body')}
@@ -378,7 +372,7 @@ export function TemplateEdit() {
                 onChange={(e) => set({ body: e.target.value })}
               />
             ) : null}
-            <p className="small muted">
+            <p className="text-sm text-muted-foreground">
               {form.type === 'campaign' ? <>{ts('templates.placeholderHelp', { placeholder: TPL_TAG })}{' '}</> : null}
               <a href="https://listmonk.app/docs/templating" target="_blank" rel="noopener noreferrer">{t('campaigns.templatingRef')}</a>
             </p>
@@ -387,10 +381,10 @@ export function TemplateEdit() {
         </fieldset>
 
         <Notice error={action.error} />
-        <div className="row" style={{ marginTop: '1rem' }}>
-          {tpl ? <button type="button" className="secondary small copy-chip" onClick={() => copyText(tpl.id, toast)}>{t('globals.fields.id')} {tpl.id}</button> : null}
-          <span className="spacer" />
-          {canManage ? <button type="submit" disabled={action.busy}>{action.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button> : null}
+        <div className="flex flex-wrap items-center gap-3" style={{ marginTop: '1rem' }}>
+          {tpl ? <Button type="button" className="font-mono text-xs" variant="outline" size="sm" onClick={() => copyText(tpl.id, toast)}>{t('globals.fields.id')} {tpl.id}</Button> : null}
+          <span className="flex-1" />
+          {canManage ? <Button type="submit" disabled={action.busy} variant="default">{action.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button> : null}
         </div>
       </form>
 

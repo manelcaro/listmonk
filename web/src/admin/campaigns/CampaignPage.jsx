@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, asRows, fetchText } from '../../api.js';
 import {
-  Loading, Notice, PageHead, Tabs, Tag, confirmAction, formatDate, useLoad, useToast,
-} from '../../ui.jsx';
+  Loading, Notice, PageHead, Tabs, Tag, confirmAction, formatDate, useLoad, useToast, Button } from '../../ui.jsx';
 import { t, ts, tc } from '../../i18n.js';
 import { useSession } from '../session.jsx';
 import { MediaPicker } from '../Media.jsx';
@@ -58,18 +57,18 @@ function TestSend({ onSend }) {
   }
 
   return (
-    <div className="test-box">
-      <button type="button" className="secondary" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{t('campaigns.sendTestShort')}</button>
+    <div className="relative">
+      <Button type="button" variant="outline" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{t('campaigns.sendTestShort')}</Button>
       {open ? (
-        <form className="test-pop" onSubmit={send}>
-          <label className="field">
+        <form className="absolute right-0 top-full z-20 mt-1 w-80 rounded-md border border-border bg-card p-3 shadow-lg" onSubmit={send}>
+          <label className="my-2 flex flex-col gap-1.5">
             <span>{t('campaigns.testEmails')}</span>
-            <input autoFocus value={emails} placeholder="a@example.com, b@example.com" onChange={(e) => setEmails(e.target.value)} />
-            <small className="muted">{t('campaigns.testEmailsHelp')}</small>
+            <input autoFocus value={emails} placeholder="a@example.com, b@example.com" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setEmails(e.target.value)} />
+            <small className="text-muted-foreground">{t('campaigns.testEmailsHelp')}</small>
           </label>
-          <div className="row end">
-            <button type="button" className="secondary" onClick={() => setOpen(false)}>{t('globals.buttons.close')}</button>
-            <button type="submit" disabled={busy || !list.length}>{busy ? t('globals.buttons.sending') : t('globals.buttons.send')}</button>
+          <div className="flex flex-wrap items-center gap-3 justify-end">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t('globals.buttons.close')}</Button>
+            <Button type="submit" disabled={busy || !list.length} variant="default">{busy ? t('globals.buttons.sending') : t('globals.buttons.send')}</Button>
           </div>
         </form>
       ) : null}
@@ -273,17 +272,17 @@ export function Campaign() {
   return (
     <>
       <PageHead title={camp.name}>
-        <div className="camp-head-actions">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusTag status={camp.status} />
           {camp.type === 'optin' ? <Tag kind="info">{t('lists.optin')}</Tag> : null}
           <Link to="/admin/campaigns">{t('menu.allCampaigns')}</Link>
-          <button type="button" className="secondary" onClick={previewContent}>{t('globals.buttons.preview')}</button>
+          <Button type="button" onClick={previewContent} variant="outline">{t('globals.buttons.preview')}</Button>
           {canManage ? <TestSend onSend={sendTest} /> : null}
           {canSend ? statusActions(camp.status, form).map((a) => (
-            <button key={a.status} type="button" className={a.danger ? 'danger' : 'secondary'} disabled={busy} onClick={() => changeStatus(a)}>{a.label}</button>
+            <Button key={a.status} type="button" variant={a.danger ? 'destructive' : 'outline'} disabled={busy} onClick={() => changeStatus(a)}>{a.label}</Button>
           )) : null}
-          {editable ? <button type="button" disabled={busy} onClick={() => save()}>{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button> : null}
-          {canManage ? <button type="button" className="danger" onClick={remove}>{t('globals.buttons.delete')}</button> : null}
+          {editable ? <Button type="button" disabled={busy} variant="default" onClick={() => save()}>{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button> : null}
+          {canManage ? <Button type="button" onClick={remove} variant="destructive">{t('globals.buttons.delete')}</Button> : null}
         </div>
       </PageHead>
       <Notice error={refs.error} />
@@ -298,7 +297,7 @@ export function Campaign() {
       {tab === 'overview' ? <OverviewTab camp={camp} live={live} /> : null}
       {tab === 'campaign' ? (
         <form onSubmit={(e) => { e.preventDefault(); if (editable) save(); }}>
-          <fieldset className="bare-fieldset" disabled={!editable}>
+          <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!editable}>
             <CampaignFields form={form} set={set} lists={refs.lists} templates={refs.templates} isNew={false} />
           </fieldset>
         </form>

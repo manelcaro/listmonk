@@ -1,5 +1,5 @@
 import { t, tc } from '../../i18n.js';
-import { Field, useToast } from '../../ui.jsx';
+import { Field, useToast , Button } from '../../ui.jsx';
 import { Area, Num, Section, Switch, Text } from './common.jsx';
 
 const OIDC_PROVIDERS = {
@@ -20,7 +20,7 @@ function isProductionURL(url) {
 function RoleSelect({ value, onChange, roles, empty, label, help, required }) {
   return (
     <Field label={label} help={help}>
-      <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} required={required}>
+      <select value={value ?? ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => onChange(e.target.value)} required={required}>
         <option value="" disabled={required}>{empty}</option>
         {roles.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
       </select>
@@ -101,29 +101,25 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
               placeholder="https://login.yoursite.com"
               required
             />
-            <div className="row small">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
               {Object.entries(OIDC_PROVIDERS).map(([name, url]) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="link"
-                  onClick={() => { setOIDC('provider_url', url); setOIDC('provider_name', name); }}
+                <Button key={name} type="button" variant="link" onClick={() => { setOIDC('provider_url', url); setOIDC('provider_name', name); }}
                 >
                   {name}
-                </button>
+                </Button>
               ))}
             </div>
             <Text ctx={ctx} path={['security.oidc', 'provider_name']} label={t('settings.security.OIDCName')} maxLength={200} />
             <Text ctx={ctx} path={['security.oidc', 'client_id']} label={t('settings.security.OIDCClientID')} maxLength={200} required />
             <Text ctx={ctx} path={['security.oidc', 'client_secret']} label={t('settings.security.OIDCClientSecret')} type="password" maxLength={200} required />
             <Field label={t('settings.security.OIDCRedirectURL')}>
-              <div className="row nowrap">
-                <input type="url" pattern="https?://.*" required value={oidc.redirect_url || ''} onChange={(e) => setOIDC('redirect_url', e.target.value)} />
-                <button type="button" className="secondary" onClick={() => copy(oidc.redirect_url || '')}>{t('globals.buttons.copy')}</button>
+              <div className="flex flex-wrap items-center gap-3 flex-nowrap">
+                <input type="url" pattern="https?://.*" required value={oidc.redirect_url || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setOIDC('redirect_url', e.target.value)} />
+                <Button type="button" variant="outline" onClick={() => copy(oidc.redirect_url || '')}>{t('globals.buttons.copy')}</Button>
               </div>
             </Field>
             {!isProductionURL(oidc.redirect_url) ? (
-              <p className="notice error small">{t('settings.security.OIDCRedirectWarning')}</p>
+              <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive text-sm">{t('settings.security.OIDCRedirectWarning')}</p>
             ) : null}
 
             <Switch
@@ -146,10 +142,10 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
             />
             <Switch ctx={ctx} path={['security.oidc', 'auto_sync_roles']} label={t('settings.security.OIDCAutoSyncRoles')} />
 
-            <fieldset className="plain-fieldset" disabled={!rolesOn}>
+            <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!rolesOn}>
               <h4>{t('globals.terms.roles')}</h4>
-              {!userRoles.length ? <p className="notice small">{t('settings.security.rolesPermission')}</p> : null}
-              <div className="grid two">
+              {!userRoles.length ? <p className="border-l-4 border-primary bg-accent px-3 py-2 text-sm">{t('settings.security.rolesPermission')}</p> : null}
+              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
                 <RoleSelect
                   label={t('settings.security.OIDCDefaultUserRole')}
                   value={oidc.default_user_role_id}
@@ -170,26 +166,23 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
               </div>
 
               <h4>{t('settings.security.OIDCRoleMapping')}</h4>
-              <p className="muted small">{t('settings.security.OIDCRoleMappingHelp')}</p>
+              <p className="text-muted-foreground text-sm">{t('settings.security.OIDCRoleMappingHelp')}</p>
               {mappings.map((m, n) => (
-                <div className="box settings-sub" key={n}>
-                  <div className="row">
+                <div className="rounded-md border border-border bg-card p-4 my-3 bg-[#fafbfc]" key={n}>
+                  <div className="flex flex-wrap items-center gap-3">
                     <strong>#{n + 1}</strong>
-                    <span className="spacer" />
-                    <button
-                      type="button"
-                      className="danger small"
-                      onClick={() => ctx.set(['security.oidc', 'roles'], mappings.filter((_, i) => i !== n))}
+                    <span className="flex-1" />
+                    <Button type="button" variant="destructive" size="sm" onClick={() => ctx.set(['security.oidc', 'roles'], mappings.filter((_, i) => i !== n))}
                     >
                       {t('globals.buttons.remove')}
-                    </button>
+                    </Button>
                   </div>
-                  <div className="grid two">
+                  <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
                     <Field label={t('settings.security.OIDCClaim')}>
-                      <input required placeholder="groups" value={m.claim || ''} onChange={(e) => setMapping(n, 'claim', e.target.value)} />
+                      <input required placeholder="groups" value={m.claim || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setMapping(n, 'claim', e.target.value)} />
                     </Field>
                     <Field label={t('globals.terms.value')}>
-                      <input required placeholder="editors" value={m.match || ''} onChange={(e) => setMapping(n, 'match', e.target.value)} />
+                      <input required placeholder="editors" value={m.match || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setMapping(n, 'match', e.target.value)} />
                     </Field>
                     <RoleSelect
                       label={tc('users.userRole', 1)}
@@ -208,13 +201,10 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
                   </div>
                 </div>
               ))}
-              <button
-                type="button"
-                className="secondary small"
-                onClick={() => ctx.set(['security.oidc', 'roles'], [...mappings, { claim: '', match: '', user_role_id: '', list_role_id: '' }])}
+              <Button type="button" variant="outline" size="sm" onClick={() => ctx.set(['security.oidc', 'roles'], [...mappings, { claim: '', match: '', user_role_id: '', list_role_id: '' }])}
               >
                 {t('settings.security.addMapping')}
-              </button>
+              </Button>
             </fieldset>
           </>
         ) : null}
@@ -230,12 +220,12 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
         />
         {captchaEnabled ? (
           <>
-            <div className="row">
-              <label className="check-field">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-start gap-2">
                 <input type="radio" name="captcha_provider" checked={captchaProvider === 'altcha'} onChange={() => setCaptcha(true, 'altcha')} />
                 <span>ALTCHA</span>
               </label>
-              <label className="check-field">
+              <label className="flex items-start gap-2">
                 <input type="radio" name="captcha_provider" checked={captchaProvider === 'hcaptcha'} onChange={() => setCaptcha(true, 'hcaptcha')} />
                 <span>{t('settings.security.hcaptchaDeprecated')}</span>
               </label>

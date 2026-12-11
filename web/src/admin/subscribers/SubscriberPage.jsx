@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, asRows, download } from '../../api.js';
 import { t, tc, ts } from '../../i18n.js';
-import { Check, Field, Loading, Notice, PageHead, Table, Tabs, Tag, confirmAction, formatDate, useAction, useLoad, useToast } from '../../ui.jsx';
+import { Check, Field, Loading, Notice, PageHead, Table, Tabs, Tag, confirmAction, formatDate, useAction, useLoad, useToast , Button } from '../../ui.jsx';
 import { COLORS, LineChart, toPoints } from '../lists/charts.jsx';
 import { useSession } from '../session.jsx';
 import { BounceMetaModal, LISTS_PATH, ListPicker, ManageListsModal, StatusTag, parseLists } from './common.jsx';
@@ -91,13 +91,13 @@ export function Subscriber() {
         {sub && sub.status !== 'enabled' ? <StatusTag status={sub.status} /> : null}
         <Link to="/admin/subscribers">{t('subscribers.backToSubscribers')}</Link>
         {sub && canManage && !blocklisted ? (
-          <button type="button" className="secondary" disabled={busy || !hasOptinSub} title={hasOptinSub ? '' : t('subscribers.noDoubleOptin')} onClick={onSendOptin}>
+          <Button type="button" disabled={busy || !hasOptinSub} title={hasOptinSub ? '' : t('subscribers.noDoubleOptin')} onClick={onSendOptin} variant="outline">
             {t('subscribers.sendOptinConfirm')}
-          </button>
+          </Button>
         ) : null}
-        {sub && canManage && !blocklisted ? <button type="button" className="secondary" disabled={busy} onClick={onBlocklist}>{t('globals.terms.blocklist')}</button> : null}
-        {sub ? <button type="button" className="secondary" disabled={busy} onClick={onExport}>{t('globals.buttons.downloadData')}</button> : null}
-        {sub && canManage ? <button type="button" className="danger" disabled={busy} onClick={onDelete}>{t('globals.buttons.delete')}</button> : null}
+        {sub && canManage && !blocklisted ? <Button type="button" disabled={busy} onClick={onBlocklist} variant="outline">{t('globals.terms.blocklist')}</Button> : null}
+        {sub ? <Button type="button" disabled={busy} onClick={onExport} variant="outline">{t('globals.buttons.downloadData')}</Button> : null}
+        {sub && canManage ? <Button type="button" disabled={busy} onClick={onDelete} variant="destructive">{t('globals.buttons.delete')}</Button> : null}
       </PageHead>
 
       <Notice error={error} />
@@ -105,7 +105,7 @@ export function Subscriber() {
 
       {sub ? (
         <>
-          <div className="sub-meta small muted">
+          <div className="mb-4 flex flex-wrap gap-5 text-sm text-muted-foreground text-sm text-muted-foreground">
             <span>{t('globals.fields.id')} <code>{sub.id}</code></span>
             <span>{t('globals.fields.uuid')} <code>{sub.uuid}</code></span>
             <span>{t('globals.fields.createdAt')} {formatDate(sub.created_at)}</span>
@@ -183,28 +183,28 @@ function DetailsForm({ sub, isNew, allLists, canSave, onSaved }) {
   const restricted = subs.filter((l) => l.restricted);
 
   return (
-    <form onSubmit={submit} className="box">
+    <form onSubmit={submit} className="rounded-md border border-border bg-card p-4">
       <Notice error={error} />
-      <div className="grid two">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
         <Field label={t('globals.fields.email')}>
-          <input type="email" required maxLength={200} value={form.email} onChange={(e) => set('email')(e.target.value)} disabled={!canSave} autoFocus={isNew} />
+          <input type="email" required maxLength={200} value={form.email} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('email')(e.target.value)} disabled={!canSave} autoFocus={isNew} />
         </Field>
         <Field label={t('globals.fields.name')}>
-          <input maxLength={200} value={form.name} onChange={(e) => set('name')(e.target.value)} disabled={!canSave} />
+          <input maxLength={200} value={form.name} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('name')(e.target.value)} disabled={!canSave} />
         </Field>
       </div>
       <Field label={t('globals.fields.status')} help={t('subscribers.blocklistedHelp')}>
-        <select value={form.status} onChange={(e) => set('status')(e.target.value)} disabled={!canSave}>
+        <select value={form.status} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('status')(e.target.value)} disabled={!canSave}>
           <option value="enabled">{t('globals.terms.enabled')}</option>
           <option value="disabled">{t('globals.terms.disabled')}</option>
           <option value="blocklisted">{t('globals.terms.blocklisted')}</option>
         </select>
       </Field>
-      <div className="field">
+      <div className="my-2 flex flex-col gap-1.5">
         <span>{t('globals.terms.lists')}</span>
         <ListPicker lists={allLists} known={subs} value={form.lists} onChange={set('lists')} statusOf={statusOf} disabled={!canSave} />
-        {restricted.length ? <small className="muted">{tc('subscribers.restrictedKept', restricted.length)}</small> : null}
-        {!isNew ? <small className="muted"> {t('subscribers.removeListHelp')}</small> : null}
+        {restricted.length ? <small className="text-muted-foreground">{tc('subscribers.restrictedKept', restricted.length)}</small> : null}
+        {!isNew ? <small className="text-muted-foreground"> {t('subscribers.removeListHelp')}</small> : null}
       </div>
       <Check
         label={t('subscribers.preconfirmLabel')}
@@ -213,11 +213,11 @@ function DetailsForm({ sub, isNew, allLists, canSave, onSaved }) {
         onChange={set('preconfirm')}
       />
       <Field label={t('subscribers.attribsJson')} help={ts('subscribers.attribsJsonHelp', { example: ATTRIBS_EXAMPLE })}>
-        <textarea className="code" style={{ minHeight: '10rem' }} value={form.attribs} onChange={(e) => set('attribs')(e.target.value)} disabled={!canSave} spellCheck={false} />
+        <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" style={{ minHeight: '10rem' }} value={form.attribs} onChange={(e) => set('attribs')(e.target.value)} disabled={!canSave} spellCheck={false} />
       </Field>
       {canSave ? (
-        <div className="row end">
-          <button type="submit" disabled={busy}>{busy ? t('globals.buttons.saving') : isNew ? t('subscribers.create') : t('globals.buttons.save')}</button>
+        <div className="flex flex-wrap items-center gap-3 justify-end">
+          <Button type="submit" disabled={busy} variant="default">{busy ? t('globals.buttons.saving') : isNew ? t('subscribers.create') : t('globals.buttons.save')}</Button>
         </div>
       ) : null}
     </form>
@@ -249,13 +249,13 @@ function ListsTab({ sub, subs, allLists, canManage, reload }) {
     {
       key: 'name',
       label: t('globals.terms.list'),
-      render: (l) => (l.restricted ? <span className="muted">{l.name}</span> : <Link to={`/admin/lists/${l.id}`}>{l.name}</Link>),
+      render: (l) => (l.restricted ? <span className="text-muted-foreground">{l.name}</span> : <Link to={`/admin/lists/${l.id}`}>{l.name}</Link>),
     },
     { key: 'optin', label: t('lists.optin'), render: (l) => <Tag kind={l.optin === 'double' ? 'info' : ''}>{l.optin === 'double' || l.optin === 'single' ? t(`lists.optins.${l.optin}`) : l.optin}</Tag> },
     {
       key: 'subscription_status',
       label: t('globals.fields.status'),
-      render: (l) => (l.optin === 'single' && l.subscription_status === 'unconfirmed' ? <span className="muted">-</span> : <StatusTag status={l.subscription_status} />),
+      render: (l) => (l.optin === 'single' && l.subscription_status === 'unconfirmed' ? <span className="text-muted-foreground">-</span> : <StatusTag status={l.subscription_status} />),
     },
     { key: 'subscription_created_at', label: t('globals.terms.subscribed'), render: (l) => formatDate(l.subscription_created_at) },
     { key: 'subscription_updated_at', label: t('globals.fields.updatedAt'), render: (l) => formatDate(l.subscription_updated_at) },
@@ -264,18 +264,18 @@ function ListsTab({ sub, subs, allLists, canManage, reload }) {
     columns.push({
       key: 'actions',
       label: '',
-      className: 'actions',
+      className: 'text-right whitespace-nowrap',
       render: (l) => (l.restricted ? null : (
         <>
           {l.optin === 'double' && l.subscription_status === 'unconfirmed' ? (
-            <button type="button" className="small secondary" disabled={busy} onClick={() => change('add', l.id, 'confirmed', ts('subscribers.confirmConfirmSub', { name: l.name }))}>{t('globals.buttons.confirm')}</button>
+            <Button type="button" disabled={busy} variant="outline" size="sm" onClick={() => change('add', l.id, 'confirmed', ts('subscribers.confirmConfirmSub', { name: l.name }))}>{t('globals.buttons.confirm')}</Button>
           ) : null}
           {l.subscription_status === 'unsubscribed' ? (
-            <button type="button" className="small secondary" disabled={busy} onClick={() => change('add', l.id, 'unconfirmed', ts('subscribers.confirmResubscribe', { name: l.name }))}>{t('subscribers.reSubscribe')}</button>
+            <Button type="button" disabled={busy} variant="outline" size="sm" onClick={() => change('add', l.id, 'unconfirmed', ts('subscribers.confirmResubscribe', { name: l.name }))}>{t('subscribers.reSubscribe')}</Button>
           ) : (
-            <button type="button" className="small secondary" disabled={busy} onClick={() => change('unsubscribe', l.id, '', ts('subscribers.confirmUnsubscribe', { name: l.name }))}>{t('globals.buttons.unsubscribe')}</button>
+            <Button type="button" disabled={busy} variant="outline" size="sm" onClick={() => change('unsubscribe', l.id, '', ts('subscribers.confirmUnsubscribe', { name: l.name }))}>{t('globals.buttons.unsubscribe')}</Button>
           )}
-          <button type="button" className="small danger" disabled={busy} onClick={() => change('remove', l.id, '', ts('subscribers.confirmRemoveSub', { name: l.name }))}>{t('globals.buttons.remove')}</button>
+          <Button type="button" disabled={busy} variant="destructive" size="sm" onClick={() => change('remove', l.id, '', ts('subscribers.confirmRemoveSub', { name: l.name }))}>{t('globals.buttons.remove')}</Button>
         </>
       )),
     });
@@ -284,9 +284,9 @@ function ListsTab({ sub, subs, allLists, canManage, reload }) {
   return (
     <>
       {canManage ? (
-        <div className="toolbar">
-          <span className="spacer" />
-          <button type="button" onClick={() => setManageOpen(true)}>{t('subscribers.manageLists')}</button>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="flex-1" />
+          <Button type="button" variant="default" onClick={() => setManageOpen(true)}>{t('subscribers.manageLists')}</Button>
         </div>
       ) : null}
       <Notice error={error} />
@@ -326,17 +326,17 @@ function BouncesTab({ id, canManage }) {
     {
       key: 'actions',
       label: '',
-      className: 'actions',
-      render: (b) => <button type="button" className="small secondary" onClick={() => setMeta(b)}>{t('subscribers.viewMeta')}</button>,
+      className: 'text-right whitespace-nowrap',
+      render: (b) => <Button type="button" variant="outline" size="sm" onClick={() => setMeta(b)}>{t('subscribers.viewMeta')}</Button>,
     },
   ];
 
   return (
     <>
       {canManage && rows.length ? (
-        <div className="toolbar">
-          <span className="spacer" />
-          <button type="button" className="danger" disabled={busy} onClick={onClear}>{t('subscribers.deleteAllBounces')}</button>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="flex-1" />
+          <Button type="button" disabled={busy} onClick={onClear} variant="destructive">{t('subscribers.deleteAllBounces')}</Button>
         </div>
       ) : null}
       <Notice error={error} />
@@ -372,7 +372,7 @@ function ActivityTab({ id, canManage }) {
   const campaignCell = (cid, name, subject) => (cid ? (
     <>
       <Link to={`/admin/campaigns/${cid}`}>{name}</Link>
-      {subject ? <div className="small muted">{subject}</div> : null}
+      {subject ? <div className="text-sm text-muted-foreground">{subject}</div> : null}
     </>
   ) : '-');
 
@@ -382,53 +382,53 @@ function ActivityTab({ id, canManage }) {
       <Loading state={state} />
       {state.data ? (
         <>
-          <div className="grid">
-            <div className="box"><div className="muted small">{t('subscribers.campaignsViewed')}</div><div className="stat">{views.length}</div></div>
-            <div className="box"><div className="muted small">{t('globals.terms.views')}</div><div className="stat">{totalViews}</div></div>
-            <div className="box"><div className="muted small">{t('globals.terms.clicks')}</div><div className="stat">{totalClicks}</div></div>
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+            <div className="rounded-md border border-border bg-card p-4"><div className="text-muted-foreground text-sm">{t('subscribers.campaignsViewed')}</div><div className="text-3xl font-semibold">{views.length}</div></div>
+            <div className="rounded-md border border-border bg-card p-4"><div className="text-muted-foreground text-sm">{t('globals.terms.views')}</div><div className="text-3xl font-semibold">{totalViews}</div></div>
+            <div className="rounded-md border border-border bg-card p-4"><div className="text-muted-foreground text-sm">{t('globals.terms.clicks')}</div><div className="text-3xl font-semibold">{totalClicks}</div></div>
           </div>
 
           <Notice error={charts.error} />
           {charts.data ? (
-            <div className="grid two" style={{ margin: '1rem 0' }}>
-              <div className="box">
-                <h3 style={{ marginTop: 0 }}>{t('globals.terms.views')} <span className="muted small">({t('subscribers.last12MonthsWeekly')})</span></h3>
+            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]" style={{ margin: '1rem 0' }}>
+              <div className="rounded-md border border-border bg-card p-4">
+                <h3 style={{ marginTop: 0 }}>{t('globals.terms.views')} <span className="text-muted-foreground text-sm">({t('subscribers.last12MonthsWeekly')})</span></h3>
                 <LineChart series={viewSeries} interval="week" legend={false} />
               </div>
-              <div className="box">
-                <h3 style={{ marginTop: 0 }}>{t('globals.terms.clicks')} <span className="muted small">({t('subscribers.last12MonthsWeekly')})</span></h3>
+              <div className="rounded-md border border-border bg-card p-4">
+                <h3 style={{ marginTop: 0 }}>{t('globals.terms.clicks')} <span className="text-muted-foreground text-sm">({t('subscribers.last12MonthsWeekly')})</span></h3>
                 <LineChart series={clickSeries} interval="week" legend={false} />
               </div>
             </div>
           ) : null}
 
-          <div className="row">
+          <div className="flex flex-wrap items-center gap-3">
             <h2>{t('dashboard.campaignViews')}</h2>
-            <span className="spacer" />
-            {canManage && views.length ? <button type="button" className="small danger" disabled={busy} onClick={() => onClear('campaign_views', t('subscribers.confirmClearViews'), t('subscribers.viewsDeleted'))}>{t('subscribers.clearViews')}</button> : null}
+            <span className="flex-1" />
+            {canManage && views.length ? <Button type="button" disabled={busy} variant="destructive" size="sm" onClick={() => onClear('campaign_views', t('subscribers.confirmClearViews'), t('subscribers.viewsDeleted'))}>{t('subscribers.clearViews')}</Button> : null}
           </div>
           <Table
             rows={views}
             columns={[
               { key: 'name', label: t('globals.terms.campaign'), render: (v) => campaignCell(v.id, v.name, v.subject) },
-              { key: 'view_count', label: t('globals.terms.views'), className: 'num' },
+              { key: 'view_count', label: t('globals.terms.views'), className: 'text-right' },
               { key: 'last_viewed_at', label: t('subscribers.lastViewed'), render: (v) => formatDate(v.last_viewed_at) },
             ]}
             empty={t('subscribers.noCampaignViews')}
           />
 
-          <div className="row">
+          <div className="flex flex-wrap items-center gap-3">
             <h2>{t('dashboard.linkClicks')}</h2>
-            <span className="spacer" />
-            {canManage && clicks.length ? <button type="button" className="small danger" disabled={busy} onClick={() => onClear('link_clicks', t('subscribers.confirmClearClicks'), t('subscribers.clicksDeleted'))}>{t('subscribers.clearClicks')}</button> : null}
+            <span className="flex-1" />
+            {canManage && clicks.length ? <Button type="button" disabled={busy} variant="destructive" size="sm" onClick={() => onClear('link_clicks', t('subscribers.confirmClearClicks'), t('subscribers.clicksDeleted'))}>{t('subscribers.clearClicks')}</Button> : null}
           </div>
           <Table
             rows={clicks}
             rowKey={(c) => `${c.link_id}-${c.campaign_id}`}
             columns={[
               { key: 'campaign', label: t('globals.terms.campaign'), render: (c) => campaignCell(c.campaign_id, c.campaign_name, c.campaign_subject) },
-              { key: 'url', label: t('globals.terms.url'), className: 'url', render: (c) => <a href={c.url} target="_blank" rel="noopener noreferrer">{c.url}</a> },
-              { key: 'click_count', label: t('globals.terms.clicks'), className: 'num' },
+              { key: 'url', label: t('globals.terms.url'), className: 'break-all', render: (c) => <a href={c.url} target="_blank" rel="noopener noreferrer">{c.url}</a> },
+              { key: 'click_count', label: t('globals.terms.clicks'), className: 'text-right' },
               { key: 'last_clicked_at', label: t('subscribers.lastClicked'), render: (c) => formatDate(c.last_clicked_at) },
             ]}
             empty={t('subscribers.noLinkClicks')}

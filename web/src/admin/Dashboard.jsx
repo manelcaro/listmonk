@@ -11,14 +11,14 @@ const STATUS_KIND = {
 
 function StatCard({ title, value, to, meta }) {
   return (
-    <div className="box">
+    <div className="rounded-md border border-border bg-card p-4">
       <small>{title}</small>
-      <div className="stat">{to ? <Link to={to}>{num(value)}</Link> : num(value)}</div>
+      <div className="text-3xl font-semibold">{to ? <Link to={to}>{num(value)}</Link> : num(value)}</div>
       {meta ? (
-        <div className="stat-meta">
+        <div className="mt-1 flex justify-between gap-2 text-sm">
           {meta.map((m) => (
             <span key={m.label}>
-              <Link to={m.to}><strong>{num(m.value)}</strong></Link> <span className="muted">{m.label}</span>
+              <Link to={m.to}><strong>{num(m.value)}</strong></Link> <span className="text-muted-foreground">{m.label}</span>
             </span>
           ))}
         </div>
@@ -33,7 +33,7 @@ function Counts() {
   if (!c) return <Loading state={state} />;
   const by = c.campaigns?.by_status || {};
   return (
-    <div className="grid dash-stats">
+    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
       <StatCard
         title={t('globals.terms.lists')}
         value={c.lists?.total}
@@ -74,9 +74,9 @@ function Charts() {
     { key: 'link_clicks', title: t('dashboard.linkClicks'), label: t('globals.terms.clicks'), color: COLORS[2] },
   ];
   return (
-    <div className="grid two">
+    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
       {boxes.map((b) => (
-        <div className="box" key={b.key}>
+        <div className="rounded-md border border-border bg-card p-4" key={b.key}>
           <h2 style={{ marginTop: 0 }}><Link to="/admin/campaigns/analytics">{b.title}</Link></h2>
           {d ? (
             <LineChart series={[{ label: b.label, color: b.color, points: toPoints(d[b.key], 'date') }]} />
@@ -93,7 +93,7 @@ function RecentCampaigns() {
   const rows = asRows(state.data);
   const canAnalytics = can('campaigns:get_analytics');
   return (
-    <div className="box">
+    <div className="rounded-md border border-border bg-card p-4">
       <h2 style={{ marginTop: 0 }}>{ts('globals.terms.recent', { name: tc('globals.terms.campaign', 2) })}</h2>
       <Loading state={state} />
       {state.data ? (
@@ -104,16 +104,16 @@ function RecentCampaigns() {
                 const from = c.started_at ? dayISO(c.started_at) : dayISO(Date.now() - 30 * 86400e3);
                 return (
                   <tr key={c.id}>
-                    <td><Link to={`/admin/campaigns/${c.id}`} className={c.status === 'cancelled' ? 'muted' : ''}>{c.name}</Link></td>
+                    <td><Link to={`/admin/campaigns/${c.id}`} className={c.status === 'cancelled' ? 'text-muted-foreground' : ''}>{c.name}</Link></td>
                     <td>
                       <Link to={`/admin/campaigns?status=${c.status}`} title={ts('dashboard.filterStatus', { status: t(`globals.terms.${c.status}`) })}>
                         <Tag kind={STATUS_KIND[c.status]}>{t(`globals.terms.${c.status}`)}</Tag>
                       </Link>
                     </td>
-                    <td className="muted small">
+                    <td className="text-muted-foreground text-sm">
                       {c.status === 'scheduled' && c.send_at ? formatDate(c.send_at) : formatDate(c.created_at)}
                     </td>
-                    <td className="actions">
+                    <td className="mt-auto flex flex-wrap gap-1">
                       {canAnalytics ? (
                         <Link to={`/admin/campaigns/analytics${qs({ id: c.id, from })}`}>{t('globals.terms.analytics')}</Link>
                       ) : null}
@@ -123,7 +123,7 @@ function RecentCampaigns() {
               })}
             </tbody>
           </table>
-        ) : <p className="muted">{t('dashboard.noCampaigns')}</p>
+        ) : <p className="text-muted-foreground">{t('dashboard.noCampaigns')}</p>
       ) : null}
     </div>
   );
@@ -133,11 +133,11 @@ function SystemInfo() {
   const state = useLoad('/api/dashboard/system');
   const s = state.data;
   return (
-    <div className="box">
+    <div className="rounded-md border border-border bg-card p-4">
       <h2 style={{ marginTop: 0 }}>{t('globals.terms.system')}</h2>
       {s ? (
         <>
-          <dl className="sys-list">
+          <dl className="m-0 divide-y divide-border">
             <div><dt>{t('dashboard.uptime')}</dt><dd>{s.uptime}</dd></div>
             <div><dt>{t('dashboard.appMemory')}</dt><dd>{num(s.app_mem_mb)} MB</dd></div>
             {s.has_host_mem ? (
@@ -175,11 +175,11 @@ export function Dashboard() {
   return (
     <>
       <PageHead title={t('globals.terms.dashboard')} />
-      <p className="muted" style={{ marginTop: '-0.5rem' }}>{today}</p>
-      <div className="stack">
+      <p className="text-muted-foreground" style={{ marginTop: '-0.5rem' }}>{today}</p>
+      <div className="flex flex-col gap-4">
         <Counts />
         <Charts />
-        <div className="grid dash-main">
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] max-lg:grid-cols-1 lg:grid-cols-[2fr_1fr]">
           <RecentCampaigns />
           <SystemInfo />
         </div>

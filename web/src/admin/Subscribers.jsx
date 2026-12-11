@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, asRows, download, qs } from '../api.js';
 import { t, tc, ts } from '../i18n.js';
-import { Loading, Notice, PageHead, Pager, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast } from '../ui.jsx';
+import { Loading, Notice, PageHead, Pager, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast , Button } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import { LISTS_PATH, ManageListsModal, SortHeader, StatusTag, parseLists } from './subscribers/common.jsx';
 
@@ -178,28 +178,22 @@ export function Subscribers() {
         const subs = parseLists(s.lists);
         return (
           <>
-            <Link to={`/admin/subscribers/${s.id}`} className={`sub-email${s.status === 'blocklisted' ? ' struck' : ''}`}>{s.email}</Link>{' '}
+            <Link to={`/admin/subscribers/${s.id}`} className={`font-semibold ${s.status === 'blocklisted' ? 'text-muted-foreground line-through' : ''}`}>{s.email}</Link>{' '}
             {s.status !== 'enabled' ? (
-              <button type="button" className="link" title={ts('globals.messages.filterBy', { name: t(`globals.terms.${s.status}`) })} onClick={() => setFilter({ status: s.status })}>
+              <Button type="button" title={ts('globals.messages.filterBy', { name: t(`globals.terms.${s.status}`) })} variant="link" onClick={() => setFilter({ status: s.status })}>
                 <StatusTag status={s.status} />
-              </button>
+              </Button>
             ) : null}
             {subs.length ? (
-              <div className="sub-lists">
+              <div className="mt-1 flex flex-wrap gap-1">
                 {subs.slice(0, 3).map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    className="link"
-                    title={ts('globals.messages.filterBy', { name: `${l.name} (${t(`globals.terms.${l.subscription_status}`)})` })}
-                    disabled={l.restricted}
-                    onClick={() => pickList(l.id)}
+                  <Button key={l.id} type="button" title={ts('globals.messages.filterBy', { name: `${l.name} (${t(`globals.terms.${l.subscription_status}`)})` })} disabled={l.restricted} variant="link" onClick={() => pickList(l.id)}
                   >
                     <Tag kind={{ confirmed: 'ok', unsubscribed: 'danger' }[l.subscription_status]}>{l.name}</Tag>
-                  </button>
+                  </Button>
                 ))}
                 {subs.length > 3 ? (
-                  <Link to={`/admin/subscribers/${s.id}/lists`} className="small" title={subs.slice(3).map((l) => l.name).join(', ')}>
+                  <Link to={`/admin/subscribers/${s.id}/lists`} className="text-sm" title={subs.slice(3).map((l) => l.name).join(', ')}>
                     {tc('subscribers.moreLists', subs.length - 3)}
                   </Link>
                 ) : null}
@@ -215,13 +209,13 @@ export function Subscribers() {
     {
       key: 'actions',
       label: '',
-      className: 'actions',
+      className: 'text-right whitespace-nowrap',
       render: (s) => (
         <>
-          <Link to={`/admin/subscribers/${s.id}/lists`} className="small">{t('globals.terms.lists')}</Link>{' '}
-          <Link to={`/admin/subscribers/${s.id}/activity`} className="small">{t('globals.terms.activity')}</Link>{' '}
-          {canBounces ? <><Link to={`/admin/subscribers/${s.id}/bounces`} className="small">{t('globals.terms.bounces')}</Link>{' '}</> : null}
-          {canManage ? <button type="button" className="small danger" disabled={busy} onClick={() => onDeleteOne(s)}>{t('globals.buttons.delete')}</button> : null}
+          <Link to={`/admin/subscribers/${s.id}/lists`} className="text-sm">{t('globals.terms.lists')}</Link>{' '}
+          <Link to={`/admin/subscribers/${s.id}/activity`} className="text-sm">{t('globals.terms.activity')}</Link>{' '}
+          {canBounces ? <><Link to={`/admin/subscribers/${s.id}/bounces`} className="text-sm">{t('globals.terms.bounces')}</Link>{' '}</> : null}
+          {canManage ? <Button type="button" disabled={busy} variant="destructive" size="sm" onClick={() => onDeleteOne(s)}>{t('globals.buttons.delete')}</Button> : null}
         </>
       ),
     },
@@ -231,55 +225,55 @@ export function Subscribers() {
     <>
       <PageHead title={`${t('globals.terms.subscribers')}${state.data ? ` (${total})` : ''}`}>
         {canImport ? <Link to={`/admin/subscribers/import${currentList ? `?list_id=${currentList}` : ''}`}>{t('globals.terms.import')}</Link> : null}
-        <button type="button" className="secondary" disabled={busy || !total} onClick={onExport}>{t('globals.buttons.exportCsv')}</button>
-        {canManage ? <button type="button" onClick={() => navigate('/admin/subscribers/new')}>{t('subscribers.newSubscriber')}</button> : null}
+        <Button type="button" disabled={busy || !total} onClick={onExport} variant="outline">{t('globals.buttons.exportCsv')}</Button>
+        {canManage ? <Button type="button" variant="default" onClick={() => navigate('/admin/subscribers/new')}>{t('subscribers.newSubscriber')}</Button> : null}
       </PageHead>
 
-      <form className="toolbar" onSubmit={onSearch}>
-        <select value={currentList} onChange={(e) => pickList(e.target.value)} aria-label={t('globals.terms.list')}>
+      <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={onSearch}>
+        <select value={currentList} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => pickList(e.target.value)} aria-label={t('globals.terms.list')}>
           <option value="">{t('menu.allLists')}</option>
           {allLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           {currentList && !allLists.some((l) => l.id === currentList) ? <option value={currentList}>{listName(currentList)}</option> : null}
         </select>
-        <select value={filters.subscription_status} onChange={(e) => setFilter({ subscription_status: e.target.value })} aria-label={t('subscribers.subscriptionStatus')}>
+        <select value={filters.subscription_status} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter({ subscription_status: e.target.value })} aria-label={t('subscribers.subscriptionStatus')}>
           <option value="">{t('subscribers.anySubscriptionStatus')}</option>
           <option value="unconfirmed">{t('globals.terms.unconfirmed')}</option>
           <option value="confirmed">{t('globals.terms.confirmed')}</option>
           <option value="unsubscribed">{t('globals.terms.unsubscribed')}</option>
           <option value="none">{t('subscribers.withoutLists')}</option>
         </select>
-        <select value={filters.status} onChange={(e) => setFilter({ status: e.target.value })} aria-label={t('subscribers.subscriberStatus')}>
+        <select value={filters.status} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter({ status: e.target.value })} aria-label={t('subscribers.subscriberStatus')}>
           <option value="">{t('subscribers.anySubscriberStatus')}</option>
           <option value="enabled">{t('globals.terms.enabled')}</option>
           <option value="disabled">{t('globals.terms.disabled')}</option>
           <option value="blocklisted">{t('globals.terms.blocklisted')}</option>
         </select>
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('subscribers.queryPlaceholder')} aria-label={t('globals.buttons.search')} />
-        <button type="submit">{t('globals.buttons.search')}</button>
+        <input type="search" value={search} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setSearch(e.target.value)} placeholder={t('subscribers.queryPlaceholder')} aria-label={t('globals.buttons.search')} />
+        <Button type="submit" variant="default">{t('globals.buttons.search')}</Button>
         {canSQL ? (
-          <button type="button" className="secondary" onClick={() => setSqlOpen((o) => !o)}>{sqlOpen ? t('subscribers.hideSql') : t('subscribers.advancedSql')}</button>
+          <Button type="button" variant="outline" onClick={() => setSqlOpen((o) => !o)}>{sqlOpen ? t('subscribers.hideSql') : t('subscribers.advancedSql')}</Button>
         ) : null}
-        <select value={filters.per_page} onChange={(e) => setFilter({ per_page: e.target.value })} aria-label={t('globals.terms.perPage')}>
+        <select value={filters.per_page} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter({ per_page: e.target.value })} aria-label={t('globals.terms.perPage')}>
           {PER_PAGE.map((n) => <option key={n} value={n}>{ts('globals.terms.numPerPage', { num: n })}</option>)}
         </select>
-        {hasFilters ? <button type="button" className="link" onClick={() => navigate('/admin/subscribers')}>{t('globals.buttons.clearFilters')}</button> : null}
+        {hasFilters ? <Button type="button" variant="link" onClick={() => navigate('/admin/subscribers')}>{t('globals.buttons.clearFilters')}</Button> : null}
       </form>
 
       {canSQL && sqlOpen ? (
-        <form className="sql-box box" onSubmit={onSearch}>
-          <textarea
+        <form className="mb-3 [&_textarea]:min-h-20 [&_textarea]:font-mono [&_textarea]:text-sm rounded-md border border-border bg-card p-4" onSubmit={onSearch}>
+          <textarea 
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            className="min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" onChange={(e) => setQuery(e.target.value)}
             placeholder="lm_subscribers.name LIKE '%user%' or lm_subscribers.status='blocklisted'"
             aria-label={t('subscribers.sqlQuery')}
           />
-          <p className="small muted">
+          <p className="text-sm text-muted-foreground">
             {t('subscribers.sqlHelp')} <code>{"lm_subscribers.attribs->>'city' = 'Bengaluru'"}</code>.{' '}
             <a href="https://listmonk.app/docs/querying-and-segmentation" target="_blank" rel="noopener noreferrer">{t('globals.buttons.learnMore')}</a>
           </p>
-          <div className="row end">
-            <button type="button" className="secondary" disabled={!query.trim() && !filters.query} onClick={() => { setQuery(''); setFilter({ query: '' }); }}>{t('globals.buttons.reset')}</button>
-            <button type="submit">{t('subscribers.runQuery')}</button>
+          <div className="flex flex-wrap items-center gap-3 justify-end">
+            <Button type="button" disabled={!query.trim() && !filters.query} variant="outline" onClick={() => { setQuery(''); setFilter({ query: '' }); }}>{t('globals.buttons.reset')}</Button>
+            <Button type="submit" variant="default">{t('subscribers.runQuery')}</Button>
           </div>
         </form>
       ) : null}
@@ -288,21 +282,21 @@ export function Subscribers() {
       <Loading state={state} />
 
       {count > 0 ? (
-        <div className="bulk-bar">
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-accent px-2 py-2">
           <strong>{allMatching ? ts('subscribers.allMatchingSelected', { num: total }) : ts('globals.messages.numSelected', { num: selected.size })}</strong>
           {!allMatching && total > rows.length && selected.size === rows.length ? (
-            <button type="button" className="link" onClick={() => setAllMatching(true)}>{ts('subscribers.selectAllMatching', { num: total })}</button>
+            <Button type="button" variant="link" onClick={() => setAllMatching(true)}>{ts('subscribers.selectAllMatching', { num: total })}</Button>
           ) : null}
-          <span className="spacer" />
-          <button type="button" className="small secondary" disabled={busy} onClick={onExport}>{t('globals.buttons.export')}</button>
+          <span className="flex-1" />
+          <Button type="button" disabled={busy} onClick={onExport} variant="outline" size="sm">{t('globals.buttons.export')}</Button>
           {canManage ? (
             <>
-              <button type="button" className="small secondary" disabled={busy} onClick={() => setManageOpen(true)}>{t('subscribers.manageLists')}</button>
-              <button type="button" className="small secondary" disabled={busy} onClick={onBlocklistSelected}>{t('globals.terms.blocklist')}</button>
-              <button type="button" className="small danger" disabled={busy} onClick={onDeleteSelected}>{t('globals.buttons.delete')} {count}</button>
+              <Button type="button" disabled={busy} variant="outline" size="sm" onClick={() => setManageOpen(true)}>{t('subscribers.manageLists')}</Button>
+              <Button type="button" disabled={busy} onClick={onBlocklistSelected} variant="outline" size="sm">{t('globals.terms.blocklist')}</Button>
+              <Button type="button" disabled={busy} onClick={onDeleteSelected} variant="destructive" size="sm">{t('globals.buttons.delete')} {count}</Button>
             </>
           ) : null}
-          <button type="button" className="small link" onClick={clearSelection}>{t('globals.buttons.clearSelection')}</button>
+          <Button type="button" onClick={clearSelection} variant="link" size="sm">{t('globals.buttons.clearSelection')}</Button>
         </div>
       ) : null}
 

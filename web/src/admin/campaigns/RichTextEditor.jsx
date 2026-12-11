@@ -1,3 +1,4 @@
+import { Button } from '../../ui.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { t, ts } from '../../i18n.js';
 import { beautifyHTML } from './convert.jsx';
@@ -72,19 +73,19 @@ export default function RichTextEditor({ value, onChange, onRequestImage, disabl
   // Toolbar buttons keep the editor selection by not taking focus.
   const keep = (e) => e.preventDefault();
   const btn = (label, title, onClick) => (
-    <button type="button" className="secondary" title={title} onMouseDown={keep} onClick={onClick} disabled={disabled || source}>{label}</button>
+    <Button type="button" title={title} onMouseDown={keep} onClick={onClick} disabled={disabled || source} variant="outline">{label}</Button>
   );
 
   return (
-    <div className={`rte${disabled ? ' disabled' : ''}`}>
-      <div className="rte-toolbar">
-        <select
+    <div className={`overflow-hidden rounded-md border border-input bg-background ${disabled ? '[&_.rte-body]:bg-[#f7f9fb]' : ''}`}>
+      <div className="flex flex-wrap gap-1 border-b border-border bg-[#fafbfc] p-1">
+        <select 
           aria-label={t('editor.blockFormat')}
           style={{ width: 'auto', padding: '0.1rem 0.4rem' }}
           disabled={disabled || source}
           value=""
           onMouseDown={saveRange}
-          onChange={(e) => e.target.value && exec('formatBlock', `<${e.target.value}>`)}
+          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => e.target.value && exec('formatBlock', `<${e.target.value}>`)}
         >
           <option value="">{t('globals.fields.format')}</option>
           {BLOCKS.map((b) => <option key={b.value} value={b.value}>{b.label()}</option>)}
@@ -93,21 +94,21 @@ export default function RichTextEditor({ value, onChange, onRequestImage, disabl
         {btn(<i>I</i>, t('editor.italic'), () => exec('italic'))}
         {btn(<u>U</u>, t('editor.underline'), () => exec('underline'))}
         {btn(<s>S</s>, t('editor.strikethrough'), () => exec('strikeThrough'))}
-        <span className="sep" />
+        <span className="mx-1 w-px self-stretch bg-border" />
         {btn(`• ${t('globals.terms.list')}`, t('editor.bulletList'), () => exec('insertUnorderedList'))}
         {btn(`1. ${t('globals.terms.list')}`, t('editor.numberList'), () => exec('insertOrderedList'))}
-        <span className="sep" />
+        <span className="mx-1 w-px self-stretch bg-border" />
         {btn(t('globals.terms.link'), t('editor.insertLink'), link)}
         {btn(t('editor.unlink'), t('editor.removeLink'), () => exec('unlink'))}
         {onRequestImage ? btn(t('globals.terms.image'), t('editor.insertImageFromMedia'), image) : null}
         {btn(t('editor.line'), t('editor.hr'), () => exec('insertHorizontalRule'))}
         {btn(t('globals.buttons.clear'), t('editor.removeFormat'), () => exec('removeFormat'))}
-        <span className="spacer" />
-        <button type="button" className="secondary" onClick={toggleSource} disabled={disabled}>{source ? t('editor.contentType.visual') : t('editor.htmlSource')}</button>
+        <span className="flex-1" />
+        <Button type="button" onClick={toggleSource} disabled={disabled} variant="outline">{source ? t('editor.contentType.visual') : t('editor.htmlSource')}</Button>
       </div>
       <div
         ref={ref}
-        className="rte-body"
+        className="max-h-[70vh] min-h-96 overflow-y-auto p-4 outline-none [&_img]:max-w-full"
         contentEditable={!disabled && !source}
         suppressContentEditableWarning
         style={source ? { display: 'none' } : undefined}
@@ -117,7 +118,7 @@ export default function RichTextEditor({ value, onChange, onRequestImage, disabl
         onMouseUp={saveRange}
       />
       {source ? (
-        <textarea className="code" value={value || ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} spellCheck={false} />
+        <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" value={value || ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} spellCheck={false} />
       ) : null}
     </div>
   );

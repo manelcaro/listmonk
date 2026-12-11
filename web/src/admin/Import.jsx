@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, asRows } from '../api.js';
-import { Check, Field, Notice, PageHead, Tag, confirmAction, useAction, useLoad, useToast } from '../ui.jsx';
+import { Check, Field, Notice, PageHead, Tag, confirmAction, useAction, useLoad, useToast , Button } from '../ui.jsx';
 import { LogLines } from './LogLines.jsx';
 import { t, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
@@ -87,7 +87,7 @@ export function Import() {
         <Link to="/admin/subscribers">{t('globals.terms.subscribers')}</Link>
       </PageHead>
       <Notice error={statusError} />
-      {!status ? <p className="muted">{t('globals.messages.loading')}</p> : null}
+      {!status ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : null}
       {status && current === 'none' ? <ImportForm onStarted={setStatus} /> : null}
       {status && current !== 'none' ? <ImportStatus status={status} logs={logs} onStatus={setStatus} /> : null}
       {status && current === 'none' ? <ImportHelp /> : null}
@@ -150,12 +150,12 @@ function ImportForm({ onStarted }) {
   };
 
   return (
-    <form className="box" onSubmit={submit}>
+    <form className="rounded-md border border-border bg-card p-4" onSubmit={submit}>
       <Notice error={error || listsState.error} />
-      <div className="grid">
-        <div className="field">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+        <div className="my-2 flex flex-col gap-1.5">
           <span>{t('globals.fields.mode')}</span>
-          <div className="radio-row">
+          <div className="my-1 flex flex-wrap items-center gap-4">
             <label>
               <input type="radio" name="mode" checked={form.mode === 'subscribe'} onChange={() => setMode('subscribe')} />
               <span>{t('globals.buttons.subscribe')}</span>
@@ -171,9 +171,9 @@ function ImportForm({ onStarted }) {
             onChange={set('overwriteUserInfo')}
           />
         </div>
-        <div className="field">
+        <div className="my-2 flex flex-col gap-1.5">
           <span>{t('subscribers.subscriptionStatus')}</span>
-          <div className="radio-row">
+          <div className="my-1 flex flex-wrap items-center gap-4">
             {form.mode === 'subscribe' ? (
               <>
                 <label>
@@ -201,26 +201,26 @@ function ImportForm({ onStarted }) {
           ) : null}
         </div>
         <Field label={t('import.csvDelim')} help={t('import.csvDelimHelp')}>
-          <input value={form.delim} maxLength={1} required placeholder="," onChange={(e) => set('delim')(e.target.value)} style={{ width: '5rem' }} />
+          <input value={form.delim} maxLength={1} required placeholder="," className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('delim')(e.target.value)} style={{ width: '5rem' }} />
         </Field>
       </div>
 
       {form.mode === 'subscribe' ? (
-        <div className="field">
+        <div className="my-2 flex flex-col gap-1.5">
           <span>{t('globals.terms.lists')}</span>
           <ListPicker lists={allLists} value={form.lists} onChange={set('lists')} />
-          <small className="muted">{t('import.listsHint')}</small>
+          <small className="text-muted-foreground">{t('import.listsHint')}</small>
         </div>
       ) : (
-        <p className="muted small">{t('import.blocklistHint')}</p>
+        <p className="text-muted-foreground text-sm">{t('import.blocklistHint')}</p>
       )}
 
       <Field label={t('import.csvFile')} help={t('import.csvFileHint')}>
         <input type="file" accept=".csv,.zip" onChange={(e) => set('file')(e.target.files[0] || null)} />
       </Field>
 
-      <div className="row end">
-        <button type="submit" disabled={busy || !canUpload}>{busy ? t('import.uploading') : t('import.uploadAndImport')}</button>
+      <div className="flex flex-wrap items-center gap-3 justify-end">
+        <Button type="submit" disabled={busy || !canUpload} variant="default">{busy ? t('import.uploading') : t('import.uploadAndImport')}</Button>
       </div>
     </form>
   );
@@ -249,34 +249,34 @@ function ImportStatus({ status, logs, onStatus }) {
   };
 
   return (
-    <div className="box import-progress">
+    <div className="rounded-md border border-border bg-card p-4 w-full [&_progress]:h-4 [&_progress]:w-full">
       <Notice error={error} />
-      <div className="row">
+      <div className="flex flex-wrap items-center gap-3">
         <h2 style={{ margin: 0 }}>{status.name || t('globals.terms.import')}</h2>
         <Tag kind={kind}>{statusLabel(current)}</Tag>
-        <span className="spacer" />
+        <span className="flex-1" />
         {running ? (
-          <button type="button" className="danger" disabled={busy || current === 'stopping'} onClick={onStop}>{t('import.stopImport')}</button>
+          <Button type="button" disabled={busy || current === 'stopping'} onClick={onStop} variant="destructive">{t('import.stopImport')}</Button>
         ) : (
-          <button type="button" disabled={busy} onClick={onStop}>{t('import.doneNewImport')}</button>
+          <Button type="button" disabled={busy} onClick={onStop} variant="default">{t('import.doneNewImport')}</Button>
         )}
       </div>
-      <p className="small muted">{ts('import.progress', { num: status.imported || 0, total: status.total || 0, percent: progress })}</p>
+      <p className="text-sm text-muted-foreground">{ts('import.progress', { num: status.imported || 0, total: status.total || 0, percent: progress })}</p>
       <progress value={progress} max="100" />
       <h3>{t('globals.terms.logs')}</h3>
-      <LogLines ref={logRef} className="import-log" lines={(logs || '').split('\n').filter(Boolean)} empty={t('import.noLogs')} />
+      <LogLines ref={logRef} className="mt-3 max-h-[50vh]" lines={(logs || '').split('\n').filter(Boolean)} empty={t('import.noLogs')} />
     </div>
   );
 }
 
 function ImportHelp() {
   return (
-    <div className="box" style={{ marginTop: '1rem' }}>
+    <div className="rounded-md border border-border bg-card p-4" style={{ marginTop: '1rem' }}>
       <h2>{t('globals.terms.instructions')}</h2>
-      <p className="muted">{t('import.instructionsHelp')}</p>
-      <pre className="csv-example">email, name, attributes</pre>
+      <p className="text-muted-foreground">{t('import.instructionsHelp')}</p>
+      <pre className="font-mono text-sm">email, name, attributes</pre>
       <h3>{t('import.csvExample')}</h3>
-      <pre className="csv-example">{CSV_EXAMPLE}</pre>
+      <pre className="font-mono text-sm">{CSV_EXAMPLE}</pre>
     </div>
   );
 }

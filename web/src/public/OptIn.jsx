@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { useLoad } from '../ui.jsx';
+import { useLoad , Button } from '../ui.jsx';
 import PublicLayout, { Outcome } from './Layout.jsx';
 
 export default function OptIn() {
@@ -31,8 +31,8 @@ export default function OptIn() {
   const lists = data?.Lists || [];
   return (
     <PublicLayout>
-      {state.loading ? <p className="muted">{t('globals.messages.loading')}</p> : null}
-      {state.error ? <p className="notice error">{state.error}</p> : null}
+      {state.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : null}
+      {state.error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{state.error}</p> : null}
       {outcome ? <Outcome data={outcome} /> : null}
       {!outcome && data?.message ? <Outcome data={data} /> : null}
       {!outcome && lists.length ? (
@@ -40,10 +40,10 @@ export default function OptIn() {
           <h1>{t('globals.buttons.confirmSubscription')}</h1>
           <p>{t('public.confirmSubInfo')}</p>
           <ul>{lists.map((l) => <li key={l.uuid}>{l.name}</li>)}</ul>
-          <p><button type="button" disabled={busy} onClick={confirm}>{t('globals.buttons.confirmSubscription')}</button></p>
+          <p><Button type="button" disabled={busy} onClick={confirm} variant="default">{t('globals.buttons.confirmSubscription')}</Button></p>
         </section>
       ) : null}
-      {error ? <p className="notice error">{error}</p> : null}
+      {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
     </PublicLayout>
   );
 }

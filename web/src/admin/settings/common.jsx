@@ -53,10 +53,10 @@ const tr = (v) => (v === PASSWORD_HELP ? t(PASSWORD_HELP) : v);
 // Inputs bound to a path in the settings form. ctx is { form, set }.
 export function Text({ ctx, path, label, help, type = 'text', ...rest }) {
   const input = (
-    <input
+    <input 
       type={type}
       value={getIn(ctx.form, path) ?? ''}
-      onChange={(e) => ctx.set(path, e.target.value)}
+      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => ctx.set(path, e.target.value)}
       onFocus={type === 'password' ? (e) => e.target.select() : undefined}
       autoComplete={type === 'password' ? 'new-password' : undefined}
       {...rest}
@@ -70,10 +70,10 @@ export function Num({ ctx, path, label, help, ...rest }) {
   const v = getIn(ctx.form, path);
   return (
     <Field label={label} help={tr(help)}>
-      <input
+      <input 
         type="number"
         value={v ?? ''}
-        onChange={(e) => ctx.set(path, e.target.value === '' ? 0 : Number(e.target.value))}
+        className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => ctx.set(path, e.target.value === '' ? 0 : Number(e.target.value))}
         {...rest}
         placeholder={tr(rest.placeholder)}
       />
@@ -84,7 +84,7 @@ export function Num({ ctx, path, label, help, ...rest }) {
 export function Area({ ctx, path, label, help, ...rest }) {
   return (
     <Field label={label} help={tr(help)}>
-      <textarea value={getIn(ctx.form, path) ?? ''} onChange={(e) => ctx.set(path, e.target.value)} {...rest} placeholder={tr(rest.placeholder)} />
+      <textarea value={getIn(ctx.form, path) ?? ''} className="min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" onChange={(e) => ctx.set(path, e.target.value)} {...rest} placeholder={tr(rest.placeholder)} />
     </Field>
   );
 }
@@ -92,7 +92,7 @@ export function Area({ ctx, path, label, help, ...rest }) {
 export function Select({ ctx, path, label, help, options, ...rest }) {
   return (
     <Field label={label} help={tr(help)}>
-      <select value={getIn(ctx.form, path) ?? ''} onChange={(e) => ctx.set(path, e.target.value)} {...rest}>
+      <select value={getIn(ctx.form, path) ?? ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => ctx.set(path, e.target.value)} {...rest}>
         {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>
     </Field>
@@ -102,8 +102,8 @@ export function Select({ ctx, path, label, help, options, ...rest }) {
 export function Switch({ ctx, path, label, help, checked, onChange, ...rest }) {
   const value = checked !== undefined ? checked : Boolean(getIn(ctx.form, path));
   return (
-    <div className="switch-field">
-      <label className="check-field">
+    <div className="my-2">
+      <label className="flex items-start gap-2">
         <input
           type="checkbox"
           checked={value}
@@ -112,16 +112,16 @@ export function Switch({ ctx, path, label, help, checked, onChange, ...rest }) {
         />
         <span>{label}</span>
       </label>
-      {help ? <small className="muted">{tr(help)}</small> : null}
+      {help ? <small className="text-muted-foreground">{tr(help)}</small> : null}
     </div>
   );
 }
 
 export function Section({ title, children, help }) {
   return (
-    <section className="box settings-box">
+    <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
       {title ? <h3>{title}</h3> : null}
-      {help ? <p className="muted small">{tr(help)}</p> : null}
+      {help ? <p className="text-muted-foreground text-sm">{tr(help)}</p> : null}
       {children}
     </section>
   );

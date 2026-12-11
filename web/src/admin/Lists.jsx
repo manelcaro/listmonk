@@ -4,8 +4,7 @@ import { api, asRows, qs } from '../api.js';
 import { t, tc, ts } from '../i18n.js';
 import {
   Check, Field, Loading, Notice, PageHead, Pager, Table, Tabs, Tag, confirmAction, formatDate,
-  useAction, useLoad, useToast,
-} from '../ui.jsx';
+  useAction, useLoad, useToast, Button } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import {
   COLORS, LineChart, dayISO, groupPoints, isoDaysAgo, nowISO, num,
@@ -32,9 +31,9 @@ function SortHead({ field, label, orderBy, order, onSort }) {
   const active = orderBy === field;
   const arrow = active ? (order === 'asc' ? ' ▲' : ' ▼') : '';
   return (
-    <button type="button" className="link" onClick={() => onSort(field)} title={ts('lists.sortBy', { name: label })}>
+    <Button type="button" variant="link" onClick={() => onSort(field)} title={ts('lists.sortBy', { name: label })}>
       {label}{arrow}
-    </button>
+    </Button>
   );
 }
 
@@ -126,13 +125,13 @@ export function Lists() {
       label: <SortHead field="name" label={t('globals.fields.name')} {...sortProps} />,
       render: (l) => (
         <div>
-          <Link to={`/admin/lists/${l.id}`} className={l.status === 'archived' ? 'muted' : ''}>{l.name}</Link>
+          <Link to={`/admin/lists/${l.id}`} className={l.status === 'archived' ? 'text-muted-foreground' : ''}>{l.name}</Link>
           {l.status === 'archived' ? <> <Tag kind="warn">{t('globals.terms.archived')}</Tag></> : null}
-          {l.description ? <div className="list-desc" title={l.description}>{l.description}</div> : null}
+          {l.description ? <div className="max-w-md truncate text-sm text-muted-foreground" title={l.description}>{l.description}</div> : null}
           {l.tags?.length ? (
-            <div className="tag-links">
+            <div className="flex flex-wrap gap-2">
               {l.tags.map((tg) => (
-                <button key={tg} type="button" className="link" onClick={() => update({ tag: tg })} title={ts('globals.messages.filterBy', { name: `#${tg}` })}>#{tg}</button>
+                <Button key={tg} type="button" variant="link" onClick={() => update({ tag: tg })} title={ts('globals.messages.filterBy', { name: `#${tg}` })}>#{tg}</Button>
               ))}
             </div>
           ) : null}
@@ -155,33 +154,33 @@ export function Lists() {
     {
       key: 'created_at',
       label: <SortHead field="created_at" label={t('globals.fields.createdAt')} {...sortProps} />,
-      className: 'small',
+      className: 'text-sm',
       render: (l) => formatDate(l.created_at),
     },
     {
       key: 'updated_at',
       label: <SortHead field="updated_at" label={t('globals.fields.updatedAt')} {...sortProps} />,
-      className: 'small',
+      className: 'text-sm',
       render: (l) => formatDate(l.updated_at),
     },
     {
       key: 'actions',
       label: '',
-      className: 'actions',
+      className: 'text-right whitespace-nowrap',
       render: (l) => {
         const manage = canManageList(l.id);
         return (
-          <div className="list-actions">
+          <div className="flex flex-wrap justify-end gap-1 text-sm">
             <Link to={`/admin/lists/${l.id}`}>{t('globals.buttons.view')}</Link>
             <Link to={`/admin/lists/analytics${qs({ id: l.id, from: dayISO(Date.now() - 90 * 86400e3) })}`}>{t('globals.terms.analytics')}</Link>
             {manage ? <Link to={`/admin/lists/${l.id}/edit`}>{t('globals.buttons.edit')}</Link> : null}
             {can('subscribers:import') ? <Link to={`/admin/subscribers/import?list_id=${l.id}`}>{t('globals.terms.import')}</Link> : null}
             {canCampaigns ? <Link to={`/admin/campaigns/new?list_id=${l.id}`}>{t('campaigns.newCampaign')}</Link> : null}
             {canCampaigns && l.optin === 'double' ? (
-              <button type="button" className="link" disabled={action.busy} onClick={() => optinCampaign(l)}>{t('lists.sendOptinCampaign')}</button>
+              <Button type="button" disabled={action.busy} variant="link" onClick={() => optinCampaign(l)}>{t('lists.sendOptinCampaign')}</Button>
             ) : null}
             {manage ? (
-              <button type="button" className="link" style={{ color: 'var(--danger)' }} disabled={action.busy} onClick={() => deleteOne(l)}>{t('globals.buttons.delete')}</button>
+              <Button type="button" style={{ color: 'var(--danger)' }} disabled={action.busy} variant="link" onClick={() => deleteOne(l)}>{t('globals.buttons.delete')}</Button>
             ) : null}
           </div>
         );
@@ -203,36 +202,36 @@ export function Lists() {
       <PageHead title={`${t('globals.terms.lists')}${state.data ? ` (${num(total)})` : ''}`}>
         <Link to="/admin/lists/forms">{t('globals.terms.forms')}</Link>
         <Link to="/admin/lists/analytics">{t('globals.terms.analytics')}</Link>
-        {can('lists:manage_all') ? <button type="button" onClick={() => navigate('/admin/lists/new')}>{t('lists.newList')}</button> : null}
+        {can('lists:manage_all') ? <Button type="button" variant="default" onClick={() => navigate('/admin/lists/new')}>{t('lists.newList')}</Button> : null}
       </PageHead>
 
-      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); update({ query: search.trim() }); }}>
-        <input type="search" placeholder={t('lists.searchLists')} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('lists.searchLists')} />
-        <button type="submit" className="secondary">{t('globals.buttons.search')}</button>
-        <select value={type} onChange={(e) => update({ type: e.target.value })} aria-label={t('globals.fields.type')}>
+      <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); update({ query: search.trim() }); }}>
+        <input type="search" placeholder={t('lists.searchLists')} value={search} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setSearch(e.target.value)} aria-label={t('lists.searchLists')} />
+        <Button type="submit" variant="outline">{t('globals.buttons.search')}</Button>
+        <select value={type} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => update({ type: e.target.value })} aria-label={t('globals.fields.type')}>
           <option value="">{t('globals.terms.allTypes')}</option>
           <option value="public">{t('globals.terms.public')}</option>
           <option value="private">{t('globals.terms.private')}</option>
         </select>
-        <select value={optin} onChange={(e) => update({ optin: e.target.value })} aria-label={t('lists.optin')}>
+        <select value={optin} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => update({ optin: e.target.value })} aria-label={t('lists.optin')}>
           <option value="">{t('lists.allOptins')}</option>
           <option value="single">{t('lists.optins.single')}</option>
           <option value="double">{t('lists.optins.double')}</option>
         </select>
-        <select value={status} onChange={(e) => update({ status: e.target.value })} aria-label={t('globals.fields.status')}>
+        <select value={status} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => update({ status: e.target.value })} aria-label={t('globals.fields.status')}>
           <option value="">{t('lists.active')}</option>
           <option value="archived">{t('globals.terms.archived')}</option>
         </select>
-        <select value={String(perPage)} onChange={(e) => update({ per_page: e.target.value === String(DEFAULT_PER_PAGE) ? '' : e.target.value })} aria-label={t('globals.terms.perPage')}>
+        <select value={String(perPage)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => update({ per_page: e.target.value === String(DEFAULT_PER_PAGE) ? '' : e.target.value })} aria-label={t('globals.terms.perPage')}>
           {[20, 50].map((n) => <option key={n} value={n}>{ts('globals.terms.numPerPage', { num: n })}</option>)}
         </select>
       </form>
 
       {chips.length || query ? (
-        <div className="filter-chips">
-          {query ? <button type="button" className="chip" onClick={() => update({ query: '' })} title={t('globals.buttons.removeFilter')}>{ts('lists.searchChip', { query })} ×</button> : null}
+        <div className="mb-2 flex flex-wrap gap-2">
+          {query ? <Button type="button" className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm" variant="outline" onClick={() => update({ query: '' })} title={t('globals.buttons.removeFilter')}>{ts('lists.searchChip', { query })} ×</Button> : null}
           {chips.map((c) => (
-            <button key={c.key} type="button" className="chip" onClick={() => update({ [c.key]: '' })} title={t('globals.buttons.removeFilter')}>{c.label} ×</button>
+            <Button key={c.key} type="button" className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm" variant="outline" onClick={() => update({ [c.key]: '' })} title={t('globals.buttons.removeFilter')}>{c.label} ×</Button>
           ))}
         </div>
       ) : null}
@@ -240,13 +239,13 @@ export function Lists() {
       <Notice error={action.error} />
 
       {selected.size > 0 ? (
-        <div className="toolbar">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <span>{allMatching ? ts('lists.allMatchingSelected', { num: num(total) }) : ts('globals.messages.numSelected', { num: selected.size })}</span>
           {allOnPage && !allMatching && total > rows.length ? (
-            <button type="button" className="link" onClick={() => setAllMatching(true)}>{ts('lists.selectAllMatching', { num: num(total) })}</button>
+            <Button type="button" variant="link" onClick={() => setAllMatching(true)}>{ts('lists.selectAllMatching', { num: num(total) })}</Button>
           ) : null}
-          <button type="button" className="danger small" disabled={action.busy} onClick={deleteSelected}>{t('globals.buttons.delete')}</button>
-          <button type="button" className="secondary small" onClick={() => { setSelected(new Set()); setAllMatching(false); }}>{t('globals.buttons.clear')}</button>
+          <Button type="button" disabled={action.busy} onClick={deleteSelected} variant="destructive" size="sm">{t('globals.buttons.delete')}</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => { setSelected(new Set()); setAllMatching(false); }}>{t('globals.buttons.clear')}</Button>
         </div>
       ) : null}
 
@@ -335,41 +334,41 @@ export function ListEdit() {
       {!isNew ? <ListTabs id={id} active="edit" /> : null}
       {!isNew ? <Loading state={state} /> : null}
       {form ? (
-        <form className="box" onSubmit={submit} style={{ maxWidth: '720px' }}>
+        <form className="rounded-md border border-border bg-card p-4" onSubmit={submit} style={{ maxWidth: '720px' }}>
           {!canSave ? <Notice>{t('lists.noPermissionSave')}</Notice> : null}
           <Field label={t('globals.fields.name')}>
-            <input value={form.name} onChange={set('name')} maxLength={200} required autoFocus />
+            <input value={form.name} onChange={set('name')} maxLength={200} required autoFocus  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
           </Field>
           <Field label={t('globals.fields.type')} help={t('lists.typeHelp')}>
-            <select value={form.type} onChange={set('type')} required>
+            <select value={form.type} onChange={set('type')} required className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
               <option value="private">{t('globals.terms.private')}</option>
               <option value="public">{t('globals.terms.public')}</option>
             </select>
           </Field>
           <Field label={t('lists.optin')} help={t('lists.optinHelp')}>
-            <select value={form.optin} onChange={set('optin')} required>
+            <select value={form.optin} onChange={set('optin')} required className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
               <option value="single">{t('lists.optins.single')}</option>
               <option value="double">{t('lists.optins.double')}</option>
             </select>
           </Field>
           <Field label={t('globals.terms.tags')} help={t('lists.tagsHelp')}>
-            <input value={form.tags} onChange={set('tags')} placeholder={t('lists.tagsPlaceholder')} />
+            <input value={form.tags} onChange={set('tags')} placeholder={t('lists.tagsPlaceholder')}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
           </Field>
           <Field label={t('globals.fields.description')}>
-            <textarea value={form.description} onChange={set('description')} maxLength={2000} />
+            <textarea value={form.description} onChange={set('description')} maxLength={2000}  className="min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm"/>
           </Field>
           <Check
             label={t('globals.terms.archived')}
             checked={form.status === 'archived'}
             onChange={(v) => setForm((f) => ({ ...f, status: v ? 'archived' : 'active' }))}
           />
-          <p className="muted small" style={{ marginTop: 0 }}>
+          <p className="text-muted-foreground text-sm" style={{ marginTop: 0 }}>
             {t('lists.archivedHelp')}
           </p>
           <Notice error={action.error} />
           {canSave ? (
-            <div className="row end">
-              <button type="submit" disabled={action.busy}>{action.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button>
+            <div className="flex flex-wrap items-center gap-3 justify-end">
+              <Button type="submit" disabled={action.busy} variant="default">{action.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button>
             </div>
           ) : null}
         </form>
@@ -396,17 +395,17 @@ function ListCharts({ list }) {
   ], [views.data, list.id]);
 
   return (
-    <div className="grid two">
-      <div className="box">
-        <h2 style={{ marginTop: 0 }}>{tc('globals.terms.subscriptions', 2)} <span className="muted small">({t('globals.terms.last90Days')})</span></h2>
+    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+      <div className="rounded-md border border-border bg-card p-4">
+        <h2 style={{ marginTop: 0 }}>{tc('globals.terms.subscriptions', 2)} <span className="text-muted-foreground text-sm">({t('globals.terms.last90Days')})</span></h2>
         <Notice error={subs.error || unsubs.error} />
-        {subs.loading || unsubs.loading ? <p className="muted">{t('globals.messages.loading')}</p> : <LineChart series={subSeries} />}
+        {subs.loading || unsubs.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : <LineChart series={subSeries} />}
       </div>
       {canCampaignCharts ? (
-        <div className="box">
-          <h2 style={{ marginTop: 0 }}>{t('dashboard.campaignViews')} <span className="muted small">({t('globals.terms.last90Days')})</span></h2>
+        <div className="rounded-md border border-border bg-card p-4">
+          <h2 style={{ marginTop: 0 }}>{t('dashboard.campaignViews')} <span className="text-muted-foreground text-sm">({t('globals.terms.last90Days')})</span></h2>
           <Notice error={views.error} />
-          {views.loading ? <p className="muted">{t('globals.messages.loading')}</p> : <LineChart series={viewSeries} />}
+          {views.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : <LineChart series={viewSeries} />}
         </div>
       ) : null}
     </div>
@@ -423,12 +422,12 @@ function ListCampaigns({ listID }) {
     { key: 'name', label: t('globals.fields.name'), render: (c) => <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link> },
     { key: 'status', label: t('globals.fields.status'), render: (c) => <StatusTag status={c.status} /> },
     { key: 'created_at', label: t('globals.fields.createdAt'), render: (c) => formatDate(c.created_at) },
-    { key: 'sent', label: t('globals.terms.sent'), className: 'num', render: (c) => `${num(c.sent)} / ${num(c.to_send)}` },
-    { key: 'views', label: t('globals.terms.views'), className: 'num', render: (c) => num(c.views) },
-    { key: 'clicks', label: t('globals.terms.clicks'), className: 'num', render: (c) => num(c.clicks) },
+    { key: 'sent', label: t('globals.terms.sent'), className: 'text-right', render: (c) => `${num(c.sent)} / ${num(c.to_send)}` },
+    { key: 'views', label: t('globals.terms.views'), className: 'text-right', render: (c) => num(c.views) },
+    { key: 'clicks', label: t('globals.terms.clicks'), className: 'text-right', render: (c) => num(c.clicks) },
   ];
   return (
-    <div className="box">
+    <div className="rounded-md border border-border bg-card p-4">
       <h2 style={{ marginTop: 0 }}>{t('globals.terms.campaigns')}</h2>
       <Loading state={state} />
       {state.data ? (
@@ -479,57 +478,57 @@ export function ListView() {
     <>
       <PageHead title={l?.name || t('globals.terms.list')}>
         <Link to="/admin/lists">{t('menu.allLists')}</Link>
-        {l && manage ? <button type="button" className="danger" disabled={action.busy} onClick={remove}>{t('globals.buttons.delete')}</button> : null}
+        {l && manage ? <Button type="button" disabled={action.busy} onClick={remove} variant="destructive">{t('globals.buttons.delete')}</Button> : null}
       </PageHead>
       <ListTabs id={id} active="view" />
       <Loading state={state} />
       <Notice error={action.error} />
       {l ? (
-        <div className="stack">
-          <div className="box">
-            <div className="list-head">
+        <div className="flex flex-col gap-4">
+          <div className="rounded-md border border-border bg-card p-4">
+            <div className="flex flex-wrap items-center gap-2">
               <TypeTags list={l} />
               {l.status === 'archived' ? <Tag kind="warn">{t('globals.terms.archived')}</Tag> : <Tag kind="ok">{t('lists.active')}</Tag>}
-              <span className="spacer" />
-              <div className="id-buttons">
-                <button type="button" className="secondary small" title={t('globals.messages.clickToCopy')} onClick={() => copyText(l.id, toast)}>{t('globals.fields.id')} {l.id}</button>
-                <button type="button" className="secondary small" title={t('globals.messages.clickToCopy')} onClick={() => copyText(l.uuid, toast)}>{t('globals.fields.uuid')} {l.uuid}</button>
+              <span className="flex-1" />
+              <div className="flex flex-wrap gap-2 font-mono text-xs">
+                <Button type="button" title={t('globals.messages.clickToCopy')} variant="outline" size="sm" onClick={() => copyText(l.id, toast)}>{t('globals.fields.id')} {l.id}</Button>
+                <Button type="button" title={t('globals.messages.clickToCopy')} variant="outline" size="sm" onClick={() => copyText(l.uuid, toast)}>{t('globals.fields.uuid')} {l.uuid}</Button>
               </div>
             </div>
             {l.description ? <p>{l.description}</p> : null}
             {l.tags?.length ? (
-              <p>{l.tags.map((tg) => <Link key={tg} to={`/admin/lists?tag=${encodeURIComponent(tg)}`} className="tag">#{tg}</Link>)}</p>
+              <p>{l.tags.map((tg) => <Link key={tg} to={`/admin/lists?tag=${encodeURIComponent(tg)}`} className="">#{tg}</Link>)}</p>
             ) : null}
-            <p className="muted small">{ts('lists.createdUpdated', { created: formatDate(l.created_at), updated: formatDate(l.updated_at) })}</p>
-            <div className="row">
+            <p className="text-muted-foreground text-sm">{ts('lists.createdUpdated', { created: formatDate(l.created_at), updated: formatDate(l.updated_at) })}</p>
+            <div className="flex flex-wrap items-center gap-3">
               {manage ? <Link to={`/admin/lists/${id}/edit`}>{t('globals.buttons.edit')}</Link> : null}
               {canSubs ? <Link to={subsLink('')}>{t('globals.terms.subscribers')}</Link> : null}
               <Link to={`/admin/lists/analytics${qs({ id, from: dayISO(Date.now() - 90 * 86400e3) })}`}>{t('globals.terms.analytics')}</Link>
               {can('subscribers:import') ? <Link to={`/admin/subscribers/import?list_id=${id}`}>{t('globals.terms.import')}</Link> : null}
               {canCampaigns ? <Link to={`/admin/campaigns/new?list_id=${id}`}>{t('campaigns.newCampaign')}</Link> : null}
               {canCampaigns && l.optin === 'double' ? (
-                <button type="button" className="link" disabled={action.busy} onClick={optinCampaign}>{t('lists.sendOptinCampaign')}</button>
+                <Button type="button" disabled={action.busy} onClick={optinCampaign} variant="link">{t('lists.sendOptinCampaign')}</Button>
               ) : null}
               {l.type === 'public' && config?.public_archive ? (
                 <>
                   <a href={`${root}/archive/list/${l.uuid}`} target="_blank" rel="noopener noreferrer">{t('lists.publicArchive')}</a>
                   <a href={`${root}/archive/list/${l.uuid}.xml`} target="_blank" rel="noopener noreferrer">
-                    <img src="/public/static/rss.svg" alt="" className="icon" /> {t('public.rssFeed')}
+                    <img src="/public/static/rss.svg" alt="" className="inline-block h-3.5 w-3.5 align-middle" /> {t('public.rssFeed')}
                   </a>
                 </>
               ) : null}
             </div>
           </div>
 
-          <div className="grid">
-            <div className="box">
-              <small className="muted">{t('globals.terms.subscribers')}</small>
-              <div className="stat">{canSubs ? <Link to={subsLink('')}>{num(l.subscriber_count)}</Link> : num(l.subscriber_count)}</div>
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+            <div className="rounded-md border border-border bg-card p-4">
+              <small className="text-muted-foreground">{t('globals.terms.subscribers')}</small>
+              <div className="text-3xl font-semibold">{canSubs ? <Link to={subsLink('')}>{num(l.subscriber_count)}</Link> : num(l.subscriber_count)}</div>
             </div>
             {['confirmed', 'unconfirmed', 'unsubscribed'].map((s) => (
-              <div className="box" key={s}>
-                <small className="muted" style={{ textTransform: 'capitalize' }}>{t(`globals.terms.${s}`)}</small>
-                <div className="stat">{canSubs ? <Link to={subsLink(s)}>{num(counts[s])}</Link> : num(counts[s])}</div>
+              <div className="rounded-md border border-border bg-card p-4" key={s}>
+                <small className="text-muted-foreground" style={{ textTransform: 'capitalize' }}>{t(`globals.terms.${s}`)}</small>
+                <div className="text-3xl font-semibold">{canSubs ? <Link to={subsLink(s)}>{num(counts[s])}</Link> : num(counts[s])}</div>
               </div>
             ))}
           </div>

@@ -12,16 +12,16 @@ function Mailbox({ ctx, n }) {
   return (
     <Section>
       <Select ctx={ctx} path={p('type')} label={t('globals.fields.type')} options={[['pop', 'POP']]} />
-      <div className="grid two">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
         <Text ctx={ctx} path={p('host')} label={t('globals.fields.host')} maxLength={200} placeholder="bounce.yourmailserver.net" help={t('settings.bounces.mailboxHostHelp')} />
         <Num ctx={ctx} path={p('port')} label={t('globals.fields.port')} min={1} max={65535} placeholder="995" help={t('settings.bounces.mailboxPortHelp')} />
       </div>
       <Select ctx={ctx} path={p('auth_protocol')} label={t('globals.fields.authProtocol')} options={[['none', 'none'], ['userpass', 'userpass']]} />
-      <div className="grid two">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
         <Text ctx={ctx} path={p('username')} label={t('globals.fields.username')} maxLength={200} placeholder="mysmtp" disabled={noAuth} />
         <Text ctx={ctx} path={p('password')} label={t('globals.fields.password')} type="password" maxLength={200} disabled={noAuth} help={PASSWORD_HELP} />
       </div>
-      <div className="grid two">
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
         <Switch ctx={ctx} path={p('tls_enabled')} label={t('settings.mailserver.tls')} help={t('settings.bounces.mailboxTLSHelp')} />
         <Switch
           ctx={ctx}
@@ -64,7 +64,7 @@ export function BouncesTab({ ctx }) {
 
       {f['bounce.enabled'] ? (
         <>
-          <div className="grid">
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
             {BOUNCE_TYPES.map(([typ]) => (
               <Section key={typ} title={t(`bounces.${typ}`)}>
                 <Num
@@ -96,7 +96,7 @@ export function BouncesTab({ ctx }) {
           </Section>
 
           {f['bounce.webhooks_enabled'] ? (
-            <div className="grid two">
+            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
               <Webhook ctx={ctx} keyName="bounce.ses" title="SES">
                 <Area ctx={ctx} path={['bounce.ses', 'topic_arns']} label={t('settings.bounces.sesTopicARNs')} rows={3} help={t('globals.messages.onePerLine')} />
               </Webhook>

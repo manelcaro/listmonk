@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api, download } from '../api.js';
 import { t, tc } from '../i18n.js';
-import { useLoad } from '../ui.jsx';
+import { useLoad , Button } from '../ui.jsx';
 import PublicLayout, { Outcome } from './Layout.jsx';
 
 // Turns a signed subscriber URL from Go into the same path on this origin.
@@ -46,15 +46,15 @@ function ManageForm({ data, path, onDone }) {
       <h1>{t('public.managePrefs')}</h1>
       {data.AllowPreferences ? (
         <>
-          <label className="field"><span>{t('globals.fields.name')}</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={256} required /></label>
+          <label className="my-2 flex flex-col gap-1.5"><span>{t('globals.fields.name')}</span><input value={name} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setName(e.target.value)} maxLength={256} required /></label>
           {subs.length ? (
             <>
               <h2>{tc('globals.terms.subscriptions', 2)}</h2>
-              <p className="muted">{t('public.managePrefsUnsub')}</p>
-              <ul className="plain">
+              <p className="text-muted-foreground">{t('public.managePrefsUnsub')}</p>
+              <ul className="m-0 list-none p-0">
                 {subs.map((s) => (
                   <li key={s.uuid}>
-                    <label className="check-field">
+                    <label className="flex items-start gap-2">
                       <input
                         type="checkbox"
                         checked={lists.has(s.uuid)}
@@ -74,13 +74,13 @@ function ManageForm({ data, path, onDone }) {
         </>
       ) : null}
       {data.AllowBlocklist ? (
-        <label className="check-field small">
+        <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={blocklist} onChange={(e) => setBlocklist(e.target.checked)} required={!data.AllowPreferences} />
           <span>{t('public.unsubFull')}</span>
         </label>
       ) : null}
-      <p><button type="submit" disabled={busy}>{t('globals.buttons.save')}</button></p>
-      {error ? <p className="notice error">{error}</p> : null}
+      <p><Button type="submit" disabled={busy} variant="default">{t('globals.buttons.save')}</Button></p>
+      {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
     </form>
   );
 }
@@ -109,22 +109,22 @@ function DataForm({ data, onDone }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="data-form">
+    <form onSubmit={onSubmit} className="mt-6 border-t border-border pt-2">
       <h2>{t('public.privacyTitle')}</h2>
       {data.AllowExport ? (
-        <label className="check-field">
+        <label className="flex items-start gap-2">
           <input type="radio" name="data-action" value="export" checked={action === 'export'} onChange={() => setAction('export')} required />
           <span><strong>{t('public.privacyExport')}</strong><br />{t('public.privacyExportDownloadHelp')}</span>
         </label>
       ) : null}
       {data.AllowWipe ? (
-        <label className="check-field">
+        <label className="flex items-start gap-2">
           <input type="radio" name="data-action" value="wipe" checked={action === 'wipe'} onChange={() => setAction('wipe')} required />
           <span><strong>{t('public.privacyWipe')}</strong><br />{t('public.privacyWipeHelp')}</span>
         </label>
       ) : null}
-      <p><button type="submit" className="secondary" disabled={busy || !action}>{t('globals.buttons.continue')}</button></p>
-      {error ? <p className="notice error">{error}</p> : null}
+      <p><Button type="submit" disabled={busy || !action} variant="outline">{t('globals.buttons.continue')}</Button></p>
+      {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
     </form>
   );
 }
@@ -161,7 +161,7 @@ export default function Subscription() {
       <section>
         <h1>{t('public.managePrefs')}</h1>
         <p>{t('public.manageReqHelp')}</p>
-        <p><button type="button" disabled={busy} onClick={() => post(apiPath(data.ManageURL), { action: 'request-manage' })}>{t('public.manageReq')}</button></p>
+        <p><Button type="button" disabled={busy} variant="default" onClick={() => post(apiPath(data.ManageURL), { action: 'request-manage' })}>{t('public.manageReq')}</Button></p>
       </section>
     );
   } else if (data && !data.ShowManage) {
@@ -169,7 +169,7 @@ export default function Subscription() {
       <section>
         <h1>{t('public.unsubscribeTitle')}</h1>
         <p>{t('public.unsubHelp')}</p>
-        <p><button type="button" disabled={busy} onClick={() => post(apiPath(data.UnsubURL), {})}>{t('globals.buttons.unsubscribe')}</button></p>
+        <p><Button type="button" disabled={busy} variant="default" onClick={() => post(apiPath(data.UnsubURL), {})}>{t('globals.buttons.unsubscribe')}</Button></p>
         {data.AllowManage ? <p><Link to={localPath(data.ManageURL)}>{t('public.managePrefs')}</Link></p> : null}
       </section>
     );
@@ -184,10 +184,10 @@ export default function Subscription() {
 
   return (
     <PublicLayout>
-      {state.loading ? <p className="muted">{t('globals.messages.loading')}</p> : null}
-      {state.error ? <p className="notice error">{state.error}</p> : null}
+      {state.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : null}
+      {state.error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{state.error}</p> : null}
       {content}
-      {error ? <p className="notice error">{error}</p> : null}
+      {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
     </PublicLayout>
   );
 }

@@ -2,11 +2,9 @@ import { useState } from 'react';
 import { api, asRows, qs } from '../api.js';
 import { t, ts, tc } from '../i18n.js';
 import {
-  Field, Loading, Modal, Notice, PageHead, Pager, confirmAction, formatDate, useAction, useLoad, useToast,
-} from '../ui.jsx';
+  Field, Loading, Modal, Notice, PageHead, Pager, confirmAction, formatDate, useAction, useLoad, useToast, Button } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import { TagsInput, copyText, fileExt } from './campaigns/shared.jsx';
-import './campaigns.css';
 
 const PER_PAGE = 30;
 
@@ -49,15 +47,15 @@ function Upload({ onDone }) {
   }
 
   return (
-    <form className="box media-upload" onSubmit={upload}>
-      <div className="row">
+    <form className="rounded-md border border-border bg-card p-4 mb-4" onSubmit={upload}>
+      <div className="flex flex-wrap items-center gap-3">
         <input key={inputKey} type="file" multiple onChange={(e) => setFiles([...e.target.files])} style={{ width: 'auto' }} />
         <div style={{ flex: 1, minWidth: '12rem' }}>
           <TagsInput value={tags} onChange={setTags} placeholder={t('media.tagsPlaceholder')} />
         </div>
-        <button type="submit" disabled={!files.length || busy}>{busy ? t('media.uploading') : `${t('globals.buttons.upload')}${files.length ? ` ${files.length}` : ''}`}</button>
+        <Button type="submit" disabled={!files.length || busy} variant="default">{busy ? t('media.uploading') : `${t('globals.buttons.upload')}${files.length ? ` ${files.length}` : ''}`}</Button>
       </div>
-      {error ? <pre className="error small">{error}</pre> : null}
+      {error ? <pre className="border-destructive bg-red-50 text-destructive text-sm">{error}</pre> : null}
     </form>
   );
 }
@@ -67,24 +65,24 @@ function MediaItem({ m, picking, selected, onPick, onOpen, onDelete, canManage }
   const thumb = m.thumb_url ? <img src={m.thumb_url} alt={m.filename} loading="lazy" /> : <span>{fileExt(m.filename)}</span>;
   return (
     <div
-      className={`item${picking ? ' pick' : ''}${selected ? ' selected' : ''}`}
+      className={`flex flex-col gap-1 rounded-md border border-border bg-card p-2 text-sm break-all ${picking ? 'cursor-pointer hover:outline hover:outline-2 hover:outline-primary' : ''} ${selected ? 'bg-accent outline outline-2 outline-primary' : ''}`}
       onClick={picking ? () => onPick(m) : undefined}
       onKeyDown={picking ? (e) => (e.key === 'Enter' || e.key === ' ') && onPick(m) : undefined}
       role={picking ? 'button' : undefined}
       tabIndex={picking ? 0 : undefined}
       title={m.filename}
     >
-      {picking ? <span className="thumb">{thumb}</span> : (
-        <a className="thumb" href={m.url} onClick={(e) => { e.preventDefault(); onOpen(m); }}>{thumb}</a>
+      {picking ? <span className="flex h-28 items-center justify-center overflow-hidden bg-[#f7f9fb] text-lg font-bold text-muted-foreground no-underline [&_img]:h-28 [&_img]:w-full [&_img]:object-contain">{thumb}</span> : (
+        <a className="flex h-28 items-center justify-center overflow-hidden bg-[#f7f9fb] text-lg font-bold text-muted-foreground no-underline [&_img]:h-28 [&_img]:w-full [&_img]:object-contain" href={m.url} onClick={(e) => { e.preventDefault(); onOpen(m); }}>{thumb}</a>
       )}
       <strong>{m.filename}</strong>
-      <span className="muted">{formatDate(m.created_at)}</span>
-      {m.tags?.length ? <span className="tags">{m.tags.map((tag) => <span key={tag} className="tag">#{tag}</span>)}</span> : null}
+      <span className="text-muted-foreground">{formatDate(m.created_at)}</span>
+      {m.tags?.length ? <span className="flex flex-wrap gap-1">{m.tags.map((tag) => <span key={tag} className="">#{tag}</span>)}</span> : null}
       {!picking ? (
-        <span className="actions">
-          <button type="button" className="secondary small" onClick={() => copyText(m.url, toast)}>{t('media.copyUrl')}</button>
-          {canManage ? <button type="button" className="secondary small" onClick={() => onOpen(m)}>{t('globals.buttons.edit')}</button> : null}
-          {canManage ? <button type="button" className="danger small" onClick={() => onDelete(m)}>{t('globals.buttons.delete')}</button> : null}
+        <span className="mt-auto flex flex-wrap gap-1">
+          <Button type="button" variant="outline" size="sm" onClick={() => copyText(m.url, toast)}>{t('media.copyUrl')}</Button>
+          {canManage ? <Button type="button" variant="outline" size="sm" onClick={() => onOpen(m)}>{t('globals.buttons.edit')}</Button> : null}
+          {canManage ? <Button type="button" variant="destructive" size="sm" onClick={() => onDelete(m)}>{t('globals.buttons.delete')}</Button> : null}
         </span>
       ) : null}
     </div>
@@ -109,25 +107,25 @@ function MediaDetails({ media, canManage, onClose, onSaved }) {
   return (
     <Modal title={media.filename} onClose={onClose}>
       <a href={media.url} target="_blank" rel="noopener noreferrer">
-        {isImage(media) ? <img className="media-preview-img" src={media.url} alt={media.filename} /> : <span className="stat">{fileExt(media.filename)}</span>}
+        {isImage(media) ? <img className="mx-auto mb-3 block max-h-[50vh] max-w-full" src={media.url} alt={media.filename} /> : <span className="text-3xl font-semibold">{fileExt(media.filename)}</span>}
       </a>
-      <p className="small muted">
+      <p className="text-sm text-muted-foreground">
         {media.content_type}
         {media.meta?.width ? ` · ${media.meta.width} × ${media.meta.height}px` : ''}
         {' · '}
         {formatDate(media.created_at)}
       </p>
       <Field label={t('globals.terms.url')}>
-        <input readOnly value={media.url} onFocus={(e) => e.target.select()} />
+        <input readOnly value={media.url} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onFocus={(e) => e.target.select()} />
       </Field>
       <form onSubmit={save}>
         <Field label={t('globals.terms.tags')}>
           <TagsInput value={tags} onChange={setTags} disabled={!canManage} />
         </Field>
         <Notice error={action.error} />
-        <div className="row end">
-          <button type="button" className="secondary" onClick={() => copyText(media.url, toast)}>{t('media.copyUrl')}</button>
-          {canManage ? <button type="submit" disabled={!changed || action.busy}>{t('media.saveTags')}</button> : null}
+        <div className="flex flex-wrap items-center gap-3 justify-end">
+          <Button type="button" variant="outline" onClick={() => copyText(media.url, toast)}>{t('media.copyUrl')}</Button>
+          {canManage ? <Button type="submit" disabled={!changed || action.busy} variant="default">{t('media.saveTags')}</Button> : null}
         </div>
       </form>
     </Modal>
@@ -167,30 +165,30 @@ function Gallery({ picking, selectedIds, onPick }) {
 
   return (
     <>
-      <div className="toolbar">
-        <form className="row" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search.trim()); }}>
-          <input placeholder={t('media.searchFiles')} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button type="submit" className="secondary">{t('globals.buttons.search')}</button>
-          {query ? <button type="button" className="link" onClick={() => { setSearch(''); setQuery(''); setPage(1); }}>{t('globals.buttons.clear')}</button> : null}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search.trim()); }}>
+          <input placeholder={t('media.searchFiles')} value={search} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setSearch(e.target.value)} />
+          <Button type="submit" variant="outline">{t('globals.buttons.search')}</Button>
+          {query ? <Button type="button" variant="link" onClick={() => { setSearch(''); setQuery(''); setPage(1); }}>{t('globals.buttons.clear')}</Button> : null}
         </form>
-        <span className="spacer" />
-        {config?.media_provider ? <span className="muted small">{ts('media.storage', { provider: config.media_provider })}</span> : null}
-        {canManage ? <button type="button" className="secondary" onClick={() => setShowUpload((v) => !v)}>{showUpload ? t('media.hideUpload') : t('globals.buttons.upload')}</button> : null}
+        <span className="flex-1" />
+        {config?.media_provider ? <span className="text-muted-foreground text-sm">{ts('media.storage', { provider: config.media_provider })}</span> : null}
+        {canManage ? <Button type="button" variant="outline" onClick={() => setShowUpload((v) => !v)}>{showUpload ? t('media.hideUpload') : t('globals.buttons.upload')}</Button> : null}
       </div>
       {canManage && showUpload ? <Upload onDone={() => { setPage(1); reload(); }} /> : null}
-      <div className="media-layout">
-        <nav className="media-tags-nav" aria-label={t('globals.terms.tags')}>
-          <button type="button" className={`link${!tag ? ' active' : ''}`} onClick={() => { setTag(''); setPage(1); }}>{t('globals.terms.all')}</button>
+      <div className="grid items-start gap-4 md:grid-cols-[180px_1fr]">
+        <nav className="flex flex-col gap-1 text-sm [&_button]:text-left" aria-label={t('globals.terms.tags')}>
+          <Button type="button" variant={!tag ? 'secondary' : 'ghost'} onClick={() => { setTag(''); setPage(1); }}>{t('globals.terms.all')}</Button>
           {asRows(tags.data).map((tg) => (
-            <button key={tg.tag} type="button" className={`link${tag === tg.tag ? ' active' : ''}`} onClick={() => { setTag(tg.tag); setPage(1); }}>
-              #{tg.tag} <span className="muted">({tg.count})</span>
-            </button>
+            <Button key={tg.tag} type="button" variant={tag === tg.tag ? 'secondary' : 'ghost'} onClick={() => { setTag(tg.tag); setPage(1); }}>
+              #{tg.tag} <span className="text-muted-foreground">({tg.count})</span>
+            </Button>
           ))}
         </nav>
         <div>
           <Loading state={state} />
-          {state.data && !rows.length ? <p className="muted">{t('media.noFiles')}</p> : null}
-          <div className="media-grid">
+          {state.data && !rows.length ? <p className="text-muted-foreground">{t('media.noFiles')}</p> : null}
+          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(160px,1fr))]">
             {rows.map((m) => (
               <MediaItem
                 key={m.id}
@@ -245,10 +243,10 @@ export function MediaPicker({ onPick, onClose, multiple }) {
     <Modal title={multiple ? t('media.selectMedia') : t('media.selectFile')} onClose={onClose} wide>
       <Gallery picking selectedIds={ids} onPick={pick} />
       {multiple ? (
-        <div className="picker-foot">
-          <span className="muted">{ts('globals.messages.numSelected', { num: chosen.length })}</span>
-          <button type="button" className="secondary" onClick={onClose}>{t('globals.buttons.cancel')}</button>
-          <button type="button" disabled={!chosen.length} onClick={() => onPick(chosen)}>{t('media.addSelected')}</button>
+        <div className="mt-3 flex items-center justify-end gap-2">
+          <span className="text-muted-foreground">{ts('globals.messages.numSelected', { num: chosen.length })}</span>
+          <Button type="button" onClick={onClose} variant="outline">{t('globals.buttons.cancel')}</Button>
+          <Button type="button" disabled={!chosen.length} variant="default" onClick={() => onPick(chosen)}>{t('media.addSelected')}</Button>
         </div>
       ) : null}
     </Modal>

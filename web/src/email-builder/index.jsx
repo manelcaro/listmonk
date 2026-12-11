@@ -5,7 +5,7 @@ const Builder = lazy(() => import('./EmailBuilder.jsx'));
 
 const EmailBuilder = forwardRef(function LazyEmailBuilder(props, ref) {
   return (
-    <Suspense fallback={<p className="muted">Loading the visual editor.</p>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the visual editor.</p>}>
       <Builder ref={ref} {...props} />
     </Suspense>
   );

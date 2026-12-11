@@ -371,13 +371,13 @@ export function MediaTab({ ctx }) {
       {provider === 's3' ? (
         <Section title="S3">
           <Field label={t('globals.fields.region')}>
-            <input maxLength={200} placeholder="ap-south-1" value={s3.aws_default_region || ''} onChange={(e) => setS3('aws_default_region', e.target.value)} />
+            <input maxLength={200} placeholder="ap-south-1" value={s3.aws_default_region || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setS3('aws_default_region', e.target.value)} />
           </Field>
           <Text ctx={ctx} path={['upload.s3', 'aws_access_key_id']} label={t('settings.media.s3.key')} maxLength={200} />
           <Text ctx={ctx} path={['upload.s3', 'aws_secret_access_key']} label={t('settings.media.s3.secret')} type="password" maxLength={200} help={PASSWORD_HELP} />
           <Select ctx={ctx} path={['upload.s3', 'bucket_type']} label={t('settings.media.s3.bucketType')} options={[['private', t('globals.terms.private')], ['public', t('globals.terms.public')]]} />
           <Field label={t('settings.media.s3.bucket')}>
-            <input maxLength={200} value={s3.bucket || ''} onChange={(e) => setS3('bucket', e.target.value)} />
+            <input maxLength={200} value={s3.bucket || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setS3('bucket', e.target.value)} />
           </Field>
           <Text
             ctx={ctx}
@@ -430,7 +430,7 @@ export function AppearanceTab({ ctx }) {
   return (
     <>
       <Tabs tabs={[{ id: 'admin', label: t('globals.terms.admin') }, { id: 'public', label: t('globals.terms.public') }]} active={sub} onChange={setSub} />
-      <p className="muted">
+      <p className="text-muted-foreground">
         {sub === 'admin' ? t('settings.appearance.adminHelp') : t('settings.appearance.publicHelp')}
       </p>
       {sub === 'public' ? (
@@ -441,7 +441,7 @@ export function AppearanceTab({ ctx }) {
           help={t('settings.appearance.showPoweredByHelp')}
         />
       ) : null}
-      <Suspense fallback={<p className="muted">{t('settings.appearance.loadingEditor')}</p>}>
+      <Suspense fallback={<p className="text-muted-foreground">{t('settings.appearance.loadingEditor')}</p>}>
         <Section title={t('settings.appearance.customCSS')}>
           <CodeEditor
             language="css"

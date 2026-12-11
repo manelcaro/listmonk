@@ -3,7 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAdminAppearance } from '../appearance.js';
 import { t, ts } from '../i18n.js';
-import { ToastProvider } from '../ui.jsx';
+import { Button, Notice, ToastProvider } from '../ui.jsx';
 import { SessionProvider, useSession } from './session.jsx';
 
 const nav = () => [
@@ -66,20 +66,21 @@ function Nav() {
       window.location.assign('/admin/login');
     }
   }
+  const itemClass = ({ isActive }) => `block rounded px-2 py-1 !text-[#f2f6fb] no-underline ${isActive ? 'bg-[#2c4366] !text-white' : 'hover:bg-[#2c4366] hover:!text-white'}`;
   return (
-    <nav>
-      <NavLink to="/admin" className="brand" end>listmonk</NavLink>
+    <nav className="w-full shrink-0 bg-[#132033] px-3 py-4 text-[0.92rem] md:w-[220px]">
+      <NavLink to="/admin" className="mb-4 block text-lg font-bold !text-white no-underline" end>listmonk</NavLink>
       {nav().filter((g) => !g.perms || can(...g.perms)).map((g) => (
         <div key={g.group || 'home'}>
-          {g.group ? <div className="group">{g.group}</div> : null}
+          {g.group ? <div className="mb-1 mt-4 text-[0.72rem] font-semibold uppercase tracking-wide text-[#d5deea]">{g.group}</div> : null}
           {g.items.filter((i) => !i.perms || can(...i.perms)).map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.end}>{i.label}</NavLink>
+            <NavLink key={i.to} to={i.to} end={i.end} className={itemClass}>{i.label}</NavLink>
           ))}
         </div>
       ))}
-      <div className="user">
-        <NavLink to="/admin/user/profile">{profile.name || profile.username}</NavLink>
-        <button type="button" className="secondary small" onClick={logout}>{t('globals.buttons.logout')}</button>
+      <div className="mt-6 border-t border-[#2a3b55] pt-3">
+        <NavLink to="/admin/user/profile" className={itemClass}>{profile.name || profile.username}</NavLink>
+        <Button type="button" variant="outline" size="sm" className="mt-2" onClick={logout}>{t('globals.buttons.logout')}</Button>
       </div>
     </nav>
   );
@@ -101,13 +102,13 @@ function Banners() {
   return (
     <>
       {config.needs_restart ? (
-        <p className="notice">
+        <Notice>
           {t('menu.settingsChanged')}{' '}
-          {can('settings:manage') ? <button type="button" className="small" disabled={reloading} onClick={reload}>{reloading ? t('globals.buttons.reloading') : t('globals.buttons.reload')}</button> : null}
-        </p>
+          {can('settings:manage') ? <Button type="button" size="sm" disabled={reloading} onClick={reload}>{reloading ? t('globals.buttons.reloading') : t('globals.buttons.reload')}</Button> : null}
+        </Notice>
       ) : null}
       {config.update?.update?.is_new ? (
-        <p className="notice">{ts('menu.newVersion', { version: config.update.update.release_version })}</p>
+        <Notice>{ts('menu.newVersion', { version: config.update.update.release_version })}</Notice>
       ) : null}
     </>
   );
@@ -116,13 +117,13 @@ function Banners() {
 function Shell() {
   const session = useSession();
   useAdminAppearance(session.config);
-  if (session.loading) return <p className="muted" style={{ padding: '2rem' }}>{t('globals.messages.loading')}</p>;
-  if (session.error) return <p className="notice error" style={{ margin: '2rem' }}>{session.error}</p>;
+  if (session.loading) return <p className="p-8 text-sm text-muted-foreground">{t('globals.messages.loading')}</p>;
+  if (session.error) return <div className="m-8"><Notice error={session.error} /></div>;
   if (!session.profile) return null;
   return (
-    <div className="shell">
+    <div className="flex min-h-screen flex-col md:flex-row">
       <Nav />
-      <main>
+      <main className="min-w-0 flex-1 px-4 py-4 md:px-8 md:py-6">
         <Banners />
         <Outlet />
       </main>

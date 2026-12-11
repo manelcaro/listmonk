@@ -57,15 +57,16 @@ export function CodeEditor({
   }
 
   return (
-    <div className={`code-editor${disabled ? ' disabled' : ''}`} style={{ minHeight }}>
-      <div className="code-editor-grid">
-        <pre aria-hidden="true" className="hljs" dangerouslySetInnerHTML={{ __html: html }} />
+    <div className={`max-h-[70vh] overflow-auto rounded-md border border-input bg-background ${disabled ? 'bg-[#f7f9fb]' : ''}`} style={{ minHeight }}>
+      <div className="grid min-h-full">
+        <pre aria-hidden="true" className="hljs pointer-events-none col-start-1 row-start-1 m-0 bg-transparent p-2 font-mono text-sm" dangerouslySetInnerHTML={{ __html: html }} />
         <textarea
           value={value || ''}
           spellCheck={false}
           autoCapitalize="off"
           autoComplete="off"
           disabled={disabled}
+          className="col-start-1 row-start-1 m-0 resize-none overflow-hidden border-0 bg-transparent p-2 font-mono text-sm text-transparent caret-foreground outline-none"
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           {...rest}

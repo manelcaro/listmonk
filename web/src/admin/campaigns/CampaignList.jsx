@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, asRows, fetchText, qs } from '../../api.js';
 import {
-  Loading, PageHead, Pager, Table, Tag, confirmAction, formatDate, useLoad, useToast,
-} from '../../ui.jsx';
+  Loading, PageHead, Pager, Table, Tag, confirmAction, formatDate, useLoad, useToast, Button } from '../../ui.jsx';
 import { locale, t, ts, tc } from '../../i18n.js';
 import { useSession } from '../session.jsx';
 import { PreviewModal, StatusTag } from './shared.jsx';
@@ -187,19 +186,19 @@ export function Campaigns() {
     {
       key: 'name',
       label: t('globals.fields.name'),
-      className: 'camp-name',
+      className: '[&_a]:font-semibold [&_a]:no-underline',
       render: (c) => (
         <>
           <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link>
-          {c.type === 'optin' ? <> <button type="button" className="link small" onClick={() => setParam({ type: 'optin' })}><Tag kind="info">{t('lists.optin')}</Tag></button></> : null}
-          <div className="subject">{c.subject}</div>
-          <div className="meta">
+          {c.type === 'optin' ? <> <Button type="button" variant="link" size="sm" onClick={() => setParam({ type: 'optin' })}><Tag kind="info">{t('lists.optin')}</Tag></Button></> : null}
+          <div className="text-sm text-muted-foreground">{c.subject}</div>
+          <div className="mt-1 flex flex-wrap gap-1 text-xs">
             {(c.tags || []).map((tg) => (
-              <button key={tg} type="button" className="link" onClick={() => setParam({ tag: tg })} title={ts('globals.messages.filterBy', { name: tg })}><span className="tag">#{tg}</span></button>
+              <Button key={tg} type="button" variant="link" onClick={() => setParam({ tag: tg })} title={ts('globals.messages.filterBy', { name: tg })}><span className="">#{tg}</span></Button>
             ))}
             {parseLists(c.lists).map((l) => (l.id ? (
-              <Link key={l.id} to={`/admin/subscribers/lists/${l.id}`} className="tag info">{l.name}</Link>
-            ) : <span key={l.name} className="tag">{ts('campaigns.deletedList', { name: l.name })}</span>))}
+              <Link key={l.id} to={`/admin/subscribers/lists/${l.id}`} className="text-primary">{l.name}</Link>
+            ) : <span key={l.name} className="">{ts('campaigns.deletedList', { name: l.name })}</span>))}
           </div>
         </>
       ),
@@ -209,15 +208,15 @@ export function Campaigns() {
       label: t('globals.fields.status'),
       render: (c) => (
         <>
-          <button type="button" className="link" onClick={() => setParam({ status: c.status })} title={ts('globals.messages.filterBy', { name: t(`globals.terms.${c.status}`) })}><StatusTag status={c.status} /></button>
-          {c.status === 'scheduled' && c.send_at ? <div className="small muted">{formatDate(c.send_at)}</div> : null}
+          <Button type="button" variant="link" onClick={() => setParam({ status: c.status })} title={ts('globals.messages.filterBy', { name: t(`globals.terms.${c.status}`) })}><StatusTag status={c.status} /></Button>
+          {c.status === 'scheduled' && c.send_at ? <div className="text-sm text-muted-foreground">{formatDate(c.send_at)}</div> : null}
         </>
       ),
     },
     {
       key: 'stats',
       label: t('globals.terms.stats'),
-      className: 'camp-stats',
+      className: 'whitespace-nowrap text-sm',
       render: (c) => {
         const pct = c.to_send ? Math.floor((c.sent / c.to_send) * 100) : 0;
         return (
@@ -226,17 +225,17 @@ export function Campaigns() {
               {num(c.sent)}
               {c.status !== 'finished' && c.to_send ? ` / ${num(c.to_send)}` : ''}
               {' '}
-              <span className="muted">{ts('campaigns.sentPct', { pct })}</span>
+              <span className="text-muted-foreground">{ts('campaigns.sentPct', { pct })}</span>
             </div>
             {c.status === 'running' ? (
               <div>
                 <progress value={c.sent} max={c.to_send || 1} aria-label={t('globals.terms.progress')} />
                 {' '}
-                <span className="muted">{ts('campaigns.ratePerMin', { rate: Math.round(c.rate || 0) })}</span>
+                <span className="text-muted-foreground">{ts('campaigns.ratePerMin', { rate: Math.round(c.rate || 0) })}</span>
               </div>
             ) : null}
             <div>
-              <Link to={`/admin/subscribers/bounces?campaign_id=${c.id}`}>{num(c.bounces)}</Link> <span className="muted">{t('campaigns.statBounces')}</span>
+              <Link to={`/admin/subscribers/bounces?campaign_id=${c.id}`}>{num(c.bounces)}</Link> <span className="text-muted-foreground">{t('campaigns.statBounces')}</span>
             </div>
           </>
         );
@@ -245,26 +244,26 @@ export function Campaigns() {
     {
       key: 'analytics',
       label: t('globals.terms.analytics'),
-      className: 'camp-stats',
+      className: 'whitespace-nowrap text-sm',
       render: (c) => (
         <>
-          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.views)}</Link> <span className="muted">{t('campaigns.statViews')}</span></div>
-          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.clicks)}</Link> <span className="muted">{t('campaigns.statClicks')}</span></div>
+          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.views)}</Link> <span className="text-muted-foreground">{t('campaigns.statViews')}</span></div>
+          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.clicks)}</Link> <span className="text-muted-foreground">{t('campaigns.statClicks')}</span></div>
         </>
       ),
     },
     {
       key: 'dates',
       label: t('globals.terms.timestamps'),
-      className: 'camp-dates',
+      className: 'whitespace-nowrap text-xs',
       render: (c) => {
         const ended = ['finished', 'cancelled', 'paused'].includes(c.status) && c.started_at;
         return (
           <>
-            <div><span className="muted">{t('globals.fields.createdAt')}</span> {formatDate(c.created_at)}</div>
-            {c.started_at ? <div><span className="muted">{t('globals.fields.startedAt')}</span> {formatDate(c.started_at)}</div> : null}
-            {ended ? <div><span className="muted">{c.status === 'paused' ? t('globals.terms.paused') : t('globals.fields.endedAt')}</span> {formatDate(c.updated_at)}</div> : null}
-            {!ended ? <div><span className="muted">{t('globals.fields.updatedAt')}</span> {formatDate(c.updated_at)}</div> : null}
+            <div><span className="text-muted-foreground">{t('globals.fields.createdAt')}</span> {formatDate(c.created_at)}</div>
+            {c.started_at ? <div><span className="text-muted-foreground">{t('globals.fields.startedAt')}</span> {formatDate(c.started_at)}</div> : null}
+            {ended ? <div><span className="text-muted-foreground">{c.status === 'paused' ? t('globals.terms.paused') : t('globals.fields.endedAt')}</span> {formatDate(c.updated_at)}</div> : null}
+            {!ended ? <div><span className="text-muted-foreground">{t('globals.fields.updatedAt')}</span> {formatDate(c.updated_at)}</div> : null}
           </>
         );
       },
@@ -272,17 +271,17 @@ export function Campaigns() {
     {
       key: 'actions',
       label: '',
-      className: 'actions',
+      className: 'text-right whitespace-nowrap',
       render: (c) => (
-        <div className="camp-actions">
-          <button type="button" className="secondary small" onClick={() => setPreview(c)}>{t('globals.buttons.preview')}</button>
+        <div className="flex flex-wrap justify-end gap-1 text-sm">
+          <Button type="button" variant="outline" size="sm" onClick={() => setPreview(c)}>{t('globals.buttons.preview')}</Button>
           {canSend ? statusActions(c).map((a) => (
-            <button key={a.status} type="button" className={`small ${a.danger ? 'danger' : ''}`} onClick={() => changeStatus(c, a.status)}>{a.label}</button>
+            <Button key={a.status} type="button" variant={a.danger ? 'destructive' : 'outline'} size="sm" onClick={() => changeStatus(c, a.status)}>{a.label}</Button>
           )) : null}
           <Link to={`/admin/campaigns/${c.id}/campaign`}>{t('globals.buttons.edit')}</Link>
-          {canManage ? <button type="button" className="secondary small" onClick={() => clone(c)}>{t('globals.buttons.clone')}</button> : null}
+          {canManage ? <Button type="button" variant="outline" size="sm" onClick={() => clone(c)}>{t('globals.buttons.clone')}</Button> : null}
           {can('campaigns:get_analytics') ? <Link to={`/admin/campaigns/analytics?id=${c.id}`}>{t('globals.terms.analytics')}</Link> : null}
-          {canManage ? <button type="button" className="danger small" onClick={() => remove(c)}>{t('globals.buttons.delete')}</button> : null}
+          {canManage ? <Button type="button" variant="destructive" size="sm" onClick={() => remove(c)}>{t('globals.buttons.delete')}</Button> : null}
         </div>
       ),
     },
@@ -291,25 +290,25 @@ export function Campaigns() {
   return (
     <>
       <PageHead title={`${t('globals.terms.campaigns')}${state.data ? ` (${state.data.total ?? rows.length})` : ''}`}>
-        {canManage ? <button type="button" onClick={() => navigate('/admin/campaigns/new')}>{t('campaigns.newCampaign')}</button> : null}
+        {canManage ? <Button type="button" variant="default" onClick={() => navigate('/admin/campaigns/new')}>{t('campaigns.newCampaign')}</Button> : null}
       </PageHead>
-      <div className="toolbar">
-        <form className="row" onSubmit={(e) => { e.preventDefault(); setParam({ query: search.trim() }); }}>
-          <input placeholder={t('campaigns.queryPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button type="submit" className="secondary">{t('globals.buttons.search')}</button>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); setParam({ query: search.trim() }); }}>
+          <input placeholder={t('campaigns.queryPlaceholder')} value={search} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setSearch(e.target.value)} />
+          <Button type="submit" variant="outline">{t('globals.buttons.search')}</Button>
         </form>
-        <select value={status} onChange={(e) => setParam({ status: e.target.value })} aria-label={t('globals.fields.status')}>
+        <select value={status} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setParam({ status: e.target.value })} aria-label={t('globals.fields.status')}>
           <option value="">{t('globals.terms.allStatuses')}</option>
           {STATUSES.map((s) => <option key={s} value={s}>{t(`globals.terms.${s}`)}</option>)}
         </select>
-        <select value={sort} onChange={(e) => setParam({ sort: e.target.value })} aria-label={t('campaigns.sortBy')}>
+        <select value={sort} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setParam({ sort: e.target.value })} aria-label={t('campaigns.sortBy')}>
           {sorts().map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
         </select>
-        {tag ? <Tag kind="info">#{tag} <button type="button" className="link" onClick={() => setParam({ tag: '' })} aria-label={t('campaigns.removeTagFilter')}>×</button></Tag> : null}
-        {type ? <Tag kind="info">{type === 'optin' ? t('lists.optin') : type} <button type="button" className="link" onClick={() => setParam({ type: '' })} aria-label={t('campaigns.removeTypeFilter')}>×</button></Tag> : null}
-        {query || status || tag || type ? <button type="button" className="link" onClick={() => setParams(new URLSearchParams())}>{t('globals.buttons.clearFilters')}</button> : null}
-        <span className="spacer" />
-        {canManage && selected.size ? <button type="button" className="danger" onClick={removeSelected}>{ts('campaigns.deleteSelected', { num: selected.size })}</button> : null}
+        {tag ? <Tag kind="info">#{tag} <Button type="button" variant="link" onClick={() => setParam({ tag: '' })} aria-label={t('campaigns.removeTagFilter')}>×</Button></Tag> : null}
+        {type ? <Tag kind="info">{type === 'optin' ? t('lists.optin') : type} <Button type="button" variant="link" onClick={() => setParam({ type: '' })} aria-label={t('campaigns.removeTypeFilter')}>×</Button></Tag> : null}
+        {query || status || tag || type ? <Button type="button" variant="link" onClick={() => setParams(new URLSearchParams())}>{t('globals.buttons.clearFilters')}</Button> : null}
+        <span className="flex-1" />
+        {canManage && selected.size ? <Button type="button" onClick={removeSelected} variant="destructive">{ts('campaigns.deleteSelected', { num: selected.size })}</Button> : null}
       </div>
       <Loading state={state} />
       {state.data ? (

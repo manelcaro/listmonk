@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, asRows, qs } from '../api.js';
 import {
-  Check, Field, Loading, Notice, PageHead, Pager, Table, Tabs, formatDate, useLoad,
-} from '../ui.jsx';
+  Check, Field, Loading, Notice, PageHead, Pager, Table, Tabs, formatDate, useLoad, Button } from '../ui.jsx';
 import { t, tc, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
 import {
@@ -100,23 +99,23 @@ function ItemPicker({ resource, items, onChange }) {
   };
 
   return (
-    <div className="picker">
+    <div className="relative">
       {items.length ? (
-        <div className="picker-chips">
+        <div className="mb-1 flex flex-wrap gap-1">
           {items.map((i) => (
-            <span key={i.id} className="chip">
+            <span key={i.id} className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm">
               #{i.id}: {i.name}
-              <button type="button" className="link" aria-label={ts('globals.buttons.removeNamed', { name: i.name })} onClick={() => onChange(items.filter((x) => x.id !== i.id))}>×</button>
+              <Button type="button" aria-label={ts('globals.buttons.removeNamed', { name: i.name })} variant="link" onClick={() => onChange(items.filter((x) => x.id !== i.id))}>×</Button>
             </span>
           ))}
         </div>
       ) : null}
-      <input
+      <input 
         type="search"
         value={q}
         placeholder={resource === 'campaigns' ? t('analytics.searchCampaigns') : t('lists.searchLists')}
         aria-label={resource === 'campaigns' ? t('analytics.searchCampaigns') : t('lists.searchLists')}
-        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+        className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => { setQ(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
@@ -129,14 +128,14 @@ function ItemPicker({ resource, items, onChange }) {
         }}
       />
       {open && (results.length || error) ? (
-        <ul className="picker-menu" role="listbox">
-          {error ? <li className="error small" style={{ padding: '0.35rem 0.6rem' }}>{error}</li> : null}
+        <ul className="absolute left-0 right-0 top-full z-10 mt-1 max-h-72 list-none overflow-y-auto rounded-md border border-border bg-card py-1 shadow-md" role="listbox">
+          {error ? <li className="border-destructive bg-red-50 text-destructive text-sm" style={{ padding: '0.35rem 0.6rem' }}>{error}</li> : null}
           {results.map((r) => (
             <li key={r.id}>
-              <button type="button" disabled={chosen.has(r.id)} onMouseDown={(e) => e.preventDefault()} onClick={() => add(r)}>
+              <Button type="button" disabled={chosen.has(r.id)} variant="default" onMouseDown={(e) => e.preventDefault()} onClick={() => add(r)}>
                 #{r.id}: {r.name}
-                {r.status ? <span className="muted small"> ({r.status})</span> : null}
-              </button>
+                {r.status ? <span className="text-muted-foreground text-sm"> ({r.status})</span> : null}
+              </Button>
             </li>
           ))}
         </ul>
@@ -232,18 +231,18 @@ function ChartBox({
   });
 
   return (
-    <div className="box">
-      <div className="chart-box-head">
+    <div className="rounded-md border border-border bg-card p-4">
+      <div className="flex items-baseline gap-2 [&_h3]:m-0">
         <h3>{title}</h3>
-        {total > 0 ? <span className="muted">({num(total)})</span> : null}
+        {total > 0 ? <span className="text-muted-foreground">({num(total)})</span> : null}
       </div>
       <Notice error={error} />
       {!error && (total > 0 || extraTotal > 0) ? (
-        <div className="chart-with-donut">
+        <div className="grid items-center gap-4 md:grid-cols-[1fr_180px]">
           <LineChart series={series} interval={interval} />
           <DonutChart slices={slices} />
         </div>
-      ) : !error ? <p className="muted">{t('analytics.noData')}</p> : null}
+      ) : !error ? <p className="text-muted-foreground">{t('analytics.noData')}</p> : null}
     </div>
   );
 }
@@ -286,9 +285,9 @@ function StatsView({
     />
   );
 
-  if (state.loading && !Object.keys(state.data).length) return <p className="muted">{t('globals.messages.loading')}</p>;
+  if (state.loading && !Object.keys(state.data).length) return <p className="text-muted-foreground">{t('globals.messages.loading')}</p>;
   return (
-    <div className="stack">
+    <div className="flex flex-col gap-4">
       {isLists ? box('subscriptions', tc('globals.terms.subscriptions', 2), {
         extraRows: state.data.unsubscriptions, extraLabel: t('globals.terms.unsubscribed'), error: state.errors.subscriptions || state.errors.unsubscriptions,
       }) : null}
@@ -299,7 +298,7 @@ function StatsView({
           {box('clicks', t('globals.terms.clicks'))}
           {showUnique ? box('unique_clicks', t('analytics.clicksUnique'), { sentPct: !isLists }) : null}
           {box('bounces', t('globals.terms.bounces'), { sentPct: !isLists })}
-          <div className="box">
+          <div className="rounded-md border border-border bg-card p-4">
             <h3 style={{ marginTop: 0 }}>{t('globals.terms.links')}</h3>
             <Notice error={state.errors.links} />
             {!state.errors.links ? <LinksTable links={state.data.links} /> : null}
@@ -327,16 +326,16 @@ function ActivityView({
       label: t('globals.terms.subscriber'),
       render: (r) => (
         <div>
-          <button type="button" className="link" onClick={() => onParams({ subscriber_id: r.id, page: '' })}>{r.email}</button>
-          {r.name ? <div className="muted small">{r.name}</div> : null}
+          <Button type="button" variant="link" onClick={() => onParams({ subscriber_id: r.id, page: '' })}>{r.email}</Button>
+          {r.name ? <div className="text-muted-foreground text-sm">{r.name}</div> : null}
         </div>
       ),
     },
-    { key: 'views', label: t('globals.terms.views'), className: 'num', render: (r) => num(r.views) },
-    { key: 'clicks', label: t('globals.terms.clicks'), className: 'num', render: (r) => num(r.clicks) },
+    { key: 'views', label: t('globals.terms.views'), className: 'text-right', render: (r) => num(r.views) },
+    { key: 'clicks', label: t('globals.terms.clicks'), className: 'text-right', render: (r) => num(r.clicks) },
     { key: 'last_activity', label: t('analytics.lastActivity'), render: (r) => formatDate(r.last_activity) },
     {
-      key: 'actions', label: '', className: 'actions', render: (r) => <Link to={`/admin/subscribers/${r.id}`}>{t('globals.terms.subscriber')}</Link>,
+      key: 'actions', label: '', className: 'text-right whitespace-nowrap', render: (r) => <Link to={`/admin/subscribers/${r.id}`}>{t('globals.terms.subscriber')}</Link>,
     },
   ];
   const eventColumns = [
@@ -347,31 +346,31 @@ function ActivityView({
       render: (e) => (
         <div>
           <Link to={`/admin/campaigns/${e.campaign_id}`}>{e.campaign}</Link>
-          {e.campaign_subject ? <div className="muted small">{e.campaign_subject}</div> : null}
+          {e.campaign_subject ? <div className="text-muted-foreground text-sm">{e.campaign_subject}</div> : null}
         </div>
       ),
     },
     {
       key: 'url',
       label: t('globals.terms.url'),
-      className: 'link-url',
+      className: 'max-w-xl break-words',
       render: (e) => (e.url ? <a href={e.url} target="_blank" rel="noopener noreferrer">{e.url}</a> : '—'),
     },
     { key: 'created_at', label: t('analytics.date'), render: (e) => formatDate(e.created_at) },
   ];
 
   return (
-    <div className="stack">
+    <div className="flex flex-col gap-4">
       {!config?.privacy?.individual_tracking ? (
         <Notice>{t('analytics.individualTrackingDisabled')}</Notice>
       ) : null}
       {subscriberId ? (
-        <div className="row">
-          <button type="button" className="secondary small" onClick={() => onParams({ subscriber_id: '', page: '' })}>{t('globals.buttons.back')}</button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" variant="outline" size="sm" onClick={() => onParams({ subscriber_id: '', page: '' })}>{t('globals.buttons.back')}</Button>
           <span>{t('analytics.activityOf')} <Link to={`/admin/subscribers/${subscriberId}`}>{ts('analytics.subscriberId', { id: subscriberId })}</Link></span>
         </div>
       ) : null}
-      <div className="box">
+      <div className="rounded-md border border-border bg-card p-4">
         <h3 style={{ marginTop: 0 }}>{t('globals.terms.activity')}</h3>
         <Loading state={state} />
         {state.data ? (
@@ -447,39 +446,35 @@ function AnalyticsPage({ resource }) {
         <Link to={resource === 'lists' ? '/admin/lists' : '/admin/campaigns'}>{resource === 'lists' ? t('menu.allLists') : t('menu.allCampaigns')}</Link>
       </PageHead>
 
-      <form className="box" onSubmit={(e) => { e.preventDefault(); apply({}); }}>
-        <div className="analytics-form">
+      <form className="rounded-md border border-border bg-card p-4" onSubmit={(e) => { e.preventDefault(); apply({}); }}>
+        <div className="grid items-start gap-4 lg:grid-cols-[2fr_2fr_1fr]">
           <Field label={resource === 'lists' ? t('globals.terms.lists') : t('globals.terms.campaigns')}>
             <ItemPicker resource={resource} items={draft.items} onChange={(items) => setDraft((d) => ({ ...d, items }))} />
           </Field>
-          <div className="field">
-            <span>{t('globals.terms.range')} <span className="muted small">{rangeLabel(draft.from, draft.to)}</span></span>
-            <div className="range-presets">
+          <div className="my-2 flex flex-col gap-1.5">
+            <span>{t('globals.terms.range')} <span className="text-muted-foreground text-sm">{rangeLabel(draft.from, draft.to)}</span></span>
+            <div className="mb-1 flex flex-wrap gap-1">
               {presets().map((p) => (
-                <button
-                  key={p.label}
-                  type="button"
-                  className="secondary small"
-                  onClick={() => {
+                <Button key={p.label} type="button" variant="outline" size="sm" onClick={() => {
                     const r = presetRange(p);
                     if (draft.items.length) apply(r);
                     else setDraft((d) => ({ ...d, ...r }));
                   }}
                 >
                   {p.label}
-                </button>
+                </Button>
               ))}
             </div>
-            <div className="dates">
-              <label className="small">{t('globals.fields.fromDate')}
-                <input type="datetime-local" value={toLocalInput(draft.from)} onChange={(e) => setDraft((d) => ({ ...d, from: fromLocalInput(e.target.value) }))} required />
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-sm">{t('globals.fields.fromDate')}
+                <input type="datetime-local" value={toLocalInput(draft.from)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setDraft((d) => ({ ...d, from: fromLocalInput(e.target.value) }))} required />
               </label>
-              <label className="small">{t('globals.fields.toDate')}
-                <input type="datetime-local" value={toLocalInput(draft.to)} min={toLocalInput(draft.from)} onChange={(e) => setDraft((d) => ({ ...d, to: fromLocalInput(e.target.value) }))} required />
+              <label className="text-sm">{t('globals.fields.toDate')}
+                <input type="datetime-local" value={toLocalInput(draft.to)} min={toLocalInput(draft.from)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setDraft((d) => ({ ...d, to: fromLocalInput(e.target.value) }))} required />
               </label>
             </div>
             {config?.privacy?.disable_tracking ? (
-              <p className="small" style={{ color: 'var(--warn)' }}>{t('analytics.trackingDisabled')}</p>
+              <p className="text-sm" style={{ color: 'var(--warn)' }}>{t('analytics.trackingDisabled')}</p>
             ) : null}
             {tab !== 'activity' && canCampaignCharts && config?.privacy?.individual_tracking ? (
               <Check label={t('analytics.showUnique')} checked={draft.unique} onChange={(v) => setDraft((d) => ({ ...d, unique: v }))} />
@@ -488,7 +483,7 @@ function AnalyticsPage({ resource }) {
           <div>
             {tab !== 'activity' ? (
               <Field label={t('globals.fields.interval')}>
-                <select value={draft.interval} onChange={(e) => setDraft((d) => ({ ...d, interval: e.target.value }))}>
+                <select value={draft.interval} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setDraft((d) => ({ ...d, interval: e.target.value }))}>
                   <option value="day">{tc('globals.terms.day', 1)}</option>
                   <option value="hour">{tc('globals.terms.hour', 1)}</option>
                   <option value="week">{tc('globals.terms.week', 1)}</option>
@@ -496,7 +491,7 @@ function AnalyticsPage({ resource }) {
                 </select>
               </Field>
             ) : null}
-            <button type="submit" disabled={!draft.items.length || !draft.from || !draft.to}>{t('globals.buttons.view')}</button>
+            <Button type="submit" disabled={!draft.items.length || !draft.from || !draft.to} variant="default">{t('globals.buttons.view')}</Button>
           </div>
         </div>
       </form>
@@ -517,7 +512,7 @@ function AnalyticsPage({ resource }) {
           )}
         </div>
       ) : (
-        <p className="muted" style={{ marginTop: '1rem' }}>
+        <p className="text-muted-foreground" style={{ marginTop: '1rem' }}>
           {resource === 'lists' ? t('analytics.selectLists') : t('analytics.selectCampaigns')}
         </p>
       )}

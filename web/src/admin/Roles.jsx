@@ -2,11 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, asRows, qs } from '../api.js';
 import {
-  Check, Field, Loading, Notice, PageHead, Table, confirmAction, formatDate, useAction, useLoad, useToast,
-} from '../ui.jsx';
+  Check, Field, Loading, Notice, PageHead, Table, confirmAction, formatDate, useAction, useLoad, useToast, Button } from '../ui.jsx';
 import { t, ts, tc } from '../i18n.js';
 import { useSession } from './session.jsx';
-import './settings.css';
 
 const KINDS = {
   user: { api: '/api/roles/users', base: '/admin/users/roles', title: 'users.userRoles' },
@@ -71,7 +69,7 @@ function RolesList({ kind }) {
     {
       key: 'perms',
       label: kind === 'list' ? t('globals.terms.lists') : t('globals.terms.permissions'),
-      className: 'muted small',
+      className: 'text-sm text-muted-foreground',
       render: (r) => (kind === 'list' ? (r.lists || []).map((l) => l.name).join(', ') : `${(r.permissions || []).length}`),
     },
     { key: 'created_at', label: t('globals.fields.createdAt'), render: (r) => formatDate(r.created_at) },
@@ -81,13 +79,13 @@ function RolesList({ kind }) {
     columns.push({
       key: 'actions',
       label: '',
-      className: 'actions',
+      className: 'text-right whitespace-nowrap',
       render: (r) => (
         <>
           <Link to={`${k.base}/${r.id}`}>{t('globals.buttons.edit')}</Link>
-          <button type="button" className="secondary small" disabled={act.busy} onClick={() => clone(r)}>{t('globals.buttons.clone')}</button>
+          <Button type="button" disabled={act.busy} variant="outline" size="sm" onClick={() => clone(r)}>{t('globals.buttons.clone')}</Button>
           {!isSuperAdminRole(r.id, config) ? (
-            <button type="button" className="danger small" disabled={act.busy} onClick={() => remove(r)}>{t('globals.buttons.delete')}</button>
+            <Button type="button" disabled={act.busy} variant="destructive" size="sm" onClick={() => remove(r)}>{t('globals.buttons.delete')}</Button>
           ) : null}
         </>
       ),
@@ -98,12 +96,12 @@ function RolesList({ kind }) {
   return (
     <>
       <PageHead title={`${t(k.title)} (${rows.length})`}>
-        {canManage ? <button type="button" onClick={() => navigate(`${k.base}/new`)}>{t('globals.buttons.new')}</button> : null}
+        {canManage ? <Button type="button" variant="default" onClick={() => navigate(`${k.base}/new`)}>{t('globals.buttons.new')}</Button> : null}
       </PageHead>
-      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setSearch(query.trim()); }}>
-        <input type="search" placeholder={t('globals.buttons.search')} aria-label={t('globals.buttons.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button type="submit" className="secondary">{t('globals.buttons.search')}</button>
-        <span className="spacer" />
+      <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); setSearch(query.trim()); }}>
+        <input type="search" placeholder={t('globals.buttons.search')} aria-label={t('globals.buttons.search')} value={query} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setQuery(e.target.value)} />
+        <Button type="submit" variant="outline">{t('globals.buttons.search')}</Button>
+        <span className="flex-1" />
         <Link to={kind === 'list' ? KINDS.user.base : KINDS.list.base}>{kind === 'list' ? t('users.userRoles') : t('users.listRoles')}</Link>
       </form>
       <Loading state={state} />
@@ -140,11 +138,11 @@ function useRole(kind, id) {
 
 function FormFooter({ isNew, id, disabled, busy }) {
   return (
-    <div className="row">
-      {!isNew ? <span className="muted small">{t('globals.fields.id')} {id}</span> : null}
-      <a className="small" href="https://listmonk.app/docs/roles-and-permissions" target="_blank" rel="noopener noreferrer">{t('roles.learnMore')}</a>
-      <span className="spacer" />
-      {!disabled ? <button type="submit" disabled={busy}>{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</button> : null}
+    <div className="flex flex-wrap items-center gap-3">
+      {!isNew ? <span className="text-muted-foreground text-sm">{t('globals.fields.id')} {id}</span> : null}
+      <a className="text-sm" href="https://listmonk.app/docs/roles-and-permissions" target="_blank" rel="noopener noreferrer">{t('roles.learnMore')}</a>
+      <span className="flex-1" />
+      {!disabled ? <Button type="submit" disabled={busy} variant="default">{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button> : null}
     </div>
   );
 }
@@ -199,24 +197,21 @@ export function UserRole() {
       {isSuperAdminRole(id, config) ? <Notice>{t('roles.superAdminLocked')}</Notice> : null}
       {isNew || role ? (
         <form onSubmit={onSubmit}>
-          <fieldset className="plain-fieldset" disabled={disabled || save.busy}>
-            <section className="box settings-box">
+          <fieldset className="m-0 min-w-0 border-0 p-0" disabled={disabled || save.busy}>
+            <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
               <Field label={t('globals.fields.name')}>
-                <input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+                <input required maxLength={200} value={name} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setName(e.target.value)} />
               </Field>
-              <div className="row">
+              <div className="flex flex-wrap items-center gap-3">
                 <h3>{t('globals.terms.permissions')}</h3>
-                <span className="spacer" />
-                <button
-                  type="button"
-                  className="secondary small"
-                  onClick={() => setPerms(perms.size ? new Set() : new Set(allPerms))}
+                <span className="flex-1" />
+                <Button type="button" variant="outline" size="sm" onClick={() => setPerms(perms.size ? new Set() : new Set(allPerms))}
                 >
                   {t('roles.toggleAll')}
-                </button>
+                </Button>
               </div>
-              <div className="table-wrap">
-                <table className="perm-table">
+              <div className="overflow-x-auto rounded-md border border-border bg-card">
+                <table className="[&_td:first-child]:w-48 [&_td:first-child]:font-semibold [&_td:first-child]:capitalize">
                   <thead>
                     <tr><th>{t('globals.fields.group')}</th><th>{t('globals.terms.permissions')}</th></tr>
                   </thead>
@@ -225,14 +220,14 @@ export function UserRole() {
                       <tr key={g.group}>
                         <td>{g.group}</td>
                         <td>
-                          <div className="perms">
+                          <div className="flex flex-wrap gap-x-5 gap-y-1">
                             {g.permissions.map((p) => (
-                              <label key={p} className="check-field">
+                              <label key={p} className="flex items-start gap-2">
                                 <input type="checkbox" checked={perms.has(p)} onChange={(e) => toggle(p, e.target.checked)} />
                                 {RISKY[p] ? (
-                                  <span className="perm-risk">
+                                  <span className="text-destructive">
                                     {p}{' '}
-                                    <a href={RISKY[p]} target="_blank" rel="noopener noreferrer" className="perm-risk" title={t('roles.highRiskTitle')}>{t('roles.highRisk')}</a>
+                                    <a href={RISKY[p]} target="_blank" rel="noopener noreferrer" className="text-destructive" title={t('roles.highRiskTitle')}>{t('roles.highRisk')}</a>
                                   </span>
                                 ) : <span>{p}</span>}
                               </label>
@@ -316,20 +311,20 @@ export function ListRole() {
       {listsState.error ? <Notice error={`${t('globals.terms.lists')}: ${listsState.error}`} /> : null}
       {isNew || role ? (
         <form onSubmit={onSubmit}>
-          <fieldset className="plain-fieldset" disabled={disabled || save.busy}>
-            <section className="box settings-box">
+          <fieldset className="m-0 min-w-0 border-0 p-0" disabled={disabled || save.busy}>
+            <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
               <Field label={t('globals.fields.name')}>
-                <input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+                <input required maxLength={200} value={name} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setName(e.target.value)} />
               </Field>
             </section>
-            <section className="box settings-box">
+            <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
               <h3>{t('globals.terms.lists')}</h3>
-              <div className="toolbar">
-                <select aria-label={tc('globals.terms.list', 1)} value={curID} disabled={!available.length} onChange={(e) => setCur(e.target.value)}>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <select aria-label={tc('globals.terms.list', 1)} value={curID} disabled={!available.length} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setCur(e.target.value)}>
                   {!available.length ? <option value="">{t('globals.messages.noMoreLists')}</option> : null}
                   {available.map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
                 </select>
-                <button type="button" className="secondary" disabled={!curID} onClick={addList}>{t('globals.buttons.add')}</button>
+                <Button type="button" disabled={!curID} onClick={addList} variant="outline">{t('globals.buttons.add')}</Button>
               </div>
               <Table
                 rows={rows}
@@ -340,7 +335,7 @@ export function ListRole() {
                     key: 'permissions',
                     label: t('globals.terms.permissions'),
                     render: (r) => (
-                      <div className="row">
+                      <div className="flex flex-wrap items-center gap-3">
                         <Check label={t('globals.buttons.view')} checked={r.permissions.includes('list:get')} onChange={(on) => togglePerm(r.id, 'list:get', on)} />
                         <Check label={t('globals.buttons.manage')} checked={r.permissions.includes('list:manage')} onChange={(on) => togglePerm(r.id, 'list:manage', on)} />
                       </div>
@@ -349,9 +344,9 @@ export function ListRole() {
                   {
                     key: 'actions',
                     label: '',
-                    className: 'actions',
+                    className: 'text-right whitespace-nowrap',
                     render: (r) => (
-                      <button type="button" className="danger small" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>{t('globals.buttons.remove')}</button>
+                      <Button type="button" variant="destructive" size="sm" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>{t('globals.buttons.remove')}</Button>
                     ),
                   },
                 ]}

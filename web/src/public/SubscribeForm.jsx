@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { t } from '../i18n.js';
-import { useLoad } from '../ui.jsx';
+import { useLoad , Button } from '../ui.jsx';
 import PublicLayout from './Layout.jsx';
 
 const HCAPTCHA_SRC = 'https://js.hcaptcha.com/1/api.js';
@@ -100,19 +100,19 @@ export default function SubscribeForm() {
   return (
     <PublicLayout>
       <h1>{t('globals.buttons.subscribe')}</h1>
-      {form.loading ? <p className="muted">{t('globals.messages.loading')}</p> : null}
-      {form.error ? <p className="notice error">{form.error}</p> : null}
-      {form.data && !lists.length ? <p className="notice error">{t('public.noListsAvailable')}</p> : null}
+      {form.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : null}
+      {form.error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{form.error}</p> : null}
+      {form.data && !lists.length ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{t('public.noListsAvailable')}</p> : null}
       {lists.length ? (
         <form onSubmit={onSubmit}>
-          <label className="field"><span>{t('globals.fields.email')}</span><input name="email" type="email" required autoFocus /></label>
-          <input name="nonce" className="nonce" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-          <label className="field"><span>{t('public.subName')}</span><input name="name" maxLength={2000} /></label>
+          <label className="my-2 flex flex-col gap-1.5"><span>{t('globals.fields.email')}</span><input name="email" type="email" required autoFocus  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/></label>
+          <input name="nonce" className="hidden h-9 w-full rounded-md border border-input bg-background px-2 text-sm" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+          <label className="my-2 flex flex-col gap-1.5"><span>{t('public.subName')}</span><input name="name" maxLength={2000}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/></label>
           <h2>{t('globals.terms.lists')}</h2>
-          <ul className="plain lists">
+          <ul className="m-0 list-none p-0">
             {lists.map((l) => (
               <li key={l.uuid}>
-                <label className="check-field">
+                <label className="flex items-start gap-2">
                   <input
                     type="checkbox"
                     checked={checked.has(l.uuid)}
@@ -125,17 +125,17 @@ export default function SubscribeForm() {
                   <span>{l.name}</span>
                 </label>
                 {form.data.enable_public_archive ? (
-                  <a className="rss" href={`/archive/list/${l.uuid}.xml`}><img src="/public/static/rss.svg" alt="RSS" /></a>
+                  <a className="inline-flex items-center" href={`/archive/list/${l.uuid}.xml`}><img src="/public/static/rss.svg" alt="RSS" /></a>
                 ) : null}
-                {l.description ? <p className="muted small">{l.description}</p> : null}
+                {l.description ? <p className="text-muted-foreground text-sm">{l.description}</p> : null}
               </li>
             ))}
           </ul>
           {captcha.provider === 'altcha' ? <Altcha onPayload={setAltcha} /> : null}
           {captcha.provider === 'hcaptcha' ? <HCaptcha siteKey={captcha.key} /> : null}
-          <p><button type="submit" disabled={busy || !checked.size}>{t('globals.buttons.subscribe')}</button></p>
-          {error ? <p className="notice error">{error}</p> : null}
-          {form.data.enable_public_archive ? <p className="right"><Link to="/archive">{t('public.archiveTitle')}</Link></p> : null}
+          <p><Button type="submit" disabled={busy || !checked.size} variant="default">{t('globals.buttons.subscribe')}</Button></p>
+          {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+          {form.data.enable_public_archive ? <p className="text-right"><Link to="/archive">{t('public.archiveTitle')}</Link></p> : null}
         </form>
       ) : null}
     </PublicLayout>

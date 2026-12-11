@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api.js';
 import { locale, t, ts } from '../../i18n.js';
 import { Tag } from '../../ui.jsx';
-import '../lists.css';
 
 export const optinLabel = (optin) => (optin === 'double' ? t('lists.optins.double') : t('lists.optins.single'));
 
@@ -29,13 +28,13 @@ export function SubBreakdown({ list }) {
     return { status: s, count, pct: (count / total) * 100 };
   });
   return (
-    <div className="sub-breakdown">
-      <div className="sub-bar" role="group" aria-label={ts('lists.subStatusOf', { name: list.name })}>
+    <div className="mt-1">
+      <div className="mt-1 flex h-1.5 w-[150px] max-w-full overflow-hidden rounded-full bg-[#eef1f4]" role="group" aria-label={ts('lists.subStatusOf', { name: list.name })}>
         {stats.map((s) => (
           <span key={s.status} className={s.status} style={{ width: `${s.pct}%` }} title={`${t(`globals.terms.${s.status}`)} ${s.count.toLocaleString(locale)} (${s.pct.toFixed(0)}%)`} />
         ))}
       </div>
-      <div className="sub-legend">
+      <div className="mt-1 flex gap-2 text-xs text-muted-foreground">
         {stats.map((s) => (
           <Link key={s.status} to={`/admin/subscribers/lists/${list.id}?subscription_status=${s.status}`} title={`${t(`globals.terms.${s.status}`)} ${s.count.toLocaleString(locale)}`}>
             {t(`globals.terms.${s.status}`)} {s.pct.toFixed(0)}%
