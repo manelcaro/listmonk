@@ -24,12 +24,12 @@ function sortRows(rows, key, dir) {
 export function Users() {
   const { can } = useSession();
   const toast = useToast();
-  const navigate = useNavigate();
   const canManage = can('users:manage');
   const [params, setParams] = useSearchParams();
   const state = useLoad('/api/users');
   const del = useAction();
   const [selected, setSelected] = useState(new Set());
+  const [editor, setEditor] = useState(null);
   const [sort, setSort] = useState({ key: 'username', dir: 'asc' });
 
   const all = asRows(state.data);
@@ -95,7 +95,7 @@ export function Users() {
       label: sortLabel('username', t('globals.fields.username')),
       render: (u) => (
         <>
-          {canManage ? <Link to={`/admin/users/${u.id}`}>{u.username}</Link> : <span>{u.username}</span>}{' '}
+          {canManage ? <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setEditor(u.id)}>{u.username}</Button> : <span>{u.username}</span>}{' '}
           {u.type === 'api' ? <Button type="button" variant="link" onClick={() => setFilter('type', 'api')}><Tag kind="info">{t('users.type.api')}</Tag></Button> : null}
           {u.status === 'disabled' ? <Button type="button" variant="link" onClick={() => setFilter('status', 'disabled')}><Tag kind="danger">{t('globals.terms.disabled')}</Tag></Button> : null}
           {u.twofa_type === 'totp' ? <Tag kind="ok">2FA</Tag> : null}
@@ -129,7 +129,7 @@ export function Users() {
       className: 'text-right whitespace-nowrap',
       render: (u) => (
         <>
-          <Link to={`/admin/users/${u.id}`}>{t('globals.buttons.edit')}</Link>
+          <Button type="button" variant="link" onClick={() => setEditor(u.id)}>{t('globals.buttons.edit')}</Button>
           <Button type="button" disabled={del.busy} variant="destructive" size="sm" onClick={() => deleteOne(u)}>{t('globals.buttons.delete')}</Button>
         </>
       ),
@@ -141,7 +141,7 @@ export function Users() {
   return (
     <>
       <PageHead title={`${t('globals.terms.users')} (${rows.length})`}>
-        {canManage ? <Button type="button" variant="default" onClick={() => navigate('/admin/users/new')}>{t('users.newUser')}</Button> : null}
+        {canManage ? <Button type="button" variant="default" onClick={() => setEditor('new')}>{t('users.newUser')}</Button> : null}
       </PageHead>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <select value={params.get('type') || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter('type', e.target.value)} aria-label={t('globals.fields.type')}>
@@ -176,6 +176,11 @@ export function Users() {
           empty={t('globals.messages.emptyState')}
         />
       ) : null}
+      {editor != null ? (
+        <Modal wide title={editor === 'new' ? t('users.newUser') : t('globals.buttons.edit')} onClose={() => setEditor(null)}>
+          <User embedded userId={editor === 'new' ? null : editor} onSaved={() => { setEditor(null); state.reload(); }} />
+        </Modal>
+      ) : null}
     </>
   );
 }
@@ -194,8 +199,9 @@ const emptyUser = (userRoleID) => ({
   list_role_id: '',
 });
 
-export function User() {
-  const { id } = useParams();
+export function User({ embedded = false, userId = null, onSaved } = {}) {
+  const { id: routeId } = useParams();
+  const id = embedded ? userId : routeId;
   const isNew = !id;
   const navigate = useNavigate();
   const toast = useToast();
@@ -271,12 +277,14 @@ export function User() {
         return;
       }
       toast(ts('globals.messages.created', { name: out.name || out.username }));
-      navigate(`/admin/users/${out.id}`);
+      if (onSaved) onSaved();
+      else navigate(`/admin/users/${out.id}`);
       return;
     }
     toast(ts('globals.messages.updated', { name: out.name || out.username }));
     setForm((cur) => ({ ...cur, password: '', password2: '' }));
-    user.reload();
+    if (onSaved) onSaved();
+    else user.reload();
   }
 
   async function copyToken() {
@@ -291,16 +299,19 @@ export function User() {
   function closeToken() {
     toast(ts('globals.messages.created', { name: token.name }));
     setToken(null);
-    navigate('/admin/users');
+    if (onSaved) onSaved();
+    else navigate('/admin/users');
   }
 
   const title = isNew ? t('users.newUser') : (user.data ? (user.data.name || user.data.username) : tc('globals.terms.user', 1));
 
   return (
     <>
-      <PageHead title={title}>
-        <Link to="/admin/users">{t('users.backToUsers')}</Link>
-      </PageHead>
+      {embedded ? null : (
+        <PageHead title={title}>
+          <Link to="/admin/users">{t('users.backToUsers')}</Link>
+        </PageHead>
+      )}
       {!isNew ? <Loading state={user} /> : null}
       {userRoles.error ? <Notice error={`${t('users.userRoles')}: ${userRoles.error}`} /> : null}
       {listRoles.error ? <Notice error={`${t('users.listRoles')}: ${listRoles.error}`} /> : null}

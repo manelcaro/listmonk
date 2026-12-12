@@ -133,7 +133,7 @@ export function Subscriber() {
   );
 }
 
-function DetailsForm({ sub, isNew, allLists, canSave, onSaved }) {
+export function DetailsForm({ sub, isNew, allLists, canSave, onSaved }) {
   const subs = parseLists(sub?.lists);
   const [form, setForm] = useState(() => ({
     email: sub?.email || '',

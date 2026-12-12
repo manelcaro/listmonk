@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import Home from './public/Home.jsx';
 import SubscribeForm from './public/SubscribeForm.jsx';
 import Subscription from './public/Subscription.jsx';
@@ -8,7 +8,7 @@ import PublicLayout from './public/Layout.jsx';
 import { Forgot, Login, Reset, TwoFactor, VerifyEmail } from './auth/Auth.jsx';
 import AdminLayout from './admin/Layout.jsx';
 import { Dashboard } from './admin/Dashboard.jsx';
-import { ListEdit, ListForms, ListView, Lists } from './admin/Lists.jsx';
+import { ListForms, ListView, Lists } from './admin/Lists.jsx';
 import { CampaignAnalytics, ListAnalytics } from './admin/Analytics.jsx';
 import { Campaign, CampaignNew, Campaigns } from './admin/Campaigns.jsx';
 import { TemplateEdit, Templates } from './admin/Templates.jsx';
@@ -16,8 +16,8 @@ import { Media } from './admin/Media.jsx';
 import { Subscriber, Subscribers } from './admin/Subscribers.jsx';
 import { Import } from './admin/Import.jsx';
 import { Bounces } from './admin/Bounces.jsx';
-import { User, Users } from './admin/Users.jsx';
-import { ListRole, ListRoles, UserRole, UserRoles } from './admin/Roles.jsx';
+import { Users } from './admin/Users.jsx';
+import { ListRoles, UserRoles } from './admin/Roles.jsx';
 import { Profile } from './admin/Profile.jsx';
 import { Settings } from './admin/Settings.jsx';
 import { Logs } from './admin/Logs.jsx';
@@ -64,11 +64,11 @@ export default function App() {
       <Route path="/admin" element={<AdminLayout />}>
         <Route index element={<Dashboard />} />
         <Route path="lists" element={<Lists />} />
-        <Route path="lists/new" element={<ListEdit />} />
+        <Route path="lists/new" element={<Navigate to="/admin/lists" replace />} />
         <Route path="lists/forms" element={<ListForms />} />
         <Route path="lists/analytics" element={<ListAnalytics />} />
         <Route path="lists/:id" element={<ListView />} />
-        <Route path="lists/:id/edit" element={<ListEdit />} />
+        <Route path="lists/:id/edit" element={<Navigate to="/admin/lists" replace />} />
 
         <Route path="campaigns" element={<Campaigns />} />
         <Route path="campaigns/new" element={<CampaignNew />} />
@@ -85,19 +85,19 @@ export default function App() {
         <Route path="subscribers/lists/:listID" element={<Subscribers />} />
         <Route path="subscribers/import" element={<Import />} />
         <Route path="subscribers/bounces" element={<Bounces />} />
-        <Route path="subscribers/new" element={<Subscriber />} />
+        <Route path="subscribers/new" element={<Navigate to="/admin/subscribers" replace />} />
         <Route path="subscribers/:id" element={<Subscriber />} />
         <Route path="subscribers/:id/:tab" element={<Subscriber />} />
 
         <Route path="users" element={<Users />} />
-        <Route path="users/new" element={<User />} />
+        <Route path="users/new" element={<Navigate to="/admin/users" replace />} />
         <Route path="users/roles" element={<UserRoles />} />
-        <Route path="users/roles/new" element={<UserRole />} />
+        <Route path="users/roles/new" element={<Navigate to="/admin/users/roles" replace />} />
         <Route path="users/roles/lists" element={<ListRoles />} />
-        <Route path="users/roles/lists/new" element={<ListRole />} />
-        <Route path="users/roles/lists/:id" element={<ListRole />} />
-        <Route path="users/roles/:id" element={<UserRole />} />
-        <Route path="users/:id" element={<User />} />
+        <Route path="users/roles/lists/new" element={<Navigate to="/admin/users/roles/lists" replace />} />
+        <Route path="users/roles/lists/:id" element={<Navigate to="/admin/users/roles/lists" replace />} />
+        <Route path="users/roles/:id" element={<Navigate to="/admin/users/roles" replace />} />
+        <Route path="users/:id" element={<Navigate to="/admin/users" replace />} />
         <Route path="user/profile" element={<Profile />} />
 
         <Route path="settings" element={<Settings />} />

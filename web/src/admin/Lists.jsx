@@ -5,7 +5,7 @@ import { ChartColumn, Eye, MoreHorizontal, Pencil, Plus, Search, Send, Trash2, U
 import { api, asRows, qs } from '../api.js';
 import { locale, t, tc, ts } from '../i18n.js';
 import {
-  Field, Loading, Notice, PageHead, Pager, Table, Tabs, Tag, confirmAction, formatDate,
+  Field, Loading, Modal, Notice, PageHead, Pager, Table, Tabs, Tag, confirmAction, formatDate,
   useAction, useLoad, useToast, Button } from '../ui.jsx';
 import { Switch } from '@/components/ui/switch';
 import { useSession } from './session.jsx';
@@ -155,6 +155,7 @@ export function Lists() {
   const [search, setSearch] = useState(query);
   const [selected, setSelected] = useState(new Set());
   const [allMatching, setAllMatching] = useState(false);
+  const [listForm, setListForm] = useState(null);
   const action = useAction();
 
   const state = useLoad(`/api/lists${qs({
@@ -277,7 +278,7 @@ export function Lists() {
             <MenuLink to={`/admin/lists/${l.id}`} icon={Eye}>{t('globals.buttons.view')}</MenuLink>
             <MenuLink to={`/admin/lists/analytics${qs({ id: l.id, from: dayISO(Date.now() - 90 * 86400e3) })}`} icon={ChartColumn}>{t('globals.terms.analytics')}</MenuLink>
             {manage || can('subscribers:import') ? <MenuDivider /> : null}
-            {manage ? <MenuLink to={`/admin/lists/${l.id}/edit`} icon={Pencil}>{t('globals.buttons.edit')}</MenuLink> : null}
+            {manage ? <MenuButton icon={Pencil} onClick={() => setListForm(l.id)}>{t('globals.buttons.edit')}</MenuButton> : null}
             {can('subscribers:import') ? <MenuLink to={`/admin/subscribers/import?list_id=${l.id}`} icon={Upload}>{t('globals.terms.import')}</MenuLink> : null}
             {manage ? (
               <MenuButton danger disabled={action.busy} icon={Trash2} onClick={() => deleteOne(l)}>{t('globals.buttons.delete')}</MenuButton>
@@ -317,7 +318,7 @@ export function Lists() {
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); update({ query: search.trim() }); }}>
           <input type="search" placeholder={t('globals.buttons.search')} value={search} className="h-9 w-56 rounded-md border border-input bg-background px-3 text-sm" onChange={(e) => setSearch(e.target.value)} aria-label={t('lists.searchLists')} />
           <Button type="submit" variant="outline" size="icon" aria-label={t('globals.buttons.search')}><Search className="size-4" /></Button>
-          {can('lists:manage_all') ? <Button type="button" variant="default" onClick={() => navigate('/admin/lists/new')}><Plus className="size-4" />{t('globals.buttons.new')}</Button> : null}
+          {can('lists:manage_all') ? <Button type="button" variant="default" onClick={() => setListForm('new')}><Plus className="size-4" />{t('globals.buttons.new')}</Button> : null}
         </form>
       </div>
 
@@ -368,6 +369,11 @@ export function Lists() {
           <Pager page={page} perPage={perPage} total={total} onPage={(p) => update({ page: p > 1 ? p : '' }, true)} />
         </div>
       </div>
+      {listForm != null ? (
+        <Modal wide title={listForm === 'new' ? t('lists.newList') : t('globals.buttons.edit')} onClose={() => setListForm(null)}>
+          <ListForm listId={listForm === 'new' ? null : listForm} onSaved={() => { setListForm(null); state.reload(); }} />
+        </Modal>
+      ) : null}
     </div>
   );
 }
@@ -376,27 +382,25 @@ const EMPTY_LIST = {
   name: '', type: 'private', optin: 'single', status: 'active', tags: '', description: '',
 };
 
-function ListTabs({ id, active }) {
+function ListTabs({ id, active, onEdit }) {
   const navigate = useNavigate();
   return (
     <Tabs
       tabs={[{ id: 'view', label: t('globals.buttons.view') }, { id: 'edit', label: t('globals.buttons.edit') }]}
       active={active}
-      onChange={(tab) => navigate(tab === 'edit' ? `/admin/lists/${id}/edit` : `/admin/lists/${id}`)}
+      onChange={(tab) => (tab === 'edit' ? onEdit() : navigate(`/admin/lists/${id}`))}
     />
   );
 }
 
-export function ListEdit() {
-  const { id } = useParams();
-  const isNew = !id;
+export function ListForm({ listId = null, onSaved }) {
+  const isNew = listId == null;
   const { can, canManageList } = useSession();
   const toast = useToast();
-  const navigate = useNavigate();
-  const state = useLoad(isNew ? null : `/api/lists/${id}`);
+  const state = useLoad(isNew ? null : `/api/lists/${listId}`);
   const [form, setForm] = useState(isNew ? EMPTY_LIST : null);
   const action = useAction();
-  const canSave = isNew ? can('lists:manage_all') : canManageList(id);
+  const canSave = isNew ? can('lists:manage_all') : canManageList(listId);
 
   useEffect(() => {
     if (isNew) setForm(EMPTY_LIST);
@@ -425,21 +429,15 @@ export function ListEdit() {
       tags: normalizeTags(form.tags),
       description: form.description || '',
     };
-    const data = await action.run(() => api(isNew ? '/api/lists' : `/api/lists/${id}`, { method: isNew ? 'POST' : 'PUT', body }));
+    const data = await action.run(() => api(isNew ? '/api/lists' : `/api/lists/${listId}`, { method: isNew ? 'POST' : 'PUT', body }));
     if (data) {
       toast(ts(isNew ? 'globals.messages.created' : 'globals.messages.updated', { name: data.name }));
-      if (isNew) navigate(`/admin/lists/${data.id}`);
-      else state.reload();
+      onSaved();
     }
   }
 
-  const title = isNew ? t('lists.newList') : (state.data?.name || t('globals.terms.list'));
   return (
     <>
-      <PageHead title={title}>
-        <Link to="/admin/lists">{t('menu.allLists')}</Link>
-      </PageHead>
-      {!isNew ? <ListTabs id={id} active="edit" /> : null}
       {!isNew ? <Loading state={state} /> : null}
       {form ? (
         <form className="mx-auto flex w-full max-w-3xl flex-col gap-4" onSubmit={submit}>
@@ -562,6 +560,7 @@ export function ListView() {
   } = useListPerms();
   const toast = useToast();
   const navigate = useNavigate();
+  const [editing, setEditing] = useState(false);
   const state = useLoad(`/api/lists/${id}`);
   const action = useAction();
   const l = state.data;
@@ -595,7 +594,12 @@ export function ListView() {
         <Link to="/admin/lists">{t('menu.allLists')}</Link>
         {l && manage ? <Button type="button" disabled={action.busy} onClick={remove} variant="destructive">{t('globals.buttons.delete')}</Button> : null}
       </PageHead>
-      <ListTabs id={id} active="view" />
+      <ListTabs id={id} active="view" onEdit={() => setEditing(true)} />
+      {editing ? (
+        <Modal wide title={t('globals.buttons.edit')} onClose={() => setEditing(false)}>
+          <ListForm listId={Number(id)} onSaved={() => { setEditing(false); state.reload(); }} />
+        </Modal>
+      ) : null}
       <Loading state={state} />
       <Notice error={action.error} />
       {l ? (
@@ -616,7 +620,7 @@ export function ListView() {
             ) : null}
             <p className="text-muted-foreground text-sm">{ts('lists.createdUpdated', { created: formatDate(l.created_at), updated: formatDate(l.updated_at) })}</p>
             <div className="flex flex-wrap items-center gap-3">
-              {manage ? <Link to={`/admin/lists/${id}/edit`}>{t('globals.buttons.edit')}</Link> : null}
+              {manage ? <Button type="button" variant="link" onClick={() => setEditing(true)}>{t('globals.buttons.edit')}</Button> : null}
               {canSubs ? <Link to={subsLink('')}>{t('globals.terms.subscribers')}</Link> : null}
               <Link to={`/admin/lists/analytics${qs({ id, from: dayISO(Date.now() - 90 * 86400e3) })}`}>{t('globals.terms.analytics')}</Link>
               {can('subscribers:import') ? <Link to={`/admin/subscribers/import?list_id=${id}`}>{t('globals.terms.import')}</Link> : null}

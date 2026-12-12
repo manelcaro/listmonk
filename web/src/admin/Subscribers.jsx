@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, asRows, download, qs } from '../api.js';
 import { t, tc, ts } from '../i18n.js';
-import { Loading, Notice, PageHead, Pager, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast , Button } from '../ui.jsx';
+import { Loading, Modal, Notice, PageHead, Pager, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast , Button } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import { LISTS_PATH, ManageListsModal, SortHeader, StatusTag, parseLists } from './subscribers/common.jsx';
+import { DetailsForm } from './subscribers/SubscriberPage.jsx';
 
 export { Subscriber } from './subscribers/SubscriberPage.jsx';
 
@@ -46,6 +47,7 @@ export function Subscribers() {
   useEffect(() => setSearch(filters.search), [filters.search]);
   useEffect(() => setQuery(filters.query), [filters.query]);
 
+  const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState(new Set());
   const [allMatching, setAllMatching] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
@@ -226,7 +228,7 @@ export function Subscribers() {
       <PageHead title={`${t('globals.terms.subscribers')}${state.data ? ` (${total})` : ''}`}>
         {canImport ? <Link to={`/admin/subscribers/import${currentList ? `?list_id=${currentList}` : ''}`}>{t('globals.terms.import')}</Link> : null}
         <Button type="button" disabled={busy || !total} onClick={onExport} variant="outline">{t('globals.buttons.exportCsv')}</Button>
-        {canManage ? <Button type="button" variant="default" onClick={() => navigate('/admin/subscribers/new')}>{t('subscribers.newSubscriber')}</Button> : null}
+        {canManage ? <Button type="button" variant="default" onClick={() => setCreating(true)}>{t('subscribers.newSubscriber')}</Button> : null}
       </PageHead>
 
       <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={onSearch}>
@@ -311,6 +313,21 @@ export function Subscribers() {
           />
           <Pager page={filters.page} perPage={state.data.per_page || filters.per_page} total={total} onPage={(p) => setFilter({ page: p })} />
         </>
+      ) : null}
+
+      {creating ? (
+        <Modal wide title={t('subscribers.newSubscriber')} onClose={() => setCreating(false)}>
+          <DetailsForm
+            isNew
+            allLists={allLists}
+            canSave={canManage}
+            onSaved={(data) => {
+              toast(ts('globals.messages.created', { name: data.email }));
+              setCreating(false);
+              state.reload();
+            }}
+          />
+        </Modal>
       ) : null}
 
       {manageOpen ? (

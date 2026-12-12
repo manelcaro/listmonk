@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, asRows, qs } from '../api.js';
 import {
-  Check, Field, Loading, Notice, PageHead, Table, confirmAction, formatDate, useAction, useLoad, useToast, Button } from '../ui.jsx';
+  Check, Field, Loading, Modal, Notice, PageHead, Table, confirmAction, formatDate, useAction, useLoad, useToast, Button } from '../ui.jsx';
 import { t, ts, tc } from '../i18n.js';
 import { useSession } from './session.jsx';
 
@@ -25,9 +25,9 @@ function RolesList({ kind }) {
   const k = KINDS[kind];
   const { can, config } = useSession();
   const canManage = can('roles:manage');
-  const navigate = useNavigate();
   const toast = useToast();
   const [query, setQuery] = useState('');
+  const [editor, setEditor] = useState(null);
   const [search, setSearch] = useState('');
   const state = useLoad(`${k.api}${qs({ query: search })}`);
   const act = useAction();
@@ -63,7 +63,7 @@ function RolesList({ kind }) {
       key: 'name',
       label: tc('globals.terms.role', 1),
       render: (r) => (
-        <Link to={`${k.base}/${r.id}`} style={isSuperAdminRole(r.id, config) ? { fontWeight: 700 } : undefined}>{r.name}</Link>
+        <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" style={isSuperAdminRole(r.id, config) ? { fontWeight: 700 } : undefined} onClick={() => setEditor(r.id)}>{r.name}</Button>
       ),
     },
     {
@@ -82,7 +82,7 @@ function RolesList({ kind }) {
       className: 'text-right whitespace-nowrap',
       render: (r) => (
         <>
-          <Link to={`${k.base}/${r.id}`}>{t('globals.buttons.edit')}</Link>
+          <Button type="button" variant="link" onClick={() => setEditor(r.id)}>{t('globals.buttons.edit')}</Button>
           <Button type="button" disabled={act.busy} variant="outline" size="sm" onClick={() => clone(r)}>{t('globals.buttons.clone')}</Button>
           {!isSuperAdminRole(r.id, config) ? (
             <Button type="button" disabled={act.busy} variant="destructive" size="sm" onClick={() => remove(r)}>{t('globals.buttons.delete')}</Button>
@@ -96,7 +96,7 @@ function RolesList({ kind }) {
   return (
     <>
       <PageHead title={`${t(k.title)} (${rows.length})`}>
-        {canManage ? <Button type="button" variant="default" onClick={() => navigate(`${k.base}/new`)}>{t('globals.buttons.new')}</Button> : null}
+        {canManage ? <Button type="button" variant="default" onClick={() => setEditor('new')}>{t('globals.buttons.new')}</Button> : null}
       </PageHead>
       <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); setSearch(query.trim()); }}>
         <input type="search" placeholder={t('globals.buttons.search')} aria-label={t('globals.buttons.search')} value={query} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setQuery(e.target.value)} />
@@ -106,6 +106,21 @@ function RolesList({ kind }) {
       </form>
       <Loading state={state} />
       {state.data ? <Table rows={rows} columns={columns} empty={t('globals.messages.emptyState')} /> : null}
+      {editor != null ? (
+        <Modal
+          wide
+          title={editor === 'new'
+            ? t(kind === 'list' ? 'users.newListRole' : 'users.newUserRole')
+            : t('globals.buttons.edit')}
+          onClose={() => setEditor(null)}
+        >
+          {kind === 'list' ? (
+            <ListRole embedded roleId={editor === 'new' ? null : editor} onSaved={() => { setEditor(null); state.reload(); }} />
+          ) : (
+            <UserRole embedded roleId={editor === 'new' ? null : editor} onSaved={() => { setEditor(null); state.reload(); }} />
+          )}
+        </Modal>
+      ) : null}
     </>
   );
 }
@@ -147,8 +162,9 @@ function FormFooter({ isNew, id, disabled, busy }) {
   );
 }
 
-export function UserRole() {
-  const { id } = useParams();
+export function UserRole({ embedded = false, roleId = null, onSaved } = {}) {
+  const { id: routeId } = useParams();
+  const id = embedded ? roleId : routeId;
   const isNew = !id;
   const navigate = useNavigate();
   const toast = useToast();
@@ -183,15 +199,18 @@ export function UserRole() {
     if (out === undefined) return;
     toast(ts(isNew ? 'globals.messages.created' : 'globals.messages.updated', { name: out.name || body.name }));
     reloadSession();
-    if (isNew) navigate(KINDS.user.base);
+    if (onSaved) onSaved();
+    else if (isNew) navigate(KINDS.user.base);
     else all.reload();
   }
 
   return (
     <>
-      <PageHead title={isNew ? t('users.newUserRole') : (role?.name || tc('users.userRole', 1))}>
-        <Link to={KINDS.user.base}>{t('roles.backToUserRoles')}</Link>
-      </PageHead>
+      {embedded ? null : (
+        <PageHead title={isNew ? t('users.newUserRole') : (role?.name || tc('users.userRole', 1))}>
+          <Link to={KINDS.user.base}>{t('roles.backToUserRoles')}</Link>
+        </PageHead>
+      )}
       {!isNew ? <Loading state={all} /> : null}
       {notFound ? <Notice error={ts('globals.messages.notFound', { name: tc('globals.terms.role', 1) })} /> : null}
       {isSuperAdminRole(id, config) ? <Notice>{t('roles.superAdminLocked')}</Notice> : null}
@@ -249,8 +268,9 @@ export function UserRole() {
   );
 }
 
-export function ListRole() {
-  const { id } = useParams();
+export function ListRole({ embedded = false, roleId = null, onSaved } = {}) {
+  const { id: routeId } = useParams();
+  const id = embedded ? roleId : routeId;
   const isNew = !id;
   const navigate = useNavigate();
   const toast = useToast();
@@ -297,15 +317,18 @@ export function ListRole() {
     if (out === undefined) return;
     toast(ts(isNew ? 'globals.messages.created' : 'globals.messages.updated', { name: out.name || body.name }));
     reloadSession();
-    if (isNew) navigate(KINDS.list.base);
+    if (onSaved) onSaved();
+    else if (isNew) navigate(KINDS.list.base);
     else all.reload();
   }
 
   return (
     <>
-      <PageHead title={isNew ? t('users.newListRole') : (role?.name || tc('users.listRole', 1))}>
-        <Link to={KINDS.list.base}>{t('roles.backToListRoles')}</Link>
-      </PageHead>
+      {embedded ? null : (
+        <PageHead title={isNew ? t('users.newListRole') : (role?.name || tc('users.listRole', 1))}>
+          <Link to={KINDS.list.base}>{t('roles.backToListRoles')}</Link>
+        </PageHead>
+      )}
       {!isNew ? <Loading state={all} /> : null}
       {notFound ? <Notice error={ts('globals.messages.notFound', { name: tc('globals.terms.role', 1) })} /> : null}
       {listsState.error ? <Notice error={`${t('globals.terms.lists')}: ${listsState.error}`} /> : null}
