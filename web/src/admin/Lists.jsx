@@ -314,6 +314,10 @@ export function Lists() {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mb-4 flex shrink-0 flex-wrap items-center gap-3">
         <h1 className="m-0 text-2xl font-semibold">{title}</h1>
+        {query ? <Button type="button" className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm" variant="outline" onClick={() => update({ query: '' })} title={t('globals.buttons.removeFilter')}>{ts('lists.searchChip', { query })} ×</Button> : null}
+        {chips.map((c) => (
+          <Button key={c.key} type="button" className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm" variant="outline" onClick={() => update({ [c.key]: '' })} title={t('globals.buttons.removeFilter')}>{c.label} ×</Button>
+        ))}
         <span className="flex-1" />
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); update({ query: search.trim() }); }}>
           <input type="search" placeholder={t('globals.buttons.search')} value={search} className="h-9 w-56 rounded-md border border-input bg-background px-3 text-sm" onChange={(e) => setSearch(e.target.value)} aria-label={t('lists.searchLists')} />
@@ -321,15 +325,6 @@ export function Lists() {
           {can('lists:manage_all') ? <Button type="button" variant="default" onClick={() => setListForm('new')}><Plus className="size-4" />{t('globals.buttons.new')}</Button> : null}
         </form>
       </div>
-
-      {chips.length || query ? (
-        <div className="mb-2 flex flex-wrap gap-2">
-          {query ? <Button type="button" className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm" variant="outline" onClick={() => update({ query: '' })} title={t('globals.buttons.removeFilter')}>{ts('lists.searchChip', { query })} ×</Button> : null}
-          {chips.map((c) => (
-            <Button key={c.key} type="button" className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm" variant="outline" onClick={() => update({ [c.key]: '' })} title={t('globals.buttons.removeFilter')}>{c.label} ×</Button>
-          ))}
-        </div>
-      ) : null}
 
       <Notice error={action.error} />
 
