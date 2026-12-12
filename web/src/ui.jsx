@@ -183,9 +183,9 @@ export function Tabs({ tabs, active, onChange }) {
   );
 }
 
-export function Field({ label, help, children }) {
+export function Field({ label, help, children, className = '' }) {
   return (
-    <div className="my-3 flex flex-col gap-1.5">
+    <div className={`my-3 flex min-w-0 flex-col gap-1.5 ${className}`}>
       {label ? <Label>{label}</Label> : null}
       {children}
       {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}

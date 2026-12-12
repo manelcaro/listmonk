@@ -5,8 +5,9 @@ import { ChartColumn, Eye, MoreHorizontal, Pencil, Plus, Search, Send, Trash2, U
 import { api, asRows, qs } from '../api.js';
 import { locale, t, tc, ts } from '../i18n.js';
 import {
-  Check, Field, Loading, Notice, PageHead, Pager, Table, Tabs, Tag, confirmAction, formatDate,
+  Field, Loading, Notice, PageHead, Pager, Table, Tabs, Tag, confirmAction, formatDate,
   useAction, useLoad, useToast, Button } from '../ui.jsx';
+import { Switch } from '@/components/ui/switch';
 import { useSession } from './session.jsx';
 import {
   COLORS, LineChart, dayISO, groupPoints, isoDaysAgo, nowISO, num,
@@ -441,40 +442,47 @@ export function ListEdit() {
       {!isNew ? <ListTabs id={id} active="edit" /> : null}
       {!isNew ? <Loading state={state} /> : null}
       {form ? (
-        <form className="rounded-md border border-border bg-card p-4" onSubmit={submit} style={{ maxWidth: '720px' }}>
-          {!canSave ? <Notice>{t('lists.noPermissionSave')}</Notice> : null}
-          <Field label={t('globals.fields.name')}>
-            <input value={form.name} onChange={set('name')} maxLength={200} required autoFocus  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
-          </Field>
-          <Field label={t('globals.fields.type')} help={t('lists.typeHelp')}>
-            <select value={form.type} onChange={set('type')} required className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
-              <option value="private">{t('globals.terms.private')}</option>
-              <option value="public">{t('globals.terms.public')}</option>
-            </select>
-          </Field>
-          <Field label={t('lists.optin')} help={t('lists.optinHelp')}>
-            <select value={form.optin} onChange={set('optin')} required className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
-              <option value="single">{t('lists.optins.single')}</option>
-              <option value="double">{t('lists.optins.double')}</option>
-            </select>
-          </Field>
-          <Field label={t('globals.terms.tags')} help={t('lists.tagsHelp')}>
-            <input value={form.tags} onChange={set('tags')} placeholder={t('lists.tagsPlaceholder')}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
-          </Field>
-          <Field label={t('globals.fields.description')}>
-            <textarea value={form.description} onChange={set('description')} maxLength={2000}  className="min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm"/>
-          </Field>
-          <Check
-            label={t('globals.terms.archived')}
-            checked={form.status === 'archived'}
-            onChange={(v) => setForm((f) => ({ ...f, status: v ? 'archived' : 'active' }))}
-          />
-          <p className="text-muted-foreground text-sm" style={{ marginTop: 0 }}>
-            {t('lists.archivedHelp')}
-          </p>
+        <form className="mx-auto flex w-full max-w-3xl flex-col gap-4" onSubmit={submit}>
+          <div className="rounded-[8px] border border-border bg-card p-4">
+            {!canSave ? <Notice>{t('lists.noPermissionSave')}</Notice> : null}
+            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2 xl:grid-cols-3">
+              <Field className="sm:col-span-2 xl:col-span-3" label={t('globals.fields.name')}>
+                <input value={form.name} onChange={set('name')} maxLength={200} required autoFocus className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm" />
+              </Field>
+              <Field label={t('globals.fields.type')} help={t('lists.typeHelp')}>
+                <select value={form.type} onChange={set('type')} required className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm">
+                  <option value="private">{t('globals.terms.private')}</option>
+                  <option value="public">{t('globals.terms.public')}</option>
+                </select>
+              </Field>
+              <Field label={t('lists.optin')} help={t('lists.optinHelp')}>
+                <select value={form.optin} onChange={set('optin')} required className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm">
+                  <option value="single">{t('lists.optins.single')}</option>
+                  <option value="double">{t('lists.optins.double')}</option>
+                </select>
+              </Field>
+              <Field label={t('globals.terms.tags')} help={t('lists.tagsHelp')}>
+                <input value={form.tags} onChange={set('tags')} placeholder={t('lists.tagsPlaceholder')} className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm" />
+              </Field>
+              <Field className="sm:col-span-2 xl:col-span-3" label={t('globals.fields.description')}>
+                <textarea value={form.description} onChange={set('description')} maxLength={2000} className="box-border min-h-24 w-full max-w-full resize-y rounded-md border border-input bg-background p-2 text-sm" />
+              </Field>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium">{t('globals.terms.archived')}</p>
+                <p className="text-sm text-muted-foreground">{t('lists.archivedHelp')}</p>
+              </div>
+              <Switch
+                checked={form.status === 'archived'}
+                onCheckedChange={(value) => setForm((f) => ({ ...f, status: value ? 'archived' : 'active' }))}
+                aria-label={t('globals.terms.archived')}
+              />
+            </div>
+          </div>
           <Notice error={action.error} />
           {canSave ? (
-            <div className="flex flex-wrap items-center gap-3 justify-end">
+            <div className="flex justify-end">
               <Button type="submit" disabled={action.busy} variant="default">{action.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button>
             </div>
           ) : null}
