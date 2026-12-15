@@ -1,7 +1,12 @@
 import { Button } from '../../ui.jsx';
+import DOMPurify from 'dompurify';
 import { useEffect, useRef, useState } from 'react';
 import { t, ts } from '../../i18n.js';
 import { beautifyHTML } from './convert.jsx';
+
+function cleanHtml(html) {
+  return DOMPurify.sanitize(html || '');
+}
 
 // The labels are functions so that they resolve when the toolbar renders.
 const BLOCKS = [
@@ -22,13 +27,16 @@ export default function RichTextEditor({ value, onChange, onRequestImage, disabl
 
   useEffect(() => {
     if (!source && ref.current && value !== last.current) {
-      ref.current.innerHTML = value || '';
-      last.current = value;
+      const html = cleanHtml(value);
+      ref.current.innerHTML = html;
+      last.current = html;
     }
   }, [value, source]);
 
   function emit() {
-    const html = ref.current.innerHTML;
+    const raw = ref.current.innerHTML;
+    const html = cleanHtml(raw);
+    if (html !== raw) ref.current.innerHTML = html;
     last.current = html;
     onChange(html);
   }
@@ -66,7 +74,7 @@ export default function RichTextEditor({ value, onChange, onRequestImage, disabl
   }
 
   function toggleSource() {
-    if (!source) onChange(beautifyHTML(ref.current.innerHTML));
+    if (!source) onChange(cleanHtml(beautifyHTML(ref.current.innerHTML)));
     setSource((s) => !s);
   }
 
@@ -118,7 +126,7 @@ export default function RichTextEditor({ value, onChange, onRequestImage, disabl
         onMouseUp={saveRange}
       />
       {source ? (
-        <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" value={value || ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} spellCheck={false} />
+        <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" value={value || ''} onChange={(e) => onChange(cleanHtml(e.target.value))} disabled={disabled} spellCheck={false} />
       ) : null}
     </div>
   );
