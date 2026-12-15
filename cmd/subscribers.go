@@ -827,14 +827,19 @@ func (a *App) exportSubscriberData(id int, subUUID string, exportables map[strin
 // the user doesn't have read access to. This appears on the subscriber
 // details UI and prevents users without access to certain lists from seeing their names.
 func maskRestrictedSubLists(user auth.User, sub *models.Subscriber) {
+	sub.Lists = maskRestrictedListJSON(user, sub.Lists)
+}
+
+// maskRestrictedListJSON replaces list names with "*Unknown" in a lists JSON
+// value when the user cannot get or manage those lists.
+func maskRestrictedListJSON(user auth.User, raw []byte) []byte {
 	if user.HasPerm(auth.PermListManageAll) || user.HasPerm(auth.PermListGetAll) {
-		return
+		return raw
 	}
 
-	// Hacky JSON manipulation (for now).
 	var lists []map[string]interface{}
-	if err := json.Unmarshal(sub.Lists, &lists); err != nil || len(lists) == 0 {
-		return
+	if err := json.Unmarshal(raw, &lists); err != nil || len(lists) == 0 {
+		return raw
 	}
 
 	for i, l := range lists {
@@ -848,8 +853,10 @@ func maskRestrictedSubLists(user auth.User, sub *models.Subscriber) {
 	}
 
 	if b, err := json.Marshal(lists); err == nil {
-		sub.Lists = b
+		return b
 	}
+
+	return raw
 }
 
 // hasSubPerm checks whether the current user has permission to access the given list

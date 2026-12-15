@@ -87,12 +87,12 @@ func (a *App) GetCampaigns(c *echo.Context) error {
 		return err
 	}
 
-	// Remove the body from the response if requested.
-	if noBody {
-		for i := range res {
+	for i := range res {
+		if noBody {
 			res[i].Body = ""
 			res[i].BodySource.Valid = false
 		}
+		res[i].Lists = maskRestrictedListJSON(user, res[i].Lists)
 	}
 
 	// Paginate the response.
@@ -128,6 +128,7 @@ func (a *App) GetCampaign(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
+	out.Lists = maskRestrictedListJSON(auth.GetUser(c), out.Lists)
 
 	// Blank out the body if requested.
 	noBody, _ := strconv.ParseBool(c.QueryParam("no_body"))
