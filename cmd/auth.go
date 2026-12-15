@@ -322,12 +322,37 @@ func (a *App) setLoginNonce(c *echo.Context) (string, error) {
 	return nonce, nil
 }
 
-// GetLoginInfo returns what the login page needs: whether the first user must be
-// created, the OIDC provider, and a fresh nonce that is also set as a cookie.
-func (a *App) GetLoginInfo(c *echo.Context) error {
+// syncNeedsUserSetup checks the database when this process still thinks the
+// first user has to be created. Another instance may already have created it.
+func (a *App) syncNeedsUserSetup() (bool, error) {
 	a.Lock()
 	needsUserSetup := a.needsUserSetup
 	a.Unlock()
+	if !needsUserSetup {
+		return false, nil
+	}
+
+	users, err := a.core.GetUsers(auth.UserTypeUser, "", 0, 0, "", "")
+	if err != nil {
+		return false, err
+	}
+	if len(users) > 0 {
+		a.Lock()
+		a.needsUserSetup = false
+		a.Unlock()
+		return false, nil
+	}
+
+	return true, nil
+}
+
+// GetLoginInfo returns what the login page needs: whether the first user must be
+// created, the OIDC provider, and a fresh nonce that is also set as a cookie.
+func (a *App) GetLoginInfo(c *echo.Context) error {
+	needsUserSetup, err := a.syncNeedsUserSetup()
+	if err != nil {
+		return err
+	}
 
 	name, logo := a.oidcProviderInfo()
 	nonce, err := a.setLoginNonce(c)
@@ -351,18 +376,20 @@ func (a *App) GetLoginInfo(c *echo.Context) error {
 
 // GetLoginSetup reports whether the first user still has to be created.
 func (a *App) GetLoginSetup(c *echo.Context) error {
-	a.Lock()
-	needsUserSetup := a.needsUserSetup
-	a.Unlock()
+	needsUserSetup, err := a.syncNeedsUserSetup()
+	if err != nil {
+		return err
+	}
 
 	return c.JSON(http.StatusOK, okResp{map[string]bool{"needs_setup": needsUserSetup}})
 }
 
 // LoginSetupJSON creates the first super admin user and logs it in.
 func (a *App) LoginSetupJSON(c *echo.Context) error {
-	a.Lock()
-	needsUserSetup := a.needsUserSetup
-	a.Unlock()
+	needsUserSetup, err := a.syncNeedsUserSetup()
+	if err != nil {
+		return err
+	}
 	if !needsUserSetup {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
 	}
