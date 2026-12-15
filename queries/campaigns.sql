@@ -315,7 +315,7 @@ SELECT listmonk.lm_campaign_views.campaign_id,
     ORDER BY listmonk.lm_campaign_views.id ASC LIMIT $2 OFFSET $3;
 
 -- name: export-campaign-link-clicks
-SELECT listmonk.lm_link_clicks.campaign_id,
+SELECT COALESCE(listmonk.lm_link_clicks.campaign_id, 0) AS campaign_id,
        COALESCE(listmonk.lm_campaigns.uuid::TEXT, '') AS campaign_uuid,
        COALESCE(listmonk.lm_campaigns.name, '') AS campaign_name,
        COALESCE(listmonk.lm_link_clicks.subscriber_id, 0) AS subscriber_id,
