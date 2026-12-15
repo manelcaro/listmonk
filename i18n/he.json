@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "מקביליות",
     "globals.fields.content": "תוכן",
     "globals.fields.createdAt": "נוצר",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "כותרות מותאמות אישית",
     "globals.fields.data": "נתונים",
     "globals.fields.dateAndTime": "תאריך ושעה",

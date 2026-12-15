@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "التزامن",
     "globals.fields.content": "المحتوى",
     "globals.fields.createdAt": "تاريخ الإنشاء",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "ترويسات مخصصة",
     "globals.fields.data": "البيانات",
     "globals.fields.dateAndTime": "التاريخ والوقت",

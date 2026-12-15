@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Cydamseru",
     "globals.fields.content": "Cynnwys",
     "globals.fields.createdAt": "Wedi creu",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Penynnau personol",
     "globals.fields.data": "Data",
     "globals.fields.dateAndTime": "Dyddiad ac amser",

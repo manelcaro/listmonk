@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Параллелизм",
     "globals.fields.content": "Содержимое",
     "globals.fields.createdAt": "Создано",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Пользовательские заголовки",
     "globals.fields.data": "Данные",
     "globals.fields.dateAndTime": "Дата и время",

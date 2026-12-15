@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "समवर्तीता",
     "globals.fields.content": "सामग्री",
     "globals.fields.createdAt": "बनाया गया",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "कस्टम हेडर",
     "globals.fields.data": "डेटा",
     "globals.fields.dateAndTime": "तिथि और समय",

@@ -197,6 +197,7 @@
     "globals.fields.concurrency": "Паралельнасць",
     "globals.fields.content": "Змест",
     "globals.fields.createdAt": "Створана",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Уласныя загалоўкі",
     "globals.fields.data": "Даныя",
     "globals.fields.dateAndTime": "Дата і час",

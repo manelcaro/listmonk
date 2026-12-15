@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Nombre de threads",
     "globals.fields.content": "Contenu",
     "globals.fields.createdAt": "Créé·e le",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "En-têtes personnalisées",
     "globals.fields.data": "Données",
     "globals.fields.dateAndTime": "Date et heure",

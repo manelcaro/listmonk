@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Konkurensi",
     "globals.fields.content": "Konten",
     "globals.fields.createdAt": "Dibuat",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Header kustom",
     "globals.fields.data": "Data",
     "globals.fields.dateAndTime": "Tanggal dan waktu",

@@ -4,16 +4,18 @@ import {
   Field, Notice, Tag, useAction, useToast, Button } from '../ui.jsx';
 import { t, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
+import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 
 function EmailDialog({ onClose }) {
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [sent, setSent] = useState(false);
   const act = useAction();
 
   async function onSubmit(e) {
     e.preventDefault();
-    const out = await act.run(() => api('/api/profile/email', { method: 'POST', body: { email: email.trim() } }));
+    const out = await act.run(() => api('/api/profile/email', { method: 'POST', body: { email: email.trim(), password } }));
     if (out !== undefined) setSent(true);
   }
 
@@ -28,7 +30,10 @@ function EmailDialog({ onClose }) {
       ) : (
         <form onSubmit={onSubmit}>
           <Field label={t('users.newEmail')} help={t('users.newEmailHelp')}>
-            <input type="email" required maxLength={200} autoComplete="email" value={email} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setEmail(e.target.value)} />
+            <Input type="email" required maxLength={200} autoComplete="email" value={email} className="h-9" onChange={(e) => setEmail(e.target.value)} />
+          </Field>
+          <Field label={t('globals.fields.password')}>
+            <Input type="password" required minLength={8} autoComplete="current-password" value={password} className="h-9" onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <Notice error={act.error} />
           <div className="flex flex-wrap items-center gap-3 justify-end">
@@ -46,6 +51,7 @@ function TwoFactor({ profile, onChanged }) {
   const act = useAction();
   const [setup, setSetup] = useState(null);
   const [code, setCode] = useState('');
+  const [enablePassword, setEnablePassword] = useState('');
   const [disabling, setDisabling] = useState(false);
   const [arming, setArming] = useState(false);
   const [password, setPassword] = useState('');
@@ -82,6 +88,7 @@ function TwoFactor({ profile, onChanged }) {
     setDisabling(false);
     setArming(false);
     setPassword('');
+    setEnablePassword('');
     act.setError('');
   }
 
@@ -91,7 +98,7 @@ function TwoFactor({ profile, onChanged }) {
       act.setError(t('users.totpCodeHelp'));
       return;
     }
-    const out = await act.run(() => api(`/api/users/${profile.id}/twofa`, { method: 'PUT', body: { secret: setup.secret, code } }));
+    const out = await act.run(() => api(`/api/users/${profile.id}/twofa`, { method: 'PUT', body: { secret: setup.secret, code, password: enablePassword } }));
     if (out !== undefined) {
       toast(t('users.twoFAEnabled'));
       cancel();
@@ -146,6 +153,9 @@ function TwoFactor({ profile, onChanged }) {
                 <Button type="button" onClick={copySecret} variant="outline" size="sm">{t('globals.buttons.copy')}</Button>
               </div>
             </Field>
+            <Field label={t('globals.fields.password')}>
+              <Input type="password" required minLength={8} autoComplete="current-password" value={enablePassword} className="h-9" onChange={(e) => setEnablePassword(e.target.value)} />
+            </Field>
             <Field label={t('users.totpCode')} help={t('users.totpCodeHelp')}>
               <input 
                 required
@@ -189,6 +199,7 @@ export function Profile() {
   const save = useAction();
   const [name, setName] = useState(profile?.name || '');
   const [password, setPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [emailOpen, setEmailOpen] = useState(false);
 
@@ -208,10 +219,12 @@ export function Profile() {
         return;
       }
       body.password = password;
+      body.current_password = currentPassword;
     }
     const out = await save.run(() => api('/api/profile', { method: 'PUT', body }));
     if (out === undefined) return;
     setPassword('');
+    setCurrentPassword('');
     setPassword2('');
     toast(password ? t('users.profilePasswordUpdated') : t('users.profileUpdated'));
     reload();
@@ -242,6 +255,9 @@ export function Profile() {
             </Field>
             {profile.password_login ? (
               <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label={t('globals.fields.currentPassword')}>
+                  <Input type="password" minLength={8} maxLength={200} autoComplete="current-password" required={Boolean(password)} value={currentPassword} className="h-9" onChange={(e) => setCurrentPassword(e.target.value)} />
+                </Field>
                 <Field label={t('globals.fields.newPassword')} help={t('users.passwordMinKeep')}>
                   <input type="password" minLength={8} maxLength={200} autoComplete="new-password" value={password} className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setPassword(e.target.value)} />
                 </Field>

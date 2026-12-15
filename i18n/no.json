@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Samtidighet",
     "globals.fields.content": "Innhold",
     "globals.fields.createdAt": "Opprettet",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Egendefinerte e-postoverskrifter",
     "globals.fields.data": "Data",
     "globals.fields.dateAndTime": "Dato og tid",

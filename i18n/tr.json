@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Çoklu bağlantı",
     "globals.fields.content": "İçerik",
     "globals.fields.createdAt": "Yaratılma",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Özel başlık bilgisi",
     "globals.fields.data": "Veri",
     "globals.fields.dateAndTime": "Tarih ve saat",

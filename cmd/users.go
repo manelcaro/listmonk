@@ -24,9 +24,10 @@ var (
 
 // emailChange binds a verification link to an account and its current e-mail.
 type emailChange struct {
-	UserID   int
-	OldEmail string
-	Email    string
+	UserID    int
+	OldEmail  string
+	Email     string
+	SessionID string
 }
 
 // GetUser retrieves a single user by ID.
@@ -146,8 +147,12 @@ func (a *App) UpdateUser(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "username"))
 	}
 
-	// Get the user ID.
+	// Get the user ID and the record that is about to change.
 	id := getID(c)
+	prev, err := a.core.GetUser(id, "", "")
+	if err != nil {
+		return err
+	}
 	if u.Type != auth.UserTypeAPI {
 		if !utils.ValidateEmail(email) {
 			return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "email"))
@@ -161,15 +166,9 @@ func (a *App) UpdateUser(c *echo.Context) error {
 					return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "password"))
 				}
 			} else {
-				// Get the user from the DB.
-				user, err := a.core.GetUser(id, "", "")
-				if err != nil {
-					return err
-				}
-
 				// If password login is enabled, but there's no password in the DB and there's no incoming
 				// password, throw an error.
-				if !user.HasPassword {
+				if !prev.HasPassword {
 					return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "password"))
 				}
 			}
@@ -192,10 +191,11 @@ func (a *App) UpdateUser(c *echo.Context) error {
 	// Blank out the password hash in the response.
 	user.Password = null.String{}
 
-	// If password was changed by admin, destroy all sessions for the given user.
-	if u.Password.String != "" {
+	// A password change, a disabled account, or turning off password login
+	// must end the existing sessions.
+	if u.Password.String != "" || user.Status != auth.UserStatusEnabled || (prev.PasswordLogin && !user.PasswordLogin) {
 		if err := a.core.DeleteUserSessions(id, ""); err != nil {
-			a.log.Printf("error destroying sessions on admin password change for user_id=%d: %v", id, err)
+			a.log.Printf("error destroying sessions on admin user update for user_id=%d: %v", id, err)
 		}
 	}
 
@@ -261,16 +261,24 @@ func (a *App) UpdateUserProfile(c *echo.Context) error {
 	user := auth.GetUser(c)
 
 	// Incoming params.
-	u := auth.User{}
-	if err := c.Bind(&u); err != nil {
+	var req struct {
+		auth.User
+		CurrentPassword string `json:"current_password"`
+	}
+	if err := c.Bind(&req); err != nil {
 		return err
 	}
+	u := req.User
 	u.PasswordLogin = user.PasswordLogin
 	u.Name = strings.TrimSpace(u.Name)
 
 	if u.PasswordLogin && u.Password.String != "" {
 		if !strHasLen(u.Password.String, 8, stdInputMaxLen) {
 			return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "password"))
+		}
+
+		if _, err := a.core.LoginUser(user.Username, req.CurrentPassword); err != nil {
+			return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("globals.messages.invalidPassword"))
 		}
 	}
 
@@ -302,7 +310,8 @@ func (a *App) RequestEmailChange(c *echo.Context) error {
 
 	// Validate e-mail.
 	var req struct {
-		Email string `json:"email"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
 	}
 	if err := c.Bind(&req); err != nil {
 		return err
@@ -310,6 +319,10 @@ func (a *App) RequestEmailChange(c *echo.Context) error {
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
 	if !utils.ValidateEmail(req.Email) || strings.EqualFold(req.Email, user.Email.String) {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "email"))
+	}
+
+	if _, err := a.core.LoginUser(user.Username, req.Password); err != nil {
+		return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("globals.messages.invalidPassword"))
 	}
 
 	// Reject addresses already assigned to another account before sending mail.
@@ -333,7 +346,7 @@ func (a *App) RequestEmailChange(c *echo.Context) error {
 
 	// Set the token.
 	key := "email-change:" + token
-	tmptokens.Set(key, 30*time.Minute, emailChange{UserID: user.ID, OldEmail: user.Email.String, Email: req.Email})
+	tmptokens.Set(key, 30*time.Minute, emailChange{UserID: user.ID, OldEmail: user.Email.String, Email: req.Email, SessionID: auth.GetSessionID(c)})
 
 	// Send the verification e-mail.
 	data := struct {
@@ -384,6 +397,10 @@ func (a *App) VerifyEmailJSON(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.invalidRequest"))
 	}
 
+	if err := a.core.DeleteUserSessions(change.UserID, change.SessionID); err != nil {
+		a.log.Printf("error destroying sessions after e-mail change for user_id=%d: %v", change.UserID, err)
+	}
+
 	return c.JSON(http.StatusOK, okResp{map[string]string{"message": a.i18n.T("users.emailChanged")}})
 }
 
@@ -393,8 +410,9 @@ func (a *App) EnableTOTP(c *echo.Context) error {
 
 	// Incoming request.
 	var req struct {
-		Secret string `json:"secret"`
-		Code   string `json:"code"`
+		Secret   string `json:"secret"`
+		Code     string `json:"code"`
+		Password string `json:"password"`
 	}
 	if err := c.Bind(&req); err != nil {
 		return err
@@ -418,6 +436,10 @@ func (a *App) EnableTOTP(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("users.twoFAAlreadyEnabled"))
 	}
 
+	if _, err := a.core.LoginUser(u.Username, req.Password); err != nil {
+		return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("globals.messages.invalidPassword"))
+	}
+
 	// Verify the TOTP code.
 	valid := totp.Validate(code, secret)
 	if !valid {
@@ -427,6 +449,10 @@ func (a *App) EnableTOTP(c *echo.Context) error {
 	// Enable TOTP in the DB.
 	if err := a.core.SetTwoFA(u.ID, models.TwofaTypeTOTP, secret); err != nil {
 		return err
+	}
+
+	if err := a.core.DeleteUserSessions(u.ID, auth.GetSessionID(c)); err != nil {
+		a.log.Printf("error destroying sessions after enabling TOTP for user_id=%d: %v", u.ID, err)
 	}
 
 	return c.JSON(http.StatusOK, okResp{true})
@@ -463,6 +489,10 @@ func (a *App) DisableTOTP(c *echo.Context) error {
 	// Disable TOTP in the DB.
 	if err := a.core.SetTwoFA(u.ID, models.TwofaTypeNone, ""); err != nil {
 		return err
+	}
+
+	if err := a.core.DeleteUserSessions(u.ID, auth.GetSessionID(c)); err != nil {
+		a.log.Printf("error destroying sessions after disabling TOTP for user_id=%d: %v", u.ID, err)
 	}
 
 	return c.JSON(http.StatusOK, okResp{true})

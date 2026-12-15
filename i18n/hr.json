@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Istodobnost",
     "globals.fields.content": "Sadržaj",
     "globals.fields.createdAt": "Izrađeno",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Prilagođena zaglavlja",
     "globals.fields.data": "Podaci",
     "globals.fields.dateAndTime": "Datum i vrijeme",

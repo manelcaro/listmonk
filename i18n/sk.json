@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Súbežnosť",
     "globals.fields.content": "Obsah",
     "globals.fields.createdAt": "Vytvorené",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Vlastné hlavičky",
     "globals.fields.data": "Údaje",
     "globals.fields.dateAndTime": "Dátum a čas",

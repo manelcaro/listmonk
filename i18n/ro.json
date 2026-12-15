@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Concurență",
     "globals.fields.content": "Conținut",
     "globals.fields.createdAt": "Creat",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Anteturi particularizate",
     "globals.fields.data": "Date",
     "globals.fields.dateAndTime": "Data și ora",

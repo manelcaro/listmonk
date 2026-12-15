@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Egyidejűség",
     "globals.fields.content": "Tartalom",
     "globals.fields.createdAt": "Létrehozva",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Egyéni fejlécek",
     "globals.fields.data": "Adatok",
     "globals.fields.dateAndTime": "Dátum és idő",

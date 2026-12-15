@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Monisuoritus",
     "globals.fields.content": "Sisältö",
     "globals.fields.createdAt": "Luotu",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Mukautetut otsakkeet",
     "globals.fields.data": "Tiedot",
     "globals.fields.dateAndTime": "Päiväys ja aika",

@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "동시성",
     "globals.fields.content": "콘텐츠",
     "globals.fields.createdAt": "생성일",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "커스텀 헤더",
     "globals.fields.data": "데이터",
     "globals.fields.dateAndTime": "날짜 및 시간",

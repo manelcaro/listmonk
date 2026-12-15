@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Đồng thời",
     "globals.fields.content": "Nội dung",
     "globals.fields.createdAt": "Đã tạo",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Tiêu đề tùy chỉnh",
     "globals.fields.data": "Dữ liệu",
     "globals.fields.dateAndTime": "Ngày và giờ",

@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Gelijktijdig",
     "globals.fields.content": "Inhoud",
     "globals.fields.createdAt": "Aangemaakt",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Aangepaste headers",
     "globals.fields.data": "Gegevens",
     "globals.fields.dateAndTime": "Datum en tijd",

@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Samtempeco",
     "globals.fields.content": "Enhavo",
     "globals.fields.createdAt": "Kreita",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Propraj kaplinioj",
     "globals.fields.data": "Datumoj",
     "globals.fields.dateAndTime": "Dato kaj horo",

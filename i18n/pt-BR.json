@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Concorrência",
     "globals.fields.content": "Conteúdo",
     "globals.fields.createdAt": "Criado",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Cabeçalhos personalizados",
     "globals.fields.data": "Dados",
     "globals.fields.dateAndTime": "Data e hora",

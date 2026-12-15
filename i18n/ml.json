@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "കൺകറൻസി",
     "globals.fields.content": "ഉള്ളടക്കം",
     "globals.fields.createdAt": "നിർമ്മിച്ചത്",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "ഇഷ്ടാനുസൃത തലക്കെട്ടുകൾ",
     "globals.fields.data": "ഡാറ്റ",
     "globals.fields.dateAndTime": "തിയതിയും സമയവും",

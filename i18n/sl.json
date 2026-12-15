@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Sočasnost",
     "globals.fields.content": "Vsebina",
     "globals.fields.createdAt": "Ustvarjeno",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Glave po meri",
     "globals.fields.data": "Podatki",
     "globals.fields.dateAndTime": "Datum in ura",

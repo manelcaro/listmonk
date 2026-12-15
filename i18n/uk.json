@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Конкурентність",
     "globals.fields.content": "Текст",
     "globals.fields.createdAt": "Створено",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Власні заголовки",
     "globals.fields.data": "Дані",
     "globals.fields.dateAndTime": "Дата й час",

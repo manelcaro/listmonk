@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Wielowątkowość",
     "globals.fields.content": "Treść",
     "globals.fields.createdAt": "Utworzone",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Niestandardowe nagłówki",
     "globals.fields.data": "Dane",
     "globals.fields.dateAndTime": "Data i czas",

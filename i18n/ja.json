@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "並行性",
     "globals.fields.content": "コンテンツ",
     "globals.fields.createdAt": "作成済み",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "カスタムヘッダー",
     "globals.fields.data": "データ",
     "globals.fields.dateAndTime": "日時",

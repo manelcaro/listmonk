@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Παραλληλισμός",
     "globals.fields.content": "Περιεχόμενο",
     "globals.fields.createdAt": "Δημιουργήθηκε",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Προσαρμοσμένες επικεφαλίδες",
     "globals.fields.data": "Δεδομένα",
     "globals.fields.dateAndTime": "Ημερομηνία και ώρα",

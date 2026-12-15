@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "并发",
     "globals.fields.content": "内容",
     "globals.fields.createdAt": "已创建",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "自定义标头",
     "globals.fields.data": "数据",
     "globals.fields.dateAndTime": "日期和时间",

@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Konkurrens",
     "globals.fields.content": "Innehåll",
     "globals.fields.createdAt": "Skapad",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Anpassade headers",
     "globals.fields.data": "Data",
     "globals.fields.dateAndTime": "Datum och tid",

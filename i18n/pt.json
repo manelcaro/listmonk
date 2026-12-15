@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Simultaneidade",
     "globals.fields.content": "Conteúdo",
     "globals.fields.createdAt": "Criado a",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Headers customizados",
     "globals.fields.data": "Dados",
     "globals.fields.dateAndTime": "Dia e hora",

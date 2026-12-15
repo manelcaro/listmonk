@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "Едновременност",
     "globals.fields.content": "Съдържание",
     "globals.fields.createdAt": "Създаден",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "Персонализирани хедъри",
     "globals.fields.data": "Данни",
     "globals.fields.dateAndTime": "Дата и час",

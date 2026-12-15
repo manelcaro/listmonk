@@ -346,6 +346,7 @@
     "globals.fields.concurrency": "同步處理數",
     "globals.fields.content": "內容",
     "globals.fields.createdAt": "已建立",
+    "globals.fields.currentPassword": "Current password",
     "globals.fields.customHeaders": "自訂標頭",
     "globals.fields.data": "資料",
     "globals.fields.dateAndTime": "日期和時間",
