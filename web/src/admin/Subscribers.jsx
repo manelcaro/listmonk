@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Activity, Ban, Download, Eye, List, MoreHorizontal, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { Activity, Ban, Download, Eye, List, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { api, asRows, download, qs } from '../api.js';
 import { locale, t, tc, ts } from '../i18n.js';
 import { Loading, Modal, Notice, PageHead, Pager, Table, Tag, confirmAction, useAction, useLoad, useToast , Button } from '../ui.jsx';
@@ -93,6 +93,10 @@ function MenuLink({ to, icon: Icon, children }) {
       {children}
     </Link>
   );
+}
+
+function MenuDivider() {
+  return <div className="my-1 border-t border-border" role="separator" />;
 }
 
 function MenuButton({ icon: Icon, children, danger, ...props }) {
@@ -247,6 +251,8 @@ export function Subscribers() {
     });
   };
 
+  const onDownloadOne = (row) => run(() => download(`/api/subscribers/${row.id}/export`, {}, `subscriber-${row.id}.json`));
+
   const onDeleteOne = (row) => {
     if (!confirmAction(ts('globals.messages.confirmDeleteNamed', { name: row.email }))) return;
     run(async () => {
@@ -331,10 +337,14 @@ export function Subscribers() {
       className: 'w-12 text-right',
       render: (s) => (
         <RowMenu label="Actions">
+          {canManage ? <MenuLink to={`/admin/subscribers/${s.id}/edit`} icon={Pencil}>{t('globals.buttons.edit')}</MenuLink> : null}
+          {canManage ? <MenuDivider /> : null}
           <MenuLink to={`/admin/subscribers/${s.id}`} icon={Eye}>{t('globals.buttons.view')}</MenuLink>
           <MenuLink to={`/admin/subscribers/${s.id}/lists`} icon={List}>{t('globals.terms.lists')}</MenuLink>
           <MenuLink to={`/admin/subscribers/${s.id}/activity`} icon={Activity}>{t('globals.terms.activity')}</MenuLink>
           {canBounces ? <MenuLink to={`/admin/subscribers/${s.id}/bounces`} icon={Activity}>{t('globals.terms.bounces')}</MenuLink> : null}
+          <MenuButton disabled={busy} icon={Download} onClick={() => onDownloadOne(s)}>{t('globals.buttons.downloadData')}</MenuButton>
+          {canManage ? <MenuDivider /> : null}
           {canManage ? <MenuButton danger disabled={busy} icon={Trash2} onClick={() => onDeleteOne(s)}>{t('globals.buttons.delete')}</MenuButton> : null}
         </RowMenu>
       ),

@@ -1,13 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, asRows, download } from '../../api.js';
+import { Eye, List, Pencil, Sun, Undo2 } from 'lucide-react';
+import { api, asRows } from '../../api.js';
 import { t, tc, ts } from '../../i18n.js';
-import { Check, Field, Loading, Notice, PageHead, Table, Tabs, Tag, confirmAction, formatDate, useAction, useLoad, useToast , Button } from '../../ui.jsx';
+import { Check, Field, Loading, Modal, Notice, PageHead, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast , Button } from '../../ui.jsx';
 import { COLORS, LineChart, toPoints } from '../lists/charts.jsx';
+import { copyText } from '../lists/common.jsx';
 import { useSession } from '../session.jsx';
 import { BounceMetaModal, LISTS_PATH, ListPicker, ManageListsModal, StatusTag, parseLists } from './common.jsx';
 
 const ATTRIBS_EXAMPLE = '{"job": "developer", "location": "Mars", "has_rocket": true}';
+
+function initials(value) {
+  const parts = String(value || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return (parts[0][0] + (parts[1]?.[0] || '')).toUpperCase();
+}
 
 export function Subscriber() {
   const { id, tab } = useParams();
@@ -23,7 +31,10 @@ export function Subscriber() {
   const allLists = asRows(listsState.data);
   const sub = state.data;
   const subs = parseLists(sub?.lists);
-  const { busy, error, run } = useAction();
+  useEffect(() => {
+    if (isNew) return;
+    document.title = `${sub?.email || t('globals.terms.subscriber')} - listmonk`;
+  }, [isNew, sub?.email]);
 
   if (isNew) {
     return (
@@ -47,93 +58,94 @@ export function Subscriber() {
   }
 
   const tabs = [
-    { id: 'details', label: t('subscribers.details') },
-    { id: 'lists', label: `${t('globals.terms.lists')} (${subs.length})` },
-    ...(canBounces ? [{ id: 'bounces', label: t('globals.terms.bounces') }] : []),
-    { id: 'activity', label: t('globals.terms.activity') },
+    { id: 'view', label: t('globals.buttons.view'), icon: Eye },
+    { id: 'edit', label: t('globals.buttons.edit'), icon: Pencil },
+    { id: 'lists', label: `${t('globals.terms.lists')} (${subs.length})`, icon: List },
+    ...(canBounces ? [{ id: 'bounces', label: t('globals.terms.bounces'), icon: Undo2 }] : []),
   ];
-  const active = tabs.some((x) => x.id === tab) ? tab : 'details';
+  const requested = { details: 'edit', activity: 'view' }[tab] || tab;
+  const active = tabs.some((x) => x.id === requested) ? requested : 'view';
   const base = `/admin/subscribers/${id}`;
-  const blocklisted = sub?.status === 'blocklisted';
-  const hasOptinSub = subs.some((l) => l.optin === 'double' && !l.restricted);
-
-  const onSendOptin = () => {
-    if (!confirmAction(ts('subscribers.confirmSendOptin', { email: sub.email }))) return;
-    run(async () => {
-      await api(`/api/subscribers/${id}/optin`, { method: 'POST' });
-      toast(t('subscribers.sentOptinConfirm'));
-    });
-  };
-
-  const onBlocklist = () => {
-    if (!confirmAction(ts('subscribers.confirmBlocklistOne', { email: sub.email }))) return;
-    run(async () => {
-      await api(`/api/subscribers/${id}/blocklist`, { method: 'PUT' });
-      toast(ts('subscribers.blocklistedOne', { email: sub.email }));
-      state.reload();
-    });
-  };
-
-  const onExport = () => run(() => download(`/api/subscribers/${id}/export`, {}, `subscriber-${id}.json`));
-
-  const onDelete = () => {
-    if (!confirmAction(ts('globals.messages.confirmDeleteNamed', { name: sub.email }))) return;
-    run(async () => {
-      await api(`/api/subscribers/${id}`, { method: 'DELETE' });
-      toast(ts('globals.messages.deleted', { name: sub.email }));
-      navigate('/admin/subscribers');
-    });
-  };
 
   return (
     <>
-      <PageHead title={sub ? sub.email : t('globals.terms.subscriber')}>
-        {sub && sub.status !== 'enabled' ? <StatusTag status={sub.status} /> : null}
-        <Link to="/admin/subscribers">{t('subscribers.backToSubscribers')}</Link>
-        {sub && canManage && !blocklisted ? (
-          <Button type="button" disabled={busy || !hasOptinSub} title={hasOptinSub ? '' : t('subscribers.noDoubleOptin')} onClick={onSendOptin} variant="outline">
-            {t('subscribers.sendOptinConfirm')}
-          </Button>
-        ) : null}
-        {sub && canManage && !blocklisted ? <Button type="button" disabled={busy} onClick={onBlocklist} variant="outline">{t('globals.terms.blocklist')}</Button> : null}
-        {sub ? <Button type="button" disabled={busy} onClick={onExport} variant="outline">{t('globals.buttons.downloadData')}</Button> : null}
-        {sub && canManage ? <Button type="button" disabled={busy} onClick={onDelete} variant="destructive">{t('globals.buttons.delete')}</Button> : null}
-      </PageHead>
-
-      <Notice error={error} />
       <Loading state={state} />
 
       {sub ? (
         <>
-          <div className="mb-4 flex flex-wrap gap-5 text-sm text-muted-foreground text-sm text-muted-foreground">
-            <span>{t('globals.fields.id')} <code>{sub.id}</code></span>
-            <span>{t('globals.fields.uuid')} <code>{sub.uuid}</code></span>
-            <span>{t('globals.fields.createdAt')} {formatDate(sub.created_at)}</span>
-            <span>{t('globals.fields.updatedAt')} {formatDate(sub.updated_at)}</span>
+          <p className="mb-2 text-sm text-muted-foreground">
+            <Link to="/admin/subscribers">{t('globals.terms.subscribers')}</Link>
+            <span> / {sub.email}</span>
+          </p>
+          <div className="mb-3 flex items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#dbeafe] text-sm font-semibold text-[#175cd3]">{initials(sub.name || sub.email)}</span>
+            <h1 className="m-0 text-2xl font-semibold">{sub.email}</h1>
+            {sub.status !== 'enabled' ? <StatusTag status={sub.status} /> : null}
           </div>
-          <Tabs tabs={tabs} active={active} onChange={(next) => navigate(next === 'details' ? base : `${base}/${next}`)} />
-          {active === 'details' ? (
-            <DetailsForm
-              key={sub.updated_at || sub.id}
-              sub={sub}
-              allLists={allLists}
-              canSave={canManage}
-              onSaved={(data) => {
-                toast(ts('globals.messages.updated', { name: data.email }));
-                state.reload();
-              }}
-            />
+          <div className="mb-4 inline-flex rounded-md border border-border bg-background p-0.5">
+            {tabs.map((item) => {
+              const on = active === item.id;
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={on ? 'page' : undefined}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border-0 px-3 py-1.5 text-sm ${on ? 'bg-card text-foreground shadow-sm' : 'bg-transparent text-muted-foreground'}`}
+                  onClick={() => navigate(item.id === 'view' ? base : `${base}/${item.id}`)}
+                >
+                  <Icon className="size-4" strokeWidth={2} />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          {active === 'view' || active === 'edit' ? (
+            <div className="flex flex-col gap-4">
+              <div className="rounded-md border border-border bg-card p-4">
+                <h2 className="m-0 mb-3 text-base font-medium">{tc('globals.terms.subscriber', 1)}</h2>
+                <div className="flex flex-wrap items-start gap-3">
+                  <div>
+                    <div className="text-lg font-semibold">{sub.name || sub.email}</div>
+                    <p className="m-0 text-sm text-muted-foreground">{t('globals.fields.createdAt')} {formatDate(sub.created_at)}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {subs.map((l) => <Tag key={l.id} kind={l.subscription_status === 'confirmed' ? 'ok' : ''}>{l.name}</Tag>)}
+                  </div>
+                  <span className="flex-1" />
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" title={t('globals.messages.clickToCopy')} variant="outline" size="sm" onClick={() => copyText(sub.id, toast)}>{t('globals.fields.id')} {sub.id}</Button>
+                    <Button type="button" title={t('globals.messages.clickToCopy')} variant="outline" size="sm" onClick={() => copyText(sub.uuid, toast)}>{t('globals.fields.uuid')} {sub.uuid}</Button>
+                  </div>
+                </div>
+              </div>
+              <ActivityTab id={sub.id} canManage={canManage} />
+            </div>
+          ) : null}
+          {active === 'edit' && canManage ? (
+            <Modal wide className="bg-background" title={t('globals.buttons.edit')} onClose={() => navigate(base)}>
+              <DetailsForm
+                key={sub.updated_at || sub.id}
+                sub={sub}
+                allLists={allLists}
+                canSave={canManage}
+                onSaved={(data) => {
+                  toast(ts('globals.messages.updated', { name: data.email }));
+                  state.reload();
+                  navigate(base);
+                }}
+              />
+            </Modal>
           ) : null}
           {active === 'lists' ? <ListsTab sub={sub} subs={subs} allLists={allLists} canManage={canManage} reload={state.reload} /> : null}
           {active === 'bounces' ? <BouncesTab id={sub.id} canManage={can('bounces:manage')} /> : null}
-          {active === 'activity' ? <ActivityTab id={sub.id} canManage={canManage} /> : null}
         </>
       ) : null}
     </>
   );
 }
 
-export function DetailsForm({ sub, isNew, allLists, canSave, onSaved }) {
+export function DetailsForm({ sub, isNew, allLists, canSave, onSaved, formId, onBusy }) {
   const subs = parseLists(sub?.lists);
   const [form, setForm] = useState(() => ({
     email: sub?.email || '',
@@ -144,6 +156,9 @@ export function DetailsForm({ sub, isNew, allLists, canSave, onSaved }) {
     attribs: JSON.stringify(sub?.attribs || {}, null, 2),
   }));
   const { busy, error, setError, run } = useAction();
+  useEffect(() => {
+    onBusy?.(busy);
+  }, [busy, onBusy]);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const known = [...subs, ...allLists];
   const hasDouble = form.lists.some((lid) => known.find((l) => l.id === lid)?.optin === 'double');
@@ -183,7 +198,7 @@ export function DetailsForm({ sub, isNew, allLists, canSave, onSaved }) {
   const restricted = subs.filter((l) => l.restricted);
 
   return (
-    <form onSubmit={submit} className="rounded-md border border-border bg-card p-4">
+    <form id={formId} onSubmit={submit} className="rounded-md border border-border bg-card p-4">
       <Notice error={error} />
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
         <Field label={t('globals.fields.email')}>
@@ -193,8 +208,8 @@ export function DetailsForm({ sub, isNew, allLists, canSave, onSaved }) {
           <input maxLength={200} value={form.name} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('name')(e.target.value)} disabled={!canSave} />
         </Field>
       </div>
-      <Field label={t('globals.fields.status')} help={t('subscribers.blocklistedHelp')}>
-        <select value={form.status} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('status')(e.target.value)} disabled={!canSave}>
+      <Field className="!my-0 w-full" label={t('globals.fields.status')}>
+        <select value={form.status} title={t('subscribers.blocklistedHelp')} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('status')(e.target.value)} disabled={!canSave}>
           <option value="enabled">{t('globals.terms.enabled')}</option>
           <option value="disabled">{t('globals.terms.disabled')}</option>
           <option value="blocklisted">{t('globals.terms.blocklisted')}</option>
@@ -212,11 +227,11 @@ export function DetailsForm({ sub, isNew, allLists, canSave, onSaved }) {
         disabled={!hasDouble || !canSave}
         onChange={set('preconfirm')}
       />
-      <Field label={t('subscribers.attribsJson')} help={ts('subscribers.attribsJsonHelp', { example: ATTRIBS_EXAMPLE })}>
-        <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" style={{ minHeight: '10rem' }} value={form.attribs} onChange={(e) => set('attribs')(e.target.value)} disabled={!canSave} spellCheck={false} />
+      <Field className="!my-0 w-full" label={t('subscribers.attribsJson')}>
+        <textarea className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-sm" style={{ minHeight: '10rem' }} title={ts('subscribers.attribsJsonHelp', { example: ATTRIBS_EXAMPLE })} value={form.attribs} onChange={(e) => set('attribs')(e.target.value)} disabled={!canSave} spellCheck={false} />
       </Field>
-      {canSave ? (
-        <div className="flex flex-wrap items-center gap-3 justify-end">
+      {canSave && !formId ? (
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
           <Button type="submit" disabled={busy} variant="default">{busy ? t('globals.buttons.saving') : isNew ? t('subscribers.create') : t('globals.buttons.save')}</Button>
         </div>
       ) : null}
@@ -382,22 +397,32 @@ function ActivityTab({ id, canManage }) {
       <Loading state={state} />
       {state.data ? (
         <>
-          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-            <div className="rounded-md border border-border bg-card p-4"><div className="text-muted-foreground text-sm">{t('subscribers.campaignsViewed')}</div><div className="text-3xl font-semibold">{views.length}</div></div>
-            <div className="rounded-md border border-border bg-card p-4"><div className="text-muted-foreground text-sm">{t('globals.terms.views')}</div><div className="text-3xl font-semibold">{totalViews}</div></div>
-            <div className="rounded-md border border-border bg-card p-4"><div className="text-muted-foreground text-sm">{t('globals.terms.clicks')}</div><div className="text-3xl font-semibold">{totalClicks}</div></div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="rounded-md border border-border bg-card p-4"><div className="text-sm text-muted-foreground">{t('globals.terms.campaigns')}</div><div className="mt-2 text-3xl font-semibold">{views.length}</div></div>
+            <div className="rounded-md border border-border bg-card p-4"><div className="text-sm text-muted-foreground">{t('globals.terms.views')}</div><div className="mt-2 text-3xl font-semibold">{totalViews}</div></div>
+            <div className="rounded-md border border-border bg-card p-4"><div className="text-sm text-muted-foreground">{t('globals.terms.clicks')}</div><div className="mt-2 text-3xl font-semibold">{totalClicks}</div></div>
           </div>
 
           <Notice error={charts.error} />
           {charts.data ? (
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]" style={{ margin: '1rem 0' }}>
+            <div className="grid gap-4 lg:grid-cols-2">
               <div className="rounded-md border border-border bg-card p-4">
-                <h3 style={{ marginTop: 0 }}>{t('globals.terms.views')} <span className="text-muted-foreground text-sm">({t('subscribers.last12MonthsWeekly')})</span></h3>
-                <LineChart series={viewSeries} interval="week" legend={false} />
+                <h2 className="m-0 mb-3 text-base font-medium">{t('globals.terms.views')}</h2>
+                {viewSeries[0].points.length ? <LineChart series={viewSeries} interval="week" legend={false} /> : (
+                  <div className="flex min-h-52 flex-col items-center justify-center gap-2 text-muted-foreground">
+                    <Sun className="size-6" strokeWidth={1.5} />
+                    <span>{t('globals.messages.emptyState')}</span>
+                  </div>
+                )}
               </div>
               <div className="rounded-md border border-border bg-card p-4">
-                <h3 style={{ marginTop: 0 }}>{t('globals.terms.clicks')} <span className="text-muted-foreground text-sm">({t('subscribers.last12MonthsWeekly')})</span></h3>
-                <LineChart series={clickSeries} interval="week" legend={false} />
+                <h2 className="m-0 mb-3 text-base font-medium">{t('globals.terms.clicks')}</h2>
+                {clickSeries[0].points.length ? <LineChart series={clickSeries} interval="week" legend={false} /> : (
+                  <div className="flex min-h-52 flex-col items-center justify-center gap-2 text-muted-foreground">
+                    <Sun className="size-6" strokeWidth={1.5} />
+                    <span>{t('globals.messages.emptyState')}</span>
+                  </div>
+                )}
               </div>
             </div>
           ) : null}
