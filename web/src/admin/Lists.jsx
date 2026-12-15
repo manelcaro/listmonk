@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ChartColumn, Eye, List, MoreHorizontal, Pencil, Plus, Search, Send, Sun, Trash2, Upload, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ChartColumn, Eye, List, MoreHorizontal, Pencil, Plus, Search, Send, Sun, Trash2, Upload, Users, X } from 'lucide-react';
 import { api, asRows, qs } from '../api.js';
 import { locale, t, tc, ts } from '../i18n.js';
 import {
@@ -92,21 +92,32 @@ function RowMenu({ label, children, trigger }) {
   );
 }
 
-const menuItem = 'flex w-full cursor-pointer appearance-none items-center gap-2 border-0 bg-transparent px-3 py-1.5 text-left text-sm no-underline';
+function translated(key, fallback) {
+  const value = t(key);
+  return value === key ? fallback : value;
+}
+
+const menuItem = 'flex w-full cursor-pointer appearance-none items-center gap-2 border-0 bg-transparent px-3 py-1.5 text-left text-sm no-underline transition-colors focus-visible:outline-none';
 
 function MenuLink({ to, icon: Icon, children, danger }) {
+  const tone = danger
+    ? 'text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10'
+    : 'text-foreground hover:bg-muted focus-visible:bg-muted';
   return (
-    <Link to={to} className={`${menuItem} ${danger ? 'text-destructive' : 'text-foreground'}`}>
-      {Icon ? <Icon className="size-4 shrink-0" strokeWidth={2} /> : null}
+    <Link to={to} className={`${menuItem} ${tone}`}>
+      {Icon ? <Icon className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" /> : null}
       {children}
     </Link>
   );
 }
 
 function MenuButton({ icon: Icon, children, danger, ...props }) {
+  const tone = danger
+    ? 'text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10'
+    : 'text-foreground hover:bg-muted focus-visible:bg-muted';
   return (
-    <button type="button" className={`${menuItem} ${danger ? 'text-destructive' : 'text-foreground'}`} {...props}>
-      {Icon ? <Icon className="size-4 shrink-0" strokeWidth={2} /> : null}
+    <button type="button" className={`${menuItem} ${tone}`} {...props}>
+      {Icon ? <Icon className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" /> : null}
       {children}
     </button>
   );
@@ -183,6 +194,22 @@ export function Lists() {
   function onSort(field) {
     const nextOrder = orderBy === field && order === 'asc' ? 'desc' : 'asc';
     update({ order_by: field, order: nextOrder });
+  }
+
+  async function setListStatus(l, status) {
+    const body = {
+      name: l.name,
+      type: l.type,
+      optin: l.optin,
+      status,
+      tags: l.tags || [],
+      description: l.description || '',
+    };
+    const data = await action.run(() => api(`/api/lists/${l.id}`, { method: 'PUT', body }));
+    if (data) {
+      toast(ts('globals.messages.updated', { name: l.name }));
+      state.reload();
+    }
   }
 
   async function deleteOne(l) {
@@ -280,6 +307,12 @@ export function Lists() {
             {manage || can('subscribers:import') ? <MenuDivider /> : null}
             {manage ? <MenuButton icon={Pencil} onClick={() => setListForm(l.id)}>{t('globals.buttons.edit')}</MenuButton> : null}
             {can('subscribers:import') ? <MenuLink to={`/admin/subscribers/import?list_id=${l.id}`} icon={Upload}>{t('globals.terms.import')}</MenuLink> : null}
+            {manage && l.status !== 'archived' ? (
+              <MenuButton disabled={action.busy} icon={Archive} onClick={() => setListStatus(l, 'archived')}>{t('globals.terms.archive')}</MenuButton>
+            ) : null}
+            {manage && l.status === 'archived' ? (
+              <MenuButton disabled={action.busy} icon={ArchiveRestore} onClick={() => setListStatus(l, 'active')}>{translated('globals.buttons.unarchive', 'Unarchive')}</MenuButton>
+            ) : null}
             {manage ? (
               <MenuButton danger disabled={action.busy} icon={Trash2} onClick={() => deleteOne(l)}>{t('globals.buttons.delete')}</MenuButton>
             ) : null}

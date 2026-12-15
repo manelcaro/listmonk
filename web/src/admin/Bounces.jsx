@@ -1,10 +1,93 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Ban, Eye, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { api, asRows, qs } from '../api.js';
-import { Loading, Notice, PageHead, Pager, Table, confirmAction, formatDate, useAction, useLoad, useToast , Button } from '../ui.jsx';
-import { t, tc, ts } from '../i18n.js';
+import { locale, t, tc, ts } from '../i18n.js';
+import { Loading, Notice, PageHead, Pager, Table, confirmAction, useAction, useLoad, useToast , Button } from '../ui.jsx';
 import { useSession } from './session.jsx';
-import { BounceMetaModal, SortHeader, StatusTag } from './subscribers/common.jsx';
+import { BounceMetaModal, FilterSelect, SortHeader, StatusTag } from './subscribers/common.jsx';
+
+const AVATAR = ['#7c6cf0', '#3b82f6', '#14b8a6', '#f59e0b', '#ec4899'];
+const chipClass = 'inline-flex h-auto items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm hover:bg-muted focus-visible:bg-muted active:translate-y-0';
+const menuItem = 'flex w-full cursor-pointer appearance-none items-center gap-2 border-0 bg-transparent px-3 py-1.5 text-left text-sm no-underline transition-colors focus-visible:outline-none';
+
+function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return parts[0].slice(0, 2).toUpperCase();
+}
+
+function avatarColor(name) {
+  let h = 0;
+  for (const ch of String(name)) h = (h + ch.charCodeAt(0)) % AVATAR.length;
+  return AVATAR[h];
+}
+
+function bounceDate(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function RowMenu({ label, children, trigger }) {
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState(null);
+  const ref = useRef(null);
+  const menuRef = useRef(null);
+  function place() {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) return;
+    setBox({ top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) });
+  }
+  useEffect(() => {
+    if (!open) return undefined;
+    place();
+    function onDoc(e) {
+      if (ref.current?.contains(e.target) || menuRef.current?.contains(e.target)) return;
+      setOpen(false);
+    }
+    document.addEventListener('mousedown', onDoc);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
+  return (
+    <div ref={ref}>
+      {trigger ? (
+        <span className="inline-flex" onClick={() => setOpen((v) => !v)}>{trigger}</span>
+      ) : (
+        <Button type="button" variant="ghost" size="icon" className="bg-transparent hover:bg-muted focus-visible:bg-muted active:translate-y-0" aria-label={label} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <MoreHorizontal className="size-4" />
+        </Button>
+      )}
+      {open && box ? createPortal(
+        <div ref={menuRef} className="fixed z-50 min-w-44 rounded-md border border-border bg-card py-1 text-left shadow-md" style={{ top: box.top, right: box.right }} onClick={() => setOpen(false)}>
+          {children}
+        </div>,
+        document.body,
+      ) : null}
+    </div>
+  );
+}
+
+function MenuButton({ icon: Icon, children, danger, ...props }) {
+  const tone = danger
+    ? 'text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10'
+    : 'text-foreground hover:bg-muted focus-visible:bg-muted';
+  return (
+    <button type="button" className={`${menuItem} ${tone}`} {...props}>
+      {Icon ? <Icon className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" /> : null}
+      {children}
+    </button>
+  );
+}
 
 const PER_PAGE = [20, 50, 100];
 const TYPES = ['hard', 'soft', 'complaint'];
@@ -20,6 +103,7 @@ function parseCampaign(value) {
 
 export function Bounces() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const toast = useToast();
   const { can } = useSession();
   const canRead = can('bounces:get');
@@ -108,6 +192,11 @@ export function Bounces() {
     });
   };
 
+  const title = `${t('globals.terms.bounces')}${state.data ? ` (${total})` : ''}`;
+  useEffect(() => {
+    document.title = `${title} - listmonk`;
+  }, [title]);
+
   if (!canRead) {
     return (
       <>
@@ -120,21 +209,29 @@ export function Bounces() {
   const sort = (label, field) => (
     <SortHeader label={label} field={field} orderBy={filters.order_by} order={filters.order} onSort={(f, o) => setFilter({ order_by: f, order: o })} />
   );
-  const hasFilters = filters.source || filters.type || filters.campaign_id;
 
   const columns = [
     {
       key: 'email',
       label: sort(t('globals.fields.email'), 'email'),
-      render: (b) => (
-        <>
-          {canSubs && b.subscriber_id ? (
-            <Link to={`/admin/subscribers/${b.subscriber_id}`} className={`font-semibold ${b.subscriber_status === 'blocklisted' ? 'text-muted-foreground line-through' : ''}`}>{b.email}</Link>
-          ) : <span className="font-semibold">{b.email}</span>}
-          {b.subscriber_status && b.subscriber_status !== 'enabled' ? <> <StatusTag status={b.subscriber_status} /></> : null}
-          {b.subscriber_name ? <div className="text-muted-foreground text-sm">{b.subscriber_name}</div> : null}
-        </>
-      ),
+      render: (b) => {
+        const blocked = b.subscriber_status === 'blocklisted';
+        const email = canSubs && b.subscriber_id
+          ? <Link to={`/admin/subscribers/${b.subscriber_id}`} className={blocked ? 'text-destructive line-through' : 'font-medium'}>{b.email}</Link>
+          : <span className={blocked ? 'text-destructive line-through' : 'font-medium'}>{b.email}</span>;
+        return (
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-white" style={{ background: avatarColor(b.subscriber_name || b.email) }}>
+              {initials(b.subscriber_name || b.email)}
+            </span>
+            <div className="min-w-0">
+              {email}
+              {b.subscriber_status && b.subscriber_status !== 'enabled' ? <span className="ml-1"><StatusTag status={b.subscriber_status} /></span> : null}
+              {b.subscriber_name ? <div className="text-sm text-muted-foreground">{b.subscriber_name}</div> : null}
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: 'campaign',
@@ -145,7 +242,7 @@ export function Bounces() {
         return (
           <>
             <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link>{' '}
-            <Button type="button" title={ts('globals.messages.filterBy', { name: c.name })} variant="link" size="sm" onClick={() => setFilter({ campaign_id: c.id })}>{t('globals.buttons.filter')}</Button>
+            <Button type="button" title={ts('globals.messages.filterBy', { name: c.name })} variant="link" className="h-auto bg-transparent p-0 hover:bg-transparent" onClick={() => setFilter({ campaign_id: c.id })}>{t('globals.buttons.filter')}</Button>
           </>
         );
       },
@@ -153,83 +250,92 @@ export function Bounces() {
     {
       key: 'source',
       label: sort(t('globals.fields.source'), 'source'),
-      render: (b) => <Button type="button" title={ts('globals.messages.filterBy', { name: b.source })} variant="link" onClick={() => setFilter({ source: b.source })}>{b.source}</Button>,
+      render: (b) => <Button type="button" title={ts('globals.messages.filterBy', { name: b.source })} variant="link" className="h-auto bg-transparent p-0 hover:bg-transparent" onClick={() => { setSource(b.source); setFilter({ source: b.source }); }}>{b.source}</Button>,
     },
     {
       key: 'type',
       label: sort(t('globals.fields.type'), 'type'),
       render: (b) => (
-        <Button type="button" title={ts('globals.messages.filterBy', { name: b.type })} variant="link" onClick={() => setFilter({ type: b.type })}>
+        <Button type="button" title={ts('globals.messages.filterBy', { name: b.type })} variant="link" className="h-auto bg-transparent p-0 hover:bg-transparent" onClick={() => setFilter({ type: b.type })}>
           <StatusTag status={b.type} />
         </Button>
       ),
     },
-    { key: 'created_at', label: sort(t('globals.fields.createdAt'), 'created_at'), render: (b) => formatDate(b.created_at) },
+    { key: 'created_at', label: sort(t('globals.fields.createdAt'), 'created_at'), className: 'text-sm text-muted-foreground', render: (b) => bounceDate(b.created_at) },
     {
       key: 'actions',
       label: '',
-      className: 'text-right whitespace-nowrap',
+      className: 'w-12 text-right',
       render: (b) => (
-        <>
-          <Button type="button" variant="outline" size="sm" onClick={() => setMeta(b)}>{t('globals.buttons.view')}</Button>{' '}
-          {canManage ? <Button type="button" disabled={busy} variant="destructive" size="sm" onClick={() => onDeleteOne(b)}>{t('globals.buttons.delete')}</Button> : null}
-        </>
+        <RowMenu label="Actions">
+          <MenuButton icon={Eye} onClick={() => setMeta(b)}>{t('globals.buttons.view')}</MenuButton>
+          {canManage ? <MenuButton danger disabled={busy} icon={Trash2} onClick={() => onDeleteOne(b)}>{t('globals.buttons.delete')}</MenuButton> : null}
+        </RowMenu>
       ),
     },
   ];
 
   return (
     <>
-      <PageHead title={`${t('globals.terms.bounces')}${state.data ? ` (${total})` : ''}`}>
-        {canSubs ? <Link to="/admin/subscribers">{t('globals.terms.subscribers')}</Link> : null}
-      </PageHead>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="m-0 text-2xl font-semibold">{title}</h1>
+        {filters.type ? <Button type="button" variant="outline" className={chipClass} title={t('globals.buttons.removeFilter')} onClick={() => setFilter({ type: '' })}>{ts('bounces.filterType', { value: filters.type })} ×</Button> : null}
+        {filters.source ? <Button type="button" variant="outline" className={chipClass} title={t('globals.buttons.removeFilter')} onClick={() => { setSource(''); setFilter({ source: '' }); }}>{ts('bounces.filterSource', { value: filters.source })} ×</Button> : null}
+        {filters.campaign_id ? <Button type="button" variant="outline" className={chipClass} title={t('globals.buttons.removeFilter')} onClick={() => setFilter({ campaign_id: '' })}>{ts('bounces.filterCampaign', { id: filters.campaign_id })} ×</Button> : null}
+        <span className="flex-1" />
+        {canSubs ? <Button type="button" variant="default" className="box-border h-9 active:translate-y-0" onClick={() => navigate('/admin/subscribers')}>{t('globals.terms.subscribers')}</Button> : null}
+      </div>
 
-      <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); setFilter({ source: source.trim() }); }}>
-        <select value={filters.type} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter({ type: e.target.value })} aria-label={t('globals.fields.type')}>
-          <option value="">{t('bounces.anyType')}</option>
-          {TYPES.map((type) => <option key={type} value={type}>{t(`bounces.${type}`)}</option>)}
-        </select>
-        <input list="bounce-sources" value={source} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setSource(e.target.value)} placeholder={t('globals.fields.source')} aria-label={t('globals.fields.source')} />
-        <datalist id="bounce-sources">
-          {SOURCES.map((s) => <option key={s} value={s} />)}
-        </datalist>
-        <Button type="submit" variant="default">{t('globals.buttons.filter')}</Button>
-        <select value={filters.per_page} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter({ per_page: e.target.value })} aria-label={t('globals.terms.perPage')}>
-          {PER_PAGE.map((n) => <option key={n} value={n}>{ts('globals.terms.numPerPage', { num: n })}</option>)}
-        </select>
-        {hasFilters ? <Button type="button" variant="link" onClick={() => setFilter({ source: '', type: '', campaign_id: '' })}>{t('globals.buttons.clearFilters')}</Button> : null}
-      </form>
-
-      {hasFilters ? (
-        <div className="mb-2 flex flex-wrap gap-1">
-          {filters.type ? <FilterChip label={ts('bounces.filterType', { value: filters.type })} onClear={() => setFilter({ type: '' })} /> : null}
-          {filters.source ? <FilterChip label={ts('bounces.filterSource', { value: filters.source })} onClear={() => setFilter({ source: '' })} /> : null}
-          {filters.campaign_id ? <FilterChip label={ts('bounces.filterCampaign', { id: filters.campaign_id })} onClear={() => setFilter({ campaign_id: '' })} /> : null}
-        </div>
-      ) : null}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <FilterSelect
+          label={t('globals.fields.type')}
+          value={filters.type || 'any'}
+          onValueChange={(value) => setFilter({ type: value === 'any' ? '' : value })}
+          options={[{ value: 'any', label: t('bounces.anyType') }, ...TYPES.map((type) => ({ value: type, label: t(`bounces.${type}`) }))]}
+        />
+        <FilterSelect
+          label={t('globals.fields.source')}
+          value={filters.source || 'any'}
+          onValueChange={(value) => { const next = value === 'any' ? '' : value; setSource(next); setFilter({ source: next }); }}
+          options={[
+            { value: 'any', label: t('globals.fields.source') },
+            ...SOURCES.map((item) => ({ value: item, label: item })),
+            ...(filters.source && !SOURCES.includes(filters.source) ? [{ value: filters.source, label: filters.source }] : []),
+          ]}
+        />
+        <FilterSelect
+          label={t('globals.terms.perPage')}
+          value={String(filters.per_page)}
+          onValueChange={(value) => setFilter({ per_page: value })}
+          options={PER_PAGE.map((n) => ({ value: String(n), label: ts('globals.terms.numPerPage', { num: n }) }))}
+        />
+      </div>
 
       <Notice error={error} />
       <Loading state={state} />
 
-      {count > 0 ? (
-        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-accent px-2 py-2">
-          <strong>{allMatching ? ts('bounces.allSelected', { num: total }) : ts('globals.messages.numSelected', { num: selected.size })}</strong>
-          {!allMatching && total > rows.length && selected.size === rows.length ? (
-            <Button type="button" variant="link" onClick={() => setAllMatching(true)}>{ts('bounces.selectAllMatching', { num: total })}</Button>
-          ) : null}
-          <span className="flex-1" />
-          {canManage ? (
-            <>
-              <Button type="button" disabled={busy} onClick={onBlocklistSelected} variant="outline" size="sm">{t('bounces.blocklistSubscribers')}</Button>
-              <Button type="button" disabled={busy} onClick={onDeleteSelected} variant="destructive" size="sm">{ts('bounces.deleteCount', { num: count })}</Button>
-            </>
-          ) : null}
-          <Button type="button" onClick={clearSelection} variant="link" size="sm">{t('globals.buttons.clearSelection')}</Button>
-        </div>
-      ) : null}
-
       {state.data ? (
-        <>
+        <div className="relative">
+          {count > 0 ? (
+            <div className="absolute top-1.5 right-3 z-10">
+              <RowMenu
+                label={ts('globals.messages.numSelected', { num: count })}
+                trigger={(
+                  <Button type="button" className="h-8 active:translate-y-0">
+                    {ts('globals.messages.numSelected', { num: count })}
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                )}
+              >
+                {rows.length > 0 && rows.every((b) => selected.has(b.id)) && !allMatching && total > rows.length ? (
+                  <MenuButton onClick={() => setAllMatching(true)}>{ts('bounces.selectAllMatching', { num: total })}</MenuButton>
+                ) : null}
+                {canManage ? <MenuButton disabled={busy} icon={Ban} onClick={onBlocklistSelected}>{t('bounces.blocklistSubscribers')}</MenuButton> : null}
+                {canManage ? <MenuButton danger disabled={busy} icon={Trash2} onClick={onDeleteSelected}>{ts('bounces.deleteCount', { num: count })}</MenuButton> : null}
+                <MenuButton icon={X} onClick={clearSelection}>{t('globals.buttons.clear')}</MenuButton>
+              </RowMenu>
+            </div>
+          ) : null}
           <Table
             rows={rows}
             columns={columns}
@@ -238,7 +344,7 @@ export function Bounces() {
             empty={t('bounces.empty')}
           />
           <Pager page={filters.page} perPage={state.data.per_page || filters.per_page} total={total} onPage={(p) => setFilter({ page: p })} />
-        </>
+        </div>
       ) : null}
 
       {meta ? (
@@ -248,11 +354,3 @@ export function Bounces() {
   );
 }
 
-function FilterChip({ label, onClear }) {
-  return (
-    <span className="">
-      {label}
-      <Button type="button" aria-label={ts('bounces.removeFilter', { label })} onClick={onClear} variant="link">×</Button>
-    </span>
-  );
-}

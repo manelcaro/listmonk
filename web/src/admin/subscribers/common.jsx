@@ -1,6 +1,24 @@
 import { useMemo, useState } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Check, Field, Modal, Notice, Tag, useAction, useLoad , Button } from '../../ui.jsx';
 import { t, ts } from '../../i18n.js';
+
+const filterTrigger = 'box-border h-9 cursor-pointer bg-background hover:bg-muted focus-visible:bg-muted';
+
+export function FilterSelect({ value, onValueChange, label, options }) {
+  return (
+    <Select value={value} onValueChange={onValueChange}>
+      <SelectTrigger className={filterTrigger} aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent position="popper" align="start">
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value} className="cursor-pointer hover:bg-muted focus:bg-muted focus-visible:bg-muted">{option.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export const LISTS_PATH = '/api/lists?minimal=true&per_page=all';
 
@@ -51,7 +69,7 @@ export function SortHeader({ label, field, orderBy, order, onSort }) {
   const on = orderBy === field;
   const next = on && order === 'asc' ? 'desc' : 'asc';
   return (
-    <Button type="button" className={`text-sm font-semibold ${on ? 'text-primary' : ''}`} variant="link" onClick={() => onSort(field, next)}>
+    <Button type="button" variant="link" className={`h-auto border-0 bg-transparent p-0 text-sm font-semibold shadow-none hover:bg-transparent hover:no-underline ${on ? 'text-primary' : ''}`} onClick={() => onSort(field, next)}>
       {label}{on ? (order === 'asc' ? ' ▲' : ' ▼') : ''}
     </Button>
   );
@@ -70,19 +88,28 @@ export function ListPicker({ lists, value, onChange, statusOf, known = [], disab
   const available = lists.filter((l) => !chosen.has(l.id));
 
   return (
-    <div className="rounded-md border border-input bg-background">
+    <div className="flex flex-col gap-2">
       {value.length ? (
-        <div className="mb-1 flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-2">
           {value.map((id) => {
             const l = byID.get(id);
             const st = statusOf ? statusOf(id) : '';
+            const name = l ? l.name : ts('subscribers.listNumber', { id });
             return (
               <span key={id} className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm">
-                {l ? l.name : ts('subscribers.listNumber', { id })}
+                {name}
                 {l?.optin === 'double' ? <Tag kind="info">{t('lists.optins.double')}</Tag> : null}
                 {st ? <StatusTag status={st} /> : null}
                 {!disabled ? (
-                  <Button type="button" aria-label={ts('globals.buttons.removeNamed', { name: l ? l.name : id })} variant="link" onClick={() => onChange(value.filter((x) => x !== id))}>×</Button>
+                  <Button
+                    type="button"
+                    aria-label={ts('globals.buttons.removeNamed', { name })}
+                    variant="ghost"
+                    className="size-4 border-0 bg-transparent p-0 text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground focus-visible:bg-transparent"
+                    onClick={() => onChange(value.filter((x) => x !== id))}
+                  >
+                    ×
+                  </Button>
                 ) : null}
               </span>
             );
@@ -90,14 +117,18 @@ export function ListPicker({ lists, value, onChange, statusOf, known = [], disab
         </div>
       ) : null}
       {!disabled ? (
-        <select value="" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => e.target.value && onChange([...value, Number(e.target.value)])} disabled={!available.length}>
-          <option value="">{available.length ? `${placeholder || t('subscribers.addList')}...` : t('globals.messages.noMoreLists')}</option>
-          {available.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}{l.optin === 'double' ? ` (${t('lists.optins.double')})` : ''}{l.type === 'private' ? ` (${t('globals.terms.private')})` : ''}
-            </option>
-          ))}
-        </select>
+        <Select key={value.join('-')} onValueChange={(id) => onChange([...value, Number(id)])} disabled={!available.length}>
+          <SelectTrigger className={`${filterTrigger} w-fit`} aria-label={placeholder || t('subscribers.addList')}>
+            <SelectValue placeholder={available.length ? `${placeholder || t('subscribers.addList')}...` : t('globals.messages.noMoreLists')} />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            {available.map((l) => (
+              <SelectItem key={l.id} value={String(l.id)} className="cursor-pointer hover:bg-muted focus:bg-muted focus-visible:bg-muted">
+                {l.name}{l.optin === 'double' ? ` (${t('lists.optins.double')})` : ''}{l.type === 'private' ? ` (${t('globals.terms.private')})` : ''}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ) : null}
     </div>
   );
