@@ -1,3 +1,4 @@
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { asRows } from '../../api.js';
 import { Check, Field, useLoad } from '../../ui.jsx';
 import { t, ts, tc } from '../../i18n.js';
@@ -129,12 +130,125 @@ function nextWeek() {
 }
 
 // The fields of the "campaign" tab and of the new campaign form.
-export function CampaignFields({ form, set, lists, templates, isNew, onContentType }) {
+export function CampaignFields({ form, set, lists, templates, isNew, onContentType, tab = 'setup', onTab }) {
   const { config } = useSession();
   const messengers = [...new Set([...(config?.messengers || ['email']), form.messenger].filter(Boolean))];
   const visual = form.content_type === 'visual';
+  const control = 'h-9 w-full rounded-md border border-input bg-background px-2 text-sm disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50';
+  const cell = '!my-0';
+  if (isNew) {
+    const editor = 'min-h-0 w-full flex-1 resize-none rounded-md border border-input bg-background p-2 text-sm disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50';
+    const showHeaders = tab === 'headers';
+    return (
+      <div>
+        <Tabs value={tab} onValueChange={onTab}>
+          <TabsList className="mb-3 h-9 w-full">
+            <TabsTrigger value="setup" className="flex-1 cursor-pointer">Setup</TabsTrigger>
+            <TabsTrigger value="headers" className="flex-1 cursor-pointer">Headers & Alternate</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <div className="relative">
+          <div className={showHeaders ? 'invisible' : undefined} inert={showHeaders ? true : undefined}>
+      <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
+        <Field className={cell} label={t('globals.fields.name')}>
+          <input value={form.name} maxLength={200} required autoFocus className={control} onChange={(e) => set({ name: e.target.value })} />
+        </Field>
+        <Field className={cell} label={t('globals.fields.subject')}>
+          <input value={form.subject} maxLength={5000} required placeholder={t('campaigns.subjectHelp')} title={t('campaigns.subjectHelp')} className={control} onChange={(e) => set({ subject: e.target.value })} />
+        </Field>
+        <Field className={cell} label={t('globals.terms.tags')}>
+          <TagsInput value={form.tags} onChange={(tags) => set({ tags })} />
+        </Field>
+        <Field className={cell} label={t('globals.fields.fromAddress')}>
+          <input
+            value={form.from_email}
+            list="campaign-from-emails"
+            maxLength={2000}
+            required
+            placeholder={t('campaigns.fromAddressPlaceholder')}
+            className={control}
+            onChange={(e) => set({ from_email: e.target.value })}
+          />
+          <datalist id="campaign-from-emails">
+            {(config?.from_emails || []).map((email) => <option key={email} value={email} />)}
+          </datalist>
+        </Field>
+        <Field className={cell} label={tc('globals.terms.messenger', 1)}>
+          <select value={form.messenger} className={control} onChange={(e) => set({ messenger: e.target.value })}>
+            {messengers.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </Field>
+        <Field className={cell} label={t('globals.fields.format')}>
+          <select value={form.content_type} className={control} onChange={(e) => onContentType(e.target.value)}>
+            {FORMATS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+          </select>
+        </Field>
+        <div className="grid items-end gap-x-6 sm:col-span-2 sm:grid-cols-2">
+          <Field className={cell} label={visual ? t('campaigns.visualTemplate') : tc('globals.terms.template', 1)} help={visual ? t('campaigns.visualTemplateHelp') : ''}>
+            <select
+              value={form.template_id ?? ''}
+              className={control}
+              onChange={(e) => set({ template_id: e.target.value ? Number(e.target.value) : null })}
+            >
+              {visual ? <option value="">{t('globals.terms.none')}</option> : null}
+              {templatesOf(templates, visual ? 'campaign_visual' : 'campaign').map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>{tpl.is_default ? ts('campaigns.templateDefault', { name: tpl.name }) : tpl.name}</option>
+              ))}
+            </select>
+          </Field>
+          <div>
+            <Check
+              label={t('campaigns.sendLater')}
+              checked={form.sendLater}
+              onChange={(on) => set(on && !form.sendAt ? { sendLater: on, sendAt: nextWeek() } : { sendLater: on })}
+            />
+            <input
+              type="datetime-local"
+              value={form.sendAt}
+              disabled={!form.sendLater}
+              aria-label={t('globals.fields.dateAndTime')}
+              className={control}
+              onChange={(e) => set({ sendAt: e.target.value })}
+            />
+          </div>
+        </div>
+        <div className="sm:col-span-2">
+          <p className="mt-0 mb-1.5 text-sm font-medium leading-none">{t('globals.terms.lists')}</p>
+          <ListPicker locked lists={lists} value={form.lists} onChange={(ids) => set({ lists: ids })} />
+        </div>
+          </div>
+        </div>
+          <div className={`absolute inset-0 flex flex-col gap-3 overflow-y-auto ${showHeaders ? '' : 'hidden'}`}>
+            <Check label={t('campaigns.addCustomHeaders')} checked={form.headersOn} onChange={(on) => set({ headersOn: on })} />
+            <textarea
+              className={`${editor} font-mono`}
+              value={form.headersStr}
+              disabled={!form.headersOn}
+              spellCheck={false}
+              placeholder={t('campaigns.headersHelp')}
+              title={t('campaigns.headersHelp')}
+              aria-label={t('campaigns.headers')}
+              onChange={(e) => set({ headersStr: e.target.value })}
+            />
+            {form.content_type !== 'plain' ? (
+              <>
+                <Check label={t('campaigns.addAltText')} checked={form.altbody !== null} onChange={(on) => set({ altbody: on ? (form.altbody ?? '') : null })} />
+                <textarea
+                  className={editor}
+                  value={form.altbody ?? ''}
+                  disabled={form.altbody === null}
+                  aria-label={t('campaigns.altTextTitle')}
+                  onChange={(e) => set({ altbody: e.target.value })}
+                />
+              </>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
       <div className="rounded-md border border-border bg-card p-4">
         <h3>{tc('globals.terms.campaign', 1)}</h3>
         <Field label={t('globals.fields.name')}>

@@ -160,7 +160,10 @@ export function Pager({ page, perPage, total, onPage }) {
 
 function placeDialog(el, x, y) {
   if (!el) return;
-  el.style.transform = x || y ? `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` : '';
+  // The dialog is already centered with the translate property. A second
+  // transform would shift it by another half of its size.
+  el.style.transform = '';
+  el.style.translate = x || y ? `calc(-50% + ${x}px) calc(-50% + ${y}px)` : '';
 }
 
 export function Modal({ title, onClose, children, wide, className = '' }) {
@@ -190,8 +193,14 @@ export function Modal({ title, onClose, children, wide, className = '' }) {
     drag.current = start;
     function move(next) {
       if (drag.current !== start) return;
-      let x = start.x + next.clientX - start.px;
-      let y = start.y + next.clientY - start.py;
+      const dx = next.clientX - start.px;
+      const dy = next.clientY - start.py;
+      if (!start.moved) {
+        if (Math.hypot(dx, dy) < 4) return;
+        start.moved = true;
+      }
+      let x = start.x + dx;
+      let y = start.y + dy;
       const left = start.left + (x - start.x);
       const top = start.top + (y - start.y);
       const margin = 8;
@@ -301,10 +310,12 @@ const tagVariant = { danger: 'destructive', info: 'outline', warn: 'secondary', 
 
 export function Tag({ children, kind }) {
   const tone = kind === 'ok'
-    ? 'border-transparent bg-[#ecfdf3] text-[#067647]'
+    ? 'border-transparent bg-emerald-600/10 text-[#067647]'
     : kind === 'warn'
-      ? 'border-transparent bg-[#fffaeb] text-[#b54708]'
-      : '';
+      ? 'border-transparent bg-amber-600/10 text-[#b54708]'
+      : kind === 'info'
+        ? 'border-transparent bg-sky-600/10 text-[#175cd3]'
+        : 'border-transparent bg-foreground/10 text-foreground';
   return <Badge variant={tagVariant[kind] || 'secondary'} className={tone}>{children}</Badge>;
 }
 

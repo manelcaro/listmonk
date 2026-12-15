@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { HtmlFrame, Loading, Modal, Tag , Button } from '../../ui.jsx';
 import { t, ts } from '../../i18n.js';
 
@@ -89,25 +90,63 @@ export function PreviewModal({ title, load, plain, onClose }) {
   );
 }
 
+function listOption(l) {
+  const count = l.subscriber_count !== undefined ? ` (${l.subscriber_count})` : '';
+  const optin = l.optin === 'double' ? ` ${t('lists.optins.double')}` : '';
+  return `${l.name}${count}${optin}`;
+}
+
 // Checkbox list with a filter. lists: [{id, name}], value: array of ids.
-export function ListPicker({ lists, value, onChange, disabled }) {
+// locked uses a menu: a chosen list leaves the menu and comes back when removed.
+export function ListPicker({ lists, value, onChange, disabled, locked }) {
   const [filter, setFilter] = useState('');
   const byId = useMemo(() => new Map(lists.map((l) => [l.id, l])), [lists]);
-  const shown = lists.filter((l) => !filter || l.name.toLowerCase().includes(filter.toLowerCase()));
   const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  const chosen = (
+    value.length ? (
+      <div className="flex max-h-14 flex-wrap gap-1 overflow-y-auto">
+        {value.map((id) => (
+          <Tag key={id} kind="info">
+            {byId.get(id)?.name || ts('campaigns.listId', { id })}
+            {!disabled ? (
+              <Button
+                type="button"
+                aria-label={t('globals.buttons.remove')}
+                variant="ghost"
+                className="size-4 border-0 bg-transparent p-0 text-current shadow-none hover:bg-transparent hover:text-foreground focus-visible:bg-transparent"
+                onClick={() => toggle(id)}
+              >
+                ×
+              </Button>
+            ) : null}
+          </Tag>
+        ))}
+      </div>
+    ) : null
+  );
+  if (locked) {
+    const available = lists.filter((l) => !value.includes(l.id));
+    return (
+      <div className="flex flex-col gap-2">
+        {chosen}
+        <Select key={value.join(',')} disabled={disabled || !available.length} onValueChange={(id) => onChange([...value, Number(id)])}>
+          <SelectTrigger className="box-border h-9 w-full cursor-pointer bg-background hover:bg-muted focus-visible:bg-muted" aria-label={t('globals.terms.lists')}>
+            <SelectValue placeholder={available.length ? t('campaigns.chooseList') : t('campaigns.noLists')} />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            {available.map((l) => (
+              <SelectItem key={l.id} value={String(l.id)} className="cursor-pointer hover:bg-muted focus:bg-muted focus-visible:bg-muted">{listOption(l)}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    );
+  }
+  const shown = lists.filter((l) => !filter || l.name.toLowerCase().includes(filter.toLowerCase()));
   return (
-    <div className="rounded-md border border-input bg-background">
-      {value.length ? (
-        <div className="flex flex-wrap gap-1 border-b border-border px-2 py-1">
-          {value.map((id) => (
-            <Tag key={id} kind="info">
-              {byId.get(id)?.name || ts('campaigns.listId', { id })}
-              {!disabled ? <Button type="button" aria-label={t('globals.buttons.remove')} variant="link" onClick={() => toggle(id)}> ×</Button> : null}
-            </Tag>
-          ))}
-        </div>
-      ) : null}
-      <input className="rounded-none border-0 border-b border-border h-9 w-full rounded-md border border-input bg-background px-2 text-sm" placeholder={t('campaigns.filterLists')} value={filter} onChange={(e) => setFilter(e.target.value)} disabled={disabled} />
+    <div className="overflow-hidden rounded-md border border-input bg-background">
+      {value.length ? <div className="border-b border-border px-2 py-1">{chosen}</div> : null}
+      <input className="h-9 w-full border-0 border-b border-border bg-background px-2 text-sm" placeholder={t('campaigns.filterLists')} value={filter} onChange={(e) => setFilter(e.target.value)} disabled={disabled} />
       <div className="max-h-56 overflow-y-auto px-2 py-1">
         {shown.length ? shown.map((l) => (
           <label key={l.id} className="flex items-start gap-2">

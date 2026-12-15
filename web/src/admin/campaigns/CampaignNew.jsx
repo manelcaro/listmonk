@@ -1,30 +1,30 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api.js';
-import { Notice, PageHead, useAction, useToast , Button } from '../../ui.jsx';
+import { Notice, useAction, useToast, Button } from '../../ui.jsx';
 import { t, ts } from '../../i18n.js';
 import { useSession } from '../session.jsx';
 import {
   CampaignFields, buildPayload, defaultTemplate, formFrom, templatesOf, useCampaignRefs,
 } from './form.jsx';
 
-export function CampaignNew() {
-  const { can, config } = useSession();
+export function CampaignCreateForm({ listIds = [], onCreated }) {
+  const { config } = useSession();
   const toast = useToast();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
   const refs = useCampaignRefs();
   const action = useAction();
+  const formRef = useRef(null);
+  const [tab, setTab] = useState('setup');
   const [form, setForm] = useState(() => {
-    const f = formFrom({}, config);
-    f.lists = params.getAll('list_id').map(Number).filter(Boolean);
-    return f;
+    const next = formFrom({}, config);
+    next.lists = listIds;
+    return next;
   });
-  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch) => setForm((current) => ({ ...current, ...patch }));
 
   useEffect(() => {
     const def = defaultTemplate(refs.templates);
-    if (def) setForm((f) => (f.template_id || f.content_type === 'visual' ? f : { ...f, template_id: def.id }));
+    if (def) setForm((current) => (current.template_id || current.content_type === 'visual' ? current : { ...current, template_id: def.id }));
   }, [refs.templates]);
 
   function onContentType(type) {
@@ -38,65 +38,70 @@ export function CampaignNew() {
 
   async function submit(e) {
     e.preventDefault();
+    if (!form.name.trim() || !form.subject.trim() || !form.from_email.trim()) {
+      setTab('setup');
+      setTimeout(() => formRef.current?.reportValidity(), 0);
+      return;
+    }
     const out = await action.run(async () => {
-      const p = buildPayload(form);
+      const payload = buildPayload(form);
       return api('/api/campaigns', {
         method: 'POST',
         body: {
-          name: p.name,
-          subject: p.subject,
-          lists: p.lists,
-          from_email: p.from_email,
-          content_type: p.content_type,
-          messenger: p.messenger,
+          name: payload.name,
+          subject: payload.subject,
+          lists: payload.lists,
+          from_email: payload.from_email,
+          content_type: payload.content_type,
+          messenger: payload.messenger,
           type: 'regular',
-          tags: p.tags,
-          send_at: p.send_at,
-          headers: p.headers,
-          attribs: p.attribs,
-          template_id: p.template_id,
-          altbody: p.altbody,
-          archive_slug: p.subject,
+          tags: payload.tags,
+          send_at: payload.send_at,
+          headers: payload.headers,
+          attribs: payload.attribs,
+          template_id: payload.template_id,
+          altbody: payload.altbody,
+          archive_slug: payload.subject,
           media: [],
         },
       });
     });
     if (out) {
       toast(ts('globals.messages.created', { name: out.name }));
-      navigate(`/admin/campaigns/${out.id}/content`);
+      onCreated(out);
     }
-  }
-
-  if (!can('campaigns:manage', 'campaigns:manage_all')) {
-    return (
-      <>
-        <PageHead title={t('campaigns.newCampaign')} />
-        <Notice error={t('campaigns.noPermissionCreate')} />
-      </>
-    );
   }
 
   return (
     <>
-      <PageHead title={t('campaigns.newCampaign')}>
-        <Link to="/admin/campaigns">{t('menu.allCampaigns')}</Link>
-      </PageHead>
       <Notice error={refs.error} />
-      <form onSubmit={submit}>
+      <form ref={formRef} onSubmit={submit}>
         <CampaignFields
           form={form}
           set={set}
           lists={refs.lists}
           templates={refs.templates}
           isNew
+          tab={tab}
+          onTab={setTab}
           onContentType={onContentType}
         />
         <Notice error={action.error} />
-        <div className="flex flex-wrap items-center gap-3 justify-end" style={{ marginTop: '1rem' }}>
-          <Button type="submit" disabled={action.busy || !form.lists.length} variant="default">{action.busy ? t('campaigns.creating') : t('globals.buttons.continue')}</Button>
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+          <span title={!form.lists.length ? t('campaigns.chooseList') : undefined}>
+            <Button type="submit" disabled={action.busy || !form.lists.length} variant="default">{action.busy ? t('campaigns.creating') : t('globals.buttons.continue')}</Button>
+          </span>
         </div>
-        {!form.lists.length ? <p className="text-muted-foreground text-sm text-right">{t('campaigns.chooseList')}</p> : null}
       </form>
     </>
   );
+}
+
+// Older links pointed at this address. The list now opens the same form in a dialog.
+export function CampaignNew() {
+  const [params] = useSearchParams();
+  const next = new URLSearchParams();
+  next.set('new', '1');
+  params.getAll('list_id').forEach((id) => next.append('list_id', id));
+  return <Navigate to={`/admin/campaigns?${next.toString()}`} replace />;
 }

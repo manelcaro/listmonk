@@ -317,7 +317,7 @@ export function Lists() {
               <MenuButton danger disabled={action.busy} icon={Trash2} onClick={() => deleteOne(l)}>{t('globals.buttons.delete')}</MenuButton>
             ) : null}
             {canCampaigns ? <MenuDivider /> : null}
-            {canCampaigns ? <MenuLink to={`/admin/campaigns/new?list_id=${l.id}`} icon={Send}>{t('campaigns.newCampaign')}</MenuLink> : null}
+            {canCampaigns ? <MenuLink to={`/admin/campaigns?new=1&list_id=${l.id}`} icon={Send}>{t('campaigns.newCampaign')}</MenuLink> : null}
             {canCampaigns && l.optin === 'double' ? (
               <MenuButton disabled={action.busy} icon={Send} onClick={() => optinCampaign(l)}>{t('lists.sendOptinCampaign')}</MenuButton>
             ) : null}

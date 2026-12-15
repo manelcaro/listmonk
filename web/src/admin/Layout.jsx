@@ -76,7 +76,7 @@ const nav = () => [
     perms: ['campaigns:get', 'campaigns:get_all', 'campaigns:manage', 'campaigns:manage_all', 'media:get', 'templates:get', 'campaigns:get_analytics'],
     items: [
       { to: '/admin/campaigns', label: t('menu.allCampaigns'), end: true, icon: Megaphone, perms: ['campaigns:get', 'campaigns:get_all'] },
-      { to: '/admin/campaigns/new', label: t('globals.buttons.createNew'), icon: Plus, perms: ['campaigns:manage', 'campaigns:manage_all'] },
+      { to: '/admin/campaigns?new=1', label: t('globals.buttons.createNew'), icon: Plus, perms: ['campaigns:manage', 'campaigns:manage_all'] },
       { to: '/admin/campaigns/media', label: t('globals.terms.media'), icon: Images, perms: ['media:get'] },
       { to: '/admin/templates', label: t('globals.terms.templates'), icon: FileCode, perms: ['templates:get'] },
       { to: '/admin/campaigns/analytics', label: t('globals.terms.analytics'), icon: ChartColumn, perms: ['campaigns:get_analytics'] },
@@ -114,6 +114,7 @@ function isCurrent(pathname, search, to, end) {
     return true;
   }
   if (end && pathname === '/admin/lists' && have.get('status') === 'archived') return false;
+  if (end && pathname === '/admin/campaigns' && have.get('new') === '1') return false;
   if (end) return pathname === path;
   return pathname === path || pathname.startsWith(`${path}/`);
 }
