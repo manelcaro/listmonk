@@ -1,9 +1,12 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Activity, List, Mail, Megaphone, Users } from 'lucide-react';
-import { asRows } from '../api.js';
+import { useProfileDialog } from './Layout.jsx';
+import { Activity, CircleUser, List, LogOut, Mail, Megaphone, Monitor, Moon, Sun, Users } from 'lucide-react';
+import { api, asRows } from '../api.js';
 import { locale, t, tc, ts } from '../i18n.js';
 import { Loading, Notice, useLoad } from '../ui.jsx';
+import { getTheme, setTheme } from '../theme.js';
 import { useSession } from './session.jsx';
 import { LineChart, num, toPoints } from './lists/charts.jsx';
 
@@ -258,6 +261,94 @@ function SystemInfo() {
   );
 }
 
+function UserMenu({ name }) {
+  const openProfile = useProfileDialog();
+  const [open, setOpen] = useState(false);
+  const [theme, setCurrent] = useState(getTheme);
+  const [box, setBox] = useState(null);
+  const ref = useRef(null);
+  const menuRef = useRef(null);
+
+  function place() {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) return;
+    setBox({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) });
+  }
+
+  useEffect(() => {
+    if (!open) return undefined;
+    place();
+    function onDoc(e) {
+      if (ref.current?.contains(e.target) || menuRef.current?.contains(e.target)) return;
+      setOpen(false);
+    }
+    document.addEventListener('mousedown', onDoc);
+    window.addEventListener('resize', place);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      window.removeEventListener('resize', place);
+    };
+  }, [open]);
+
+  async function logout() {
+    setOpen(false);
+    try {
+      const out = await api('/api/logout', { method: 'POST' });
+      window.location.assign(out?.redirect_url || '/admin/login');
+    } catch {
+      window.location.assign('/admin/login');
+    }
+  }
+
+  function chooseTheme(next) {
+    setTheme(next);
+    setCurrent(next);
+  }
+
+  const themes = [
+    { id: 'system', label: 'System theme', icon: Monitor },
+    { id: 'light', label: 'Light theme', icon: Sun },
+    { id: 'dark', label: 'Dark theme', icon: Moon },
+  ];
+
+  return (
+    <div ref={ref}>
+      <button type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((v) => !v)} className="flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-foreground">
+        <span className="grid size-8 place-items-center rounded-full bg-[#e7f6ee] text-xs font-semibold text-[#067647]">{initials(name)}</span>
+        <span>{name}</span>
+      </button>
+      {open && box ? createPortal(
+        <div ref={menuRef} role="menu" className="fixed z-50 w-44 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md" style={{ top: box.top, right: box.right }}>
+          <button type="button" role="menuitem" className="flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted" onClick={() => { setOpen(false); openProfile(); }}>
+            <CircleUser className="size-4" strokeWidth={2} />
+            {t('globals.terms.profile')}
+          </button>
+          <button type="button" role="menuitem" className="flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted" onClick={logout}>
+            <LogOut className="size-4" strokeWidth={2} />
+            {t('globals.buttons.logout')}
+          </button>
+          <div className="mt-1 flex justify-center gap-1 border-t border-border pt-1">
+            {themes.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-label={label}
+                aria-pressed={theme === id}
+                title={label}
+                className={`grid size-8 cursor-pointer place-items-center rounded-md border-0 ${theme === id ? 'bg-muted text-foreground' : 'bg-transparent text-muted-foreground hover:bg-muted'}`}
+                onClick={() => chooseTheme(id)}
+              >
+                <Icon className="size-4" strokeWidth={2} />
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      ) : null}
+    </div>
+  );
+}
+
 export function Dashboard() {
   const { profile } = useSession();
   const today = new Date().toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
@@ -270,12 +361,7 @@ export function Dashboard() {
       <div className="mb-4 flex items-center gap-3">
         <h1 className="m-0 text-2xl font-semibold">{today}</h1>
         <span className="flex-1" />
-        {who ? (
-          <Link to="/admin/user/profile" className="flex items-center gap-2 text-foreground no-underline">
-            <span className="grid size-8 place-items-center rounded-full bg-[#e7f6ee] text-xs font-semibold text-[#067647]">{initials(who)}</span>
-            <span>{who}</span>
-          </Link>
-        ) : null}
+        {who ? <UserMenu name={who} /> : null}
       </div>
       <div className="flex flex-col gap-4">
         <Counts />

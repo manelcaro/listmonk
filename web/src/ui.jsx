@@ -158,11 +158,75 @@ export function Pager({ page, perPage, total, onPage }) {
   );
 }
 
-export function Modal({ title, onClose, children, wide }) {
+function placeDialog(el, x, y) {
+  if (!el) return;
+  el.style.transform = x || y ? `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))` : '';
+}
+
+export function Modal({ title, onClose, children, wide, className = '' }) {
+  const size = wide
+    ? 'max-h-[90vh] min-w-0 overflow-y-auto sm:max-w-5xl *:!min-w-0'
+    : 'max-h-[90vh] min-w-0 overflow-y-auto sm:max-w-xl *:!min-w-0';
+  const node = useRef(null);
+  const drag = useRef(null);
+  const pos = useRef({ x: 0, y: 0 });
+
+  function onPointerDown(event) {
+    if (event.button !== 0) return;
+    const origin = event.target instanceof Element ? event.target : event.target.parentElement;
+    if (origin?.closest('button, a, input, select, textarea')) return;
+    const rect = node.current?.getBoundingClientRect();
+    if (!rect) return;
+    const start = {
+      px: event.clientX,
+      py: event.clientY,
+      x: pos.current.x,
+      y: pos.current.y,
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+    drag.current = start;
+    function move(next) {
+      if (drag.current !== start) return;
+      let x = start.x + next.clientX - start.px;
+      let y = start.y + next.clientY - start.py;
+      const left = start.left + (x - start.x);
+      const top = start.top + (y - start.y);
+      const margin = 8;
+      const maxLeft = window.innerWidth - start.width - margin;
+      const maxTop = window.innerHeight - start.height - margin;
+      const minLeft = Math.min(margin, maxLeft);
+      const minTop = Math.min(margin, maxTop);
+      const nextLeft = Math.min(Math.max(left, minLeft), Math.max(minLeft, maxLeft));
+      const nextTop = Math.min(Math.max(top, minTop), Math.max(minTop, maxTop));
+      x += nextLeft - left;
+      y += nextTop - top;
+      pos.current = { x, y };
+      placeDialog(node.current, x, y);
+    }
+    function up() {
+      if (drag.current !== start) return;
+      drag.current = null;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    }
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className={wide ? 'max-h-[90vh] overflow-y-auto sm:max-w-5xl' : 'max-h-[90vh] overflow-y-auto sm:max-w-xl'} aria-describedby={undefined}>
-        <DialogHeader>
+      <DialogContent
+        ref={node}
+        className={`${size} ${className}`}
+        aria-describedby={undefined}
+      >
+        <DialogHeader
+          className="cursor-grab touch-none select-none active:cursor-grabbing"
+          onPointerDown={onPointerDown}
+        >
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         {children}

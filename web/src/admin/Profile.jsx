@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import {
-  Field, Modal, Notice, PageHead, Tag, useAction, useToast, Button } from '../ui.jsx';
+  Field, Notice, Tag, useAction, useToast, Button } from '../ui.jsx';
 import { t, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
+import { Switch } from '@/components/ui/switch';
 
 function EmailDialog({ onClose }) {
   const [email, setEmail] = useState('');
@@ -17,7 +18,8 @@ function EmailDialog({ onClose }) {
   }
 
   return (
-    <Modal title={t('users.changeEmail')} onClose={onClose}>
+    <section className="rounded-md border border-border bg-card p-4 mb-4">
+      <h3 className="mt-0">{t('users.changeEmail')}</h3>
       {sent ? (
         <>
           <p className="border-l-4 border-primary bg-accent px-3 py-2">{t('users.emailChangeSent')}</p>
@@ -35,7 +37,7 @@ function EmailDialog({ onClose }) {
           </div>
         </form>
       )}
-    </Modal>
+    </section>
   );
 }
 
@@ -45,21 +47,40 @@ function TwoFactor({ profile, onChanged }) {
   const [setup, setSetup] = useState(null);
   const [code, setCode] = useState('');
   const [disabling, setDisabling] = useState(false);
+  const [arming, setArming] = useState(false);
   const [password, setPassword] = useState('');
   const enabled = profile.twofa_type === 'totp';
+  const switchedOn = enabled ? !disabling : Boolean(setup) || arming;
 
   async function start() {
+    setArming(true);
     const out = await act.run(() => api(`/api/users/${profile.id}/twofa/totp`));
+    setArming(false);
     if (out) {
       setSetup(out);
       setCode('');
     }
   }
 
+  function onToggle(value) {
+    if (value) {
+      setDisabling(false);
+      setPassword('');
+      if (!enabled && !setup) start();
+      return;
+    }
+    if (setup) {
+      cancel();
+      return;
+    }
+    if (enabled) setDisabling(true);
+  }
+
   function cancel() {
     setSetup(null);
     setCode('');
     setDisabling(false);
+    setArming(false);
     setPassword('');
     act.setError('');
   }
@@ -98,17 +119,21 @@ function TwoFactor({ profile, onChanged }) {
   }
 
   return (
-    <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
-      <div className="flex flex-wrap items-center gap-3">
-        <h3>{t('users.twoFA')}</h3>
-        {enabled ? <Tag kind="ok">{t('users.twoFAOnTotp')}</Tag> : <Tag>{t('users.twoFAOff')}</Tag>}
-        <span className="flex-1" />
-        {enabled && !disabling ? <Button type="button" variant="destructive" size="sm" onClick={() => setDisabling(true)}>{t('globals.buttons.disable')}</Button> : null}
-        {!enabled && !setup ? <Button type="button" disabled={act.busy} onClick={start} variant="default" size="sm">{t('globals.buttons.enable')}</Button> : null}
+    <section className="mb-4 min-w-0 rounded-md border border-border bg-card p-4 [&_h3:first-child]:mt-0">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h3 className="m-0">{t('users.twoFA')}</h3>
+          <p className="m-0 text-sm text-muted-foreground">
+            {enabled ? ts('users.twoFAEnabledDesc', { type: 'TOTP' }) : t('users.twoFANotEnabled')}
+          </p>
+        </div>
+        <Switch
+          checked={switchedOn}
+          disabled={act.busy}
+          onCheckedChange={onToggle}
+          aria-label={t('users.twoFA')}
+        />
       </div>
-      <p className="text-muted-foreground">
-        {enabled ? ts('users.twoFAEnabledDesc', { type: 'TOTP' }) : t('users.twoFANotEnabled')}
-      </p>
 
       {setup ? (
         <div className="mt-3 flex flex-wrap items-start gap-5 [&_img]:h-[200px] [&_img]:w-[200px] [&_img]:rounded-md [&_img]:border [&_img]:border-border [&_img]:bg-white">
@@ -194,19 +219,18 @@ export function Profile() {
 
   return (
     <>
-      <PageHead title={t('globals.terms.profile')}>
-        {profile.user_role?.name ? <Tag kind="info">{profile.user_role.name}</Tag> : null}
-        {profile.list_role?.name ? <Tag>{profile.list_role.name}</Tag> : null}
-      </PageHead>
-
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
-        <div>
-          <form className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0" onSubmit={onSubmit}>
-            <h3>@{profile.username}</h3>
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="min-w-0">
+          <form className="mb-4 min-w-0 rounded-md border border-border bg-card p-4 [&_h3:first-child]:mt-0" onSubmit={onSubmit}>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="m-0">@{profile.username}</h3>
+              {profile.user_role?.name ? <Tag kind="info">{profile.user_role.name}</Tag> : null}
+              {profile.list_role?.name ? <Tag>{profile.list_role.name}</Tag> : null}
+            </div>
             {!isAPI ? (
               <Field label={t('globals.fields.email')}>
-                <div className="flex flex-wrap items-center gap-3 flex-nowrap">
-                  <input type="email" disabled value={profile.email || ''}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
+                <div className="flex min-w-0 items-center gap-3">
+                  <input type="email" disabled value={profile.email || ''} className="box-border h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm" />
                   {profile.password_login ? (
                     <Button type="button" variant="outline" onClick={() => setEmailOpen(true)}>{t('globals.buttons.change')}</Button>
                   ) : null}
@@ -214,22 +238,22 @@ export function Profile() {
               </Field>
             ) : null}
             <Field label={t('globals.fields.name')}>
-              <input maxLength={200} value={name} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setName(e.target.value)} />
+              <input maxLength={200} value={name} className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setName(e.target.value)} />
             </Field>
             {profile.password_login ? (
-              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+              <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label={t('globals.fields.newPassword')} help={t('users.passwordMinKeep')}>
-                  <input type="password" minLength={8} maxLength={200} autoComplete="new-password" value={password} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setPassword(e.target.value)} />
+                  <input type="password" minLength={8} maxLength={200} autoComplete="new-password" value={password} className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setPassword(e.target.value)} />
                 </Field>
                 <Field label={t('globals.fields.passwordRepeat')}>
-                  <input 
+                  <input
                     type="password"
                     minLength={8}
                     maxLength={200}
                     autoComplete="new-password"
                     required={Boolean(password)}
                     value={password2}
-                    className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setPassword2(e.target.value)}
+                    className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setPassword2(e.target.value)}
                   />
                 </Field>
               </div>

@@ -18,7 +18,6 @@ import { Import } from './admin/Import.jsx';
 import { Bounces } from './admin/Bounces.jsx';
 import { Users } from './admin/Users.jsx';
 import { ListRoles, UserRoles } from './admin/Roles.jsx';
-import { Profile } from './admin/Profile.jsx';
 import { Settings } from './admin/Settings.jsx';
 import { Logs } from './admin/Logs.jsx';
 import { Maintenance } from './admin/Maintenance.jsx';
@@ -98,7 +97,7 @@ export default function App() {
         <Route path="users/roles/lists/:id" element={<Navigate to="/admin/users/roles/lists" replace />} />
         <Route path="users/roles/:id" element={<Navigate to="/admin/users/roles" replace />} />
         <Route path="users/:id" element={<Navigate to="/admin/users" replace />} />
-        <Route path="user/profile" element={<Profile />} />
+        <Route path="user/profile" element={<Navigate to="/admin" replace state={{ openProfile: true }} />} />
 
         <Route path="settings" element={<Settings />} />
         <Route path="settings/:tab" element={<Settings />} />

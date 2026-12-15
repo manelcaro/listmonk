@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { loadSite } from './appearance.js';
 import { loadI18n } from './i18n.js';
+import './theme.js';
 import './app.css';
 
 Promise.all([loadI18n(), loadSite()]).then(() => {

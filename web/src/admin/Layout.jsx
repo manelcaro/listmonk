@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   Archive,
   ChartColumn,
@@ -22,11 +22,12 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAdminAppearance } from '../appearance.js';
 import { t, ts } from '../i18n.js';
-import { Button, Notice, ToastProvider } from '../ui.jsx';
+import { Button, Modal, Notice, ToastProvider } from '../ui.jsx';
+import { Profile } from './Profile.jsx';
 import {
   Sidebar,
   SidebarContent,
@@ -200,8 +201,15 @@ function MenuGroup({ group, icon: Icon, items, pathname, search, openedFromRail 
   );
 }
 
+const ProfileDialogContext = createContext(() => {});
+
+export function useProfileDialog() {
+  return useContext(ProfileDialogContext);
+}
+
 function Nav() {
   const { profile, can } = useSession();
+  const openProfile = useProfileDialog();
   const { pathname, search } = useLocation();
   async function logout() {
     try {
@@ -242,15 +250,18 @@ function Nav() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              asChild
-              isActive={isCurrent(pathname, search, '/admin/user/profile', true)}
               size="sm"
               className="h-7 !text-[#f2f6fb] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+              onClick={() => {
+                if (openedFromRail.current) {
+                  openedFromRail.current = false;
+                  setSidebarOpen(false);
+                }
+                openProfile();
+              }}
             >
-              <NavLink to="/admin/user/profile" onClick={() => { if (!openedFromRail.current) return; openedFromRail.current = false; setSidebarOpen(false); }}>
-                <CircleUser className="size-4 shrink-0 text-[#f2f6fb]" strokeWidth={2} />
-                <span className="group-data-[collapsible=icon]:hidden">{profile.name || profile.username}</span>
-              </NavLink>
+              <CircleUser className="size-4 shrink-0 text-[#f2f6fb]" strokeWidth={2} />
+              <span className="group-data-[collapsible=icon]:hidden">{profile.name || profile.username}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -295,23 +306,39 @@ function Banners() {
 
 function Shell() {
   const session = useSession();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const openProfile = useCallback(() => setProfileOpen(true), []);
   useAdminAppearance(session.config);
+  useEffect(() => {
+    if (!location.state?.openProfile) return;
+    setProfileOpen(true);
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
   if (session.loading) return <p className="p-8 text-sm text-muted-foreground">{t('globals.messages.loading')}</p>;
   if (session.error) return <div className="m-8"><Notice error={session.error} /></div>;
   if (!session.profile) return null;
   return (
-    <SidebarProvider style={{ '--sidebar-width': '220px' }}>
-      <Nav />
-      <SidebarInset className="min-w-0">
-        <div className="flex items-center gap-2 border-b border-border px-3 py-2 md:hidden">
-          <SidebarTrigger className="text-foreground" />
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col px-4 py-4 md:px-8 md:py-6">
-          <Banners />
-          <Outlet />
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+    <ProfileDialogContext.Provider value={openProfile}>
+      <SidebarProvider style={{ '--sidebar-width': '220px' }}>
+        <Nav />
+        <SidebarInset className="min-w-0">
+          <div className="flex items-center gap-2 border-b border-border px-3 py-2 md:hidden">
+            <SidebarTrigger className="text-foreground" />
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col px-4 py-4 md:px-8 md:py-6">
+            <Banners />
+            <Outlet />
+          </div>
+        </SidebarInset>
+        {profileOpen ? (
+          <Modal wide title={t('globals.terms.profile')} onClose={() => setProfileOpen(false)}>
+            <Profile />
+          </Modal>
+        ) : null}
+      </SidebarProvider>
+    </ProfileDialogContext.Provider>
   );
 }
 

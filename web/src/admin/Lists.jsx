@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ChartColumn, Eye, MoreHorizontal, Pencil, Plus, Search, Send, Trash2, Upload, X } from 'lucide-react';
+import { ChartColumn, Eye, List, MoreHorizontal, Pencil, Plus, Search, Send, Sun, Trash2, Upload, Users, X } from 'lucide-react';
 import { api, asRows, qs } from '../api.js';
 import { locale, t, tc, ts } from '../i18n.js';
 import {
-  Field, Loading, Modal, Notice, PageHead, Pager, Table, Tabs, Tag, confirmAction, formatDate,
+  Field, Loading, Modal, Notice, PageHead, Pager, Table, Tag, confirmAction,
   useAction, useLoad, useToast, Button } from '../ui.jsx';
 import { Switch } from '@/components/ui/switch';
 import { useSession } from './session.jsx';
@@ -365,7 +365,7 @@ export function Lists() {
         </div>
       </div>
       {listForm != null ? (
-        <Modal wide title={listForm === 'new' ? t('lists.newList') : t('globals.buttons.edit')} onClose={() => setListForm(null)}>
+        <Modal wide className="overflow-hidden bg-background" title={listForm === 'new' ? t('lists.newList') : t('globals.buttons.edit')} onClose={() => setListForm(null)}>
           <ListForm listId={listForm === 'new' ? null : listForm} onSaved={() => { setListForm(null); state.reload(); }} />
         </Modal>
       ) : null}
@@ -373,18 +373,72 @@ export function Lists() {
   );
 }
 
+const fieldControl = 'box-border h-9 w-full max-w-full rounded-md border border-input bg-card px-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/30';
+
 const EMPTY_LIST = {
   name: '', type: 'private', optin: 'single', status: 'active', tags: '', description: '',
 };
 
-function ListTabs({ id, active, onEdit }) {
-  const navigate = useNavigate();
+function TagInput({ value, onChange, placeholder }) {
+  const tags = String(value || '').split(',').map((part) => part.trim()).filter(Boolean);
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef(null);
+
+  function write(next) {
+    onChange(next.join(', '));
+  }
+
+  function commit(raw) {
+    const added = String(raw || '').split(/[,\n]/).map((part) => part.trim()).filter(Boolean);
+    if (!added.length) {
+      setDraft('');
+      return;
+    }
+    const next = [...tags];
+    added.forEach((tag) => {
+      if (!next.includes(tag)) next.push(tag);
+    });
+    write(next);
+    setDraft('');
+  }
+
   return (
-    <Tabs
-      tabs={[{ id: 'view', label: t('globals.buttons.view') }, { id: 'edit', label: t('globals.buttons.edit') }]}
-      active={active}
-      onChange={(tab) => (tab === 'edit' ? onEdit() : navigate(`/admin/lists/${id}`))}
-    />
+    <div
+      className="box-border flex min-h-9 w-full min-w-0 max-w-full flex-wrap items-center gap-1 overflow-hidden rounded-md border border-input bg-card px-2 py-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30"
+      onClick={() => inputRef.current?.focus()}
+    >
+      {tags.map((tag) => (
+        <span key={tag} className="inline-flex max-w-full min-w-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-sm text-foreground">
+          <span className="truncate">{tag}</span>
+          <button
+            type="button"
+            className="cursor-pointer border-0 bg-transparent p-0 text-muted-foreground"
+            aria-label={t('globals.buttons.remove')}
+            onClick={(e) => { e.stopPropagation(); write(tags.filter((item) => item !== tag)); }}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        ref={inputRef}
+        value={draft}
+        placeholder={tags.length ? '' : placeholder}
+        className="box-border h-7 w-0 min-w-0 max-w-none flex-1 basis-0 border-0 bg-transparent p-0 text-sm outline-none"
+        onChange={(e) => {
+          if (e.target.value.includes(',')) commit(e.target.value);
+          else setDraft(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit(draft);
+          }
+          if (e.key === 'Backspace' && !draft && tags.length) write(tags.slice(0, -1));
+        }}
+        onBlur={() => { if (draft.trim()) commit(draft); }}
+      />
+    </div>
   );
 }
 
@@ -435,42 +489,43 @@ export function ListForm({ listId = null, onSaved }) {
     <>
       {!isNew ? <Loading state={state} /> : null}
       {form ? (
-        <form className="mx-auto flex w-full max-w-3xl flex-col gap-4" onSubmit={submit}>
-          <div className="rounded-[8px] border border-border bg-card p-4">
+        <form className="flex w-full min-w-0 flex-col gap-4" onSubmit={submit}>
+          <div className="max-h-[calc(90vh-9rem)] min-w-0 overflow-x-hidden overflow-y-auto rounded-[8px] border border-border bg-card p-4">
             {!canSave ? <Notice>{t('lists.noPermissionSave')}</Notice> : null}
-            <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2 xl:grid-cols-3">
-              <Field className="sm:col-span-2 xl:col-span-3" label={t('globals.fields.name')}>
-                <input value={form.name} onChange={set('name')} maxLength={200} required autoFocus className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm" />
+            <div className="grid grid-cols-1 gap-x-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+              <Field label={t('globals.fields.name')}>
+                <input value={form.name} onChange={set('name')} maxLength={200} required autoFocus className={fieldControl} />
               </Field>
               <Field label={t('globals.fields.type')} help={t('lists.typeHelp')}>
-                <select value={form.type} onChange={set('type')} required className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm">
+                <select value={form.type} onChange={set('type')} required className={fieldControl}>
                   <option value="private">{t('globals.terms.private')}</option>
                   <option value="public">{t('globals.terms.public')}</option>
                 </select>
               </Field>
               <Field label={t('lists.optin')} help={t('lists.optinHelp')}>
-                <select value={form.optin} onChange={set('optin')} required className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm">
+                <select value={form.optin} onChange={set('optin')} required className={fieldControl}>
                   <option value="single">{t('lists.optins.single')}</option>
                   <option value="double">{t('lists.optins.double')}</option>
                 </select>
               </Field>
-              <Field label={t('globals.terms.tags')} help={t('lists.tagsHelp')}>
-                <input value={form.tags} onChange={set('tags')} placeholder={t('lists.tagsPlaceholder')} className="box-border h-9 w-full max-w-full rounded-md border border-input bg-background px-2 text-sm" />
-              </Field>
-              <Field className="sm:col-span-2 xl:col-span-3" label={t('globals.fields.description')}>
-                <textarea value={form.description} onChange={set('description')} maxLength={2000} className="box-border min-h-24 w-full max-w-full resize-y rounded-md border border-input bg-background p-2 text-sm" />
-              </Field>
             </div>
-            <div className="mt-2 flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium">{t('globals.terms.archived')}</p>
-                <p className="text-sm text-muted-foreground">{t('lists.archivedHelp')}</p>
-              </div>
+            <Field label={t('globals.terms.tags')}>
+              <TagInput value={form.tags} onChange={(tags) => setForm((f) => ({ ...f, tags }))} placeholder={t('globals.terms.tags')} />
+            </Field>
+            <Field label={t('globals.fields.description')}>
+              <textarea value={form.description} onChange={set('description')} maxLength={2000} className={`${fieldControl} min-h-24 resize-y p-2`} />
+            </Field>
+            <div className="mt-2 flex items-start gap-3">
               <Switch
+                className="mt-0.5"
                 checked={form.status === 'archived'}
                 onCheckedChange={(value) => setForm((f) => ({ ...f, status: value ? 'archived' : 'active' }))}
                 aria-label={t('globals.terms.archived')}
               />
+              <div>
+                <p className="m-0 text-sm font-medium">{t('globals.terms.archived')}</p>
+                <p className="m-0 text-sm text-muted-foreground">{t('lists.archivedHelp')}</p>
+              </div>
             </div>
           </div>
           <Notice error={action.error} />
@@ -502,22 +557,43 @@ function ListCharts({ list }) {
     { label: t('globals.terms.views'), color: COLORS[2], points: groupPoints(views.data, 'list_id').get(list.id) || [] },
   ], [views.data, list.id]);
 
+  const viewPoints = viewSeries[0]?.points || [];
+  const viewsEmpty = !views.loading && viewPoints.length === 0;
+
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+    <div className="grid gap-4 lg:grid-cols-2">
       <div className="rounded-md border border-border bg-card p-4">
-        <h2 style={{ marginTop: 0 }}>{tc('globals.terms.subscriptions', 2)} <span className="text-muted-foreground text-sm">({t('globals.terms.last90Days')})</span></h2>
+        <h2 className="m-0 mb-3 text-base font-medium">{tc('globals.terms.subscriptions', 2)}</h2>
         <Notice error={subs.error || unsubs.error} />
         {subs.loading || unsubs.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : <LineChart series={subSeries} />}
       </div>
       {canCampaignCharts ? (
         <div className="rounded-md border border-border bg-card p-4">
-          <h2 style={{ marginTop: 0 }}>{t('dashboard.campaignViews')} <span className="text-muted-foreground text-sm">({t('globals.terms.last90Days')})</span></h2>
+          <h2 className="m-0 mb-3 text-base font-medium">{t('dashboard.campaignViews')}</h2>
           <Notice error={views.error} />
-          {views.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : <LineChart series={viewSeries} />}
+          {views.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : null}
+          {!views.loading && viewsEmpty ? (
+            <div className="flex min-h-52 flex-col items-center justify-center gap-2 text-muted-foreground">
+              <Sun className="size-6" strokeWidth={1.5} />
+              <span>{t('globals.messages.emptyState')}</span>
+            </div>
+          ) : null}
+          {!views.loading && !viewsEmpty ? <LineChart series={viewSeries} /> : null}
         </div>
       ) : null}
     </div>
   );
+}
+
+function campaignLists(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function campaignDate(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function ListCampaigns({ listID }) {
@@ -526,17 +602,74 @@ function ListCampaigns({ listID }) {
     list_id: listID, no_body: true, page, per_page: DEFAULT_PER_PAGE, order_by: 'created_at', order: 'desc',
   })}`);
   const rows = asRows(state.data);
+  const total = state.data?.total ?? rows.length;
   const columns = [
-    { key: 'name', label: t('globals.fields.name'), render: (c) => <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link> },
+    {
+      key: 'name',
+      label: t('globals.fields.name'),
+      render: (c) => (
+        <div className="flex items-start gap-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md text-xs font-semibold text-white" style={{ background: avatarColor(c.name) }}>{initials(c.name)}</span>
+          <div className="min-w-0">
+            <Link to={`/admin/campaigns/${c.id}`} className="font-semibold no-underline">{c.name}</Link>
+            {c.subject ? <div className="text-sm text-muted-foreground">{c.subject}</div> : null}
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              {(c.tags || []).map((tg) => (
+                <Link key={tg} to={`/admin/campaigns?tag=${encodeURIComponent(tg)}`} className="text-primary no-underline">#{tg}</Link>
+              ))}
+              {campaignLists(c.lists).map((item) => (
+                <span key={item.id || item.name} className="inline-flex items-center gap-1 text-primary">
+                  <List className="size-3" strokeWidth={2} />
+                  {item.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      ),
+    },
     { key: 'status', label: t('globals.fields.status'), render: (c) => <StatusTag status={c.status} /> },
-    { key: 'created_at', label: t('globals.fields.createdAt'), render: (c) => formatDate(c.created_at) },
-    { key: 'sent', label: t('globals.terms.sent'), className: 'text-right', render: (c) => `${num(c.sent)} / ${num(c.to_send)}` },
-    { key: 'views', label: t('globals.terms.views'), className: 'text-right', render: (c) => num(c.views) },
-    { key: 'clicks', label: t('globals.terms.clicks'), className: 'text-right', render: (c) => num(c.clicks) },
+    {
+      key: 'stats',
+      label: t('globals.terms.stats'),
+      className: 'whitespace-nowrap text-sm',
+      render: (c) => {
+        const pct = c.to_send ? Math.floor((c.sent / c.to_send) * 100) : 0;
+        return (
+          <>
+            <div>{pct}% <span className="text-muted-foreground">{t('globals.terms.sent')}</span></div>
+            <div>{num(c.bounces)} <span className="text-muted-foreground">{t('campaigns.statBounces')}</span></div>
+          </>
+        );
+      },
+    },
+    {
+      key: 'analytics',
+      label: t('globals.terms.analytics'),
+      className: 'whitespace-nowrap text-sm',
+      render: (c) => (
+        <>
+          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.views)}</Link> <span className="text-muted-foreground">{t('campaigns.statViews')}</span></div>
+          <div><Link to={`/admin/campaigns/analytics?id=${c.id}`}>{num(c.clicks)}</Link> <span className="text-muted-foreground">{t('campaigns.statClicks')}</span></div>
+        </>
+      ),
+    },
+    { key: 'created_at', label: t('globals.fields.createdAt'), className: 'whitespace-nowrap text-sm', render: (c) => campaignDate(c.created_at) },
+    {
+      key: 'actions',
+      label: '',
+      className: 'w-12 text-right',
+      render: (c) => (
+        <RowMenu label="Actions">
+          <MenuLink to={`/admin/campaigns/${c.id}`} icon={Pencil}>{t('globals.buttons.edit')}</MenuLink>
+          <MenuLink to={`/admin/campaigns/analytics?id=${c.id}`} icon={ChartColumn}>{t('globals.terms.analytics')}</MenuLink>
+        </RowMenu>
+      ),
+    },
   ];
   return (
     <div className="rounded-md border border-border bg-card p-4">
-      <h2 style={{ marginTop: 0 }}>{t('globals.terms.campaigns')}</h2>
+      <h2 className="m-0 mb-3 text-base font-medium">{t('globals.terms.campaigns')} ({num(total)})</h2>
       <Loading state={state} />
       {state.data ? (
         <>
@@ -550,99 +683,75 @@ function ListCampaigns({ listID }) {
 
 export function ListView() {
   const { id } = useParams();
-  const {
-    can, canManageList, config, canSubs, canCampaigns,
-  } = useListPerms();
+  const { can, canManageList, canSubs } = useListPerms();
   const toast = useToast();
-  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const state = useLoad(`/api/lists/${id}`);
-  const action = useAction();
   const l = state.data;
   const manage = canManageList(id);
-  const root = config?.root_url || '';
+  const title = l?.name || t('globals.terms.list');
 
-  async function remove() {
-    if (!confirmAction(ts('lists.confirmDeleteNamed', { name: l.name }))) return;
-    const ok = await action.run(() => api(`/api/lists/${l.id}`, { method: 'DELETE' }));
-    if (ok !== undefined) {
-      toast(ts('globals.messages.deleted', { name: l.name }));
-      navigate('/admin/lists');
-    }
-  }
-
-  async function optinCampaign() {
-    if (!confirmAction(ts('lists.confirmOptinCampaign', { name: l.name }))) return;
-    const data = await action.run(() => createOptinCampaign(l, config?.from_email));
-    if (data) {
-      toast(ts('globals.messages.created', { name: data.name }));
-      navigate(`/admin/campaigns/${data.id}/content`);
-    }
-  }
+  useEffect(() => {
+    document.title = `${title} - listmonk`;
+  }, [title]);
 
   const subsLink = (status) => `/admin/subscribers/lists/${id}${status ? `?subscription_status=${status}` : ''}`;
   const counts = l?.subscriber_statuses || {};
 
   return (
     <>
-      <PageHead title={l?.name || t('globals.terms.list')}>
-        <Link to="/admin/lists">{t('menu.allLists')}</Link>
-        {l && manage ? <Button type="button" disabled={action.busy} onClick={remove} variant="destructive">{t('globals.buttons.delete')}</Button> : null}
-      </PageHead>
-      <ListTabs id={id} active="view" onEdit={() => setEditing(true)} />
+      <div className="mb-4 flex items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-[#d1fae5] text-sm font-semibold text-[#067647]">{initials(l?.name || '')}</span>
+        <h1 className="m-0 text-2xl font-semibold">{title}</h1>
+      </div>
+      <div className="mb-4 inline-flex rounded-md border border-border bg-background p-0.5">
+        <button type="button" aria-current="page" className="inline-flex cursor-default items-center gap-1.5 rounded-md border-0 bg-card px-3 py-1.5 text-sm text-foreground shadow-sm">
+          <List className="size-4" strokeWidth={2} />
+          {t('globals.buttons.view')}
+        </button>
+        {manage ? (
+          <button type="button" className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-3 py-1.5 text-sm text-muted-foreground" onClick={() => setEditing(true)}>
+            <Pencil className="size-4" strokeWidth={2} />
+            {t('globals.buttons.edit')}
+          </button>
+        ) : null}
+      </div>
       {editing ? (
-        <Modal wide title={t('globals.buttons.edit')} onClose={() => setEditing(false)}>
+        <Modal wide className="overflow-hidden bg-background" title={t('globals.buttons.edit')} onClose={() => setEditing(false)}>
           <ListForm listId={Number(id)} onSaved={() => { setEditing(false); state.reload(); }} />
         </Modal>
       ) : null}
       <Loading state={state} />
-      <Notice error={action.error} />
       {l ? (
         <div className="flex flex-col gap-4">
           <div className="rounded-md border border-border bg-card p-4">
-            <div className="flex flex-wrap items-center gap-2">
+            <h2 className="m-0 mb-3 text-base font-medium">{tc('globals.terms.list', 1)}</h2>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <TypeTags list={l} />
-              {l.status === 'archived' ? <Tag kind="warn">{t('globals.terms.archived')}</Tag> : <Tag kind="ok">{t('lists.active')}</Tag>}
+              {(l.tags || []).map((tg) => (
+                <Link key={tg} to={`/admin/lists?tag=${encodeURIComponent(tg)}`} className="text-sm text-primary no-underline">#{tg}</Link>
+              ))}
               <span className="flex-1" />
               <div className="flex flex-wrap gap-2 font-mono text-xs">
                 <Button type="button" title={t('globals.messages.clickToCopy')} variant="outline" size="sm" onClick={() => copyText(l.id, toast)}>{t('globals.fields.id')} {l.id}</Button>
                 <Button type="button" title={t('globals.messages.clickToCopy')} variant="outline" size="sm" onClick={() => copyText(l.uuid, toast)}>{t('globals.fields.uuid')} {l.uuid}</Button>
               </div>
             </div>
-            {l.description ? <p>{l.description}</p> : null}
-            {l.tags?.length ? (
-              <p>{l.tags.map((tg) => <Link key={tg} to={`/admin/lists?tag=${encodeURIComponent(tg)}`} className="">#{tg}</Link>)}</p>
-            ) : null}
-            <p className="text-muted-foreground text-sm">{ts('lists.createdUpdated', { created: formatDate(l.created_at), updated: formatDate(l.updated_at) })}</p>
-            <div className="flex flex-wrap items-center gap-3">
-              {manage ? <Button type="button" variant="link" onClick={() => setEditing(true)}>{t('globals.buttons.edit')}</Button> : null}
-              {canSubs ? <Link to={subsLink('')}>{t('globals.terms.subscribers')}</Link> : null}
-              <Link to={`/admin/lists/analytics${qs({ id, from: dayISO(Date.now() - 90 * 86400e3) })}`}>{t('globals.terms.analytics')}</Link>
-              {can('subscribers:import') ? <Link to={`/admin/subscribers/import?list_id=${id}`}>{t('globals.terms.import')}</Link> : null}
-              {canCampaigns ? <Link to={`/admin/campaigns/new?list_id=${id}`}>{t('campaigns.newCampaign')}</Link> : null}
-              {canCampaigns && l.optin === 'double' ? (
-                <Button type="button" disabled={action.busy} onClick={optinCampaign} variant="link">{t('lists.sendOptinCampaign')}</Button>
-              ) : null}
-              {l.type === 'public' && config?.public_archive ? (
-                <>
-                  <a href={`${root}/archive/list/${l.uuid}`} target="_blank" rel="noopener noreferrer">{t('lists.publicArchive')}</a>
-                  <a href={`${root}/archive/list/${l.uuid}.xml`} target="_blank" rel="noopener noreferrer">
-                    <img src="/public/static/rss.svg" alt="" className="inline-block h-3.5 w-3.5 align-middle" /> {t('public.rssFeed')}
-                  </a>
-                </>
-              ) : null}
-            </div>
+            <p className="mt-2 mb-0 text-sm text-muted-foreground">{t('globals.fields.createdAt')} {listDate(l.created_at)}</p>
           </div>
 
-          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-md border border-border bg-card p-4">
-              <small className="text-muted-foreground">{t('globals.terms.subscribers')}</small>
-              <div className="text-3xl font-semibold">{canSubs ? <Link to={subsLink('')}>{num(l.subscriber_count)}</Link> : num(l.subscriber_count)}</div>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Users className="size-4" strokeWidth={2} />
+                {t('globals.terms.subscribers')}
+              </div>
+              <div className="mt-2 text-3xl font-semibold">{canSubs ? <Link to={subsLink('')}>{num(l.subscriber_count)}</Link> : num(l.subscriber_count)}</div>
             </div>
             {['confirmed', 'unconfirmed', 'unsubscribed'].map((s) => (
               <div className="rounded-md border border-border bg-card p-4" key={s}>
-                <small className="text-muted-foreground" style={{ textTransform: 'capitalize' }}>{t(`globals.terms.${s}`)}</small>
-                <div className="text-3xl font-semibold">{canSubs ? <Link to={subsLink(s)}>{num(counts[s])}</Link> : num(counts[s])}</div>
+                <div className="text-sm text-muted-foreground">{t(`globals.terms.${s}`)}</div>
+                <div className="mt-2 text-3xl font-semibold">{canSubs ? <Link to={subsLink(s)}>{num(counts[s])}</Link> : num(counts[s])}</div>
               </div>
             ))}
           </div>
