@@ -65,7 +65,7 @@ export function Users() {
   );
 
   async function deleteOne(u) {
-    if (!confirmAction(ts('globals.messages.confirmDeleteNamed', { name: u.username }))) return;
+    if (!confirmAction(`Delete the user ${u.username}? This cannot be undone.`)) return;
     const ok = await del.run(() => api(`/api/users/${u.id}`, { method: 'DELETE' }));
     if (ok !== undefined) {
       toast(ts('globals.messages.deleted', { name: u.username }));
@@ -76,7 +76,7 @@ export function Users() {
 
   async function deleteSelected() {
     const ids = [...selected];
-    if (!ids.length || !confirmAction(ts('globals.messages.confirmDelete', { num: ids.length, name: tc('globals.terms.user', ids.length) }))) return;
+    if (!ids.length || !confirmAction(`Delete ${ids.length} user${ids.length === 1 ? '' : 's'}? This cannot be undone.`)) return;
     const ok = await del.run(() => api(`/api/users${qs({ id: ids })}`, { method: 'DELETE' }));
     if (ok !== undefined) {
       toast(ts('globals.messages.deletedCount', { name: t('globals.terms.users'), num: ids.length }));
@@ -161,20 +161,23 @@ export function Users() {
           </Tag>
         ))}
         {active.length ? <Button type="button" variant="link" onClick={() => setParams(new URLSearchParams())}>{t('globals.buttons.clearFilters')}</Button> : null}
-        <span className="flex-1" />
-        {canManage && selected.size ? (
-          <Button type="button" disabled={del.busy} onClick={deleteSelected} variant="destructive">{ts('users.deleteSelected', { num: selected.size })}</Button>
-        ) : null}
       </div>
       <Loading state={state} />
       {state.data ? (
-        <Table
-          rows={rows}
-          columns={columns}
-          selected={canManage ? selected : undefined}
-          onSelect={setSelected}
-          empty={t('globals.messages.emptyState')}
-        />
+        <div className="relative">
+          {canManage && selected.size ? (
+            <div className="absolute top-1.5 right-3 z-10">
+              <Button type="button" disabled={del.busy} className="h-8 active:translate-y-0" onClick={deleteSelected} variant="destructive">{ts('users.deleteSelected', { num: selected.size })}</Button>
+            </div>
+          ) : null}
+          <Table
+            rows={rows}
+            columns={columns}
+            selected={canManage ? selected : undefined}
+            onSelect={setSelected}
+            empty={t('globals.messages.emptyState')}
+          />
+        </div>
       ) : null}
       {editor != null ? (
         <Modal wide title={editor === 'new' ? t('users.newUser') : t('globals.buttons.edit')} onClose={() => setEditor(null)}>
