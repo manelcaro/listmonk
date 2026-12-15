@@ -74,7 +74,7 @@ var (
 	userQuerySortFields     = []string{"username", "email", models.FieldCreatedAt, "updated_at", "loggedin_at"}
 	roleQuerySortFields     = []string{"name", models.FieldCreatedAt, "updated_at"}
 	templateQuerySortFields = []string{"name", "type", models.FieldCreatedAt, "updated_at"}
-	listQuerySortFields     = []string{"name", "status", models.FieldCreatedAt, "updated_at", "subscriber_count"}
+	listQuerySortFields     = []string{"name", "type", "status", models.FieldCreatedAt, "updated_at", "subscriber_count"}
 )
 
 // New returns a new instance of the core.

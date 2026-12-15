@@ -5,6 +5,7 @@ import { Activity, Ban, Download, Eye, List, MoreHorizontal, Pencil, Plus, Searc
 import { api, asRows, download, qs } from '../api.js';
 import { locale, t, tc, ts } from '../i18n.js';
 import { Loading, Modal, Notice, PageHead, Pager, Table, Tag, confirmAction, useAction, useLoad, useToast , Button } from '../ui.jsx';
+import { Textarea } from '@/components/ui/textarea';
 import { useSession } from './session.jsx';
 import { FilterSelect, LISTS_PATH, ManageListsModal, SortHeader, StatusTag, parseLists } from './subscribers/common.jsx';
 import { DetailsForm } from './subscribers/SubscriberPage.jsx';
@@ -99,6 +100,80 @@ function MenuDivider() {
   return <div className="my-1 border-t border-border" role="separator" />;
 }
 
+function SqlQuery({ query, applied, onChange, onApply, onReset }) {
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState(null);
+  const ref = useRef(null);
+  const panelRef = useRef(null);
+  function place() {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) return;
+    setBox({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) });
+  }
+  useEffect(() => {
+    if (!open) return undefined;
+    place();
+    panelRef.current?.querySelector('textarea')?.focus();
+    function onDoc(e) {
+      if (ref.current?.contains(e.target) || panelRef.current?.contains(e.target)) return;
+      setOpen(false);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
+  function apply(e) {
+    e.preventDefault();
+    onApply();
+    setOpen(false);
+  }
+  return (
+    <div ref={ref}>
+      <Button type="button" variant="outline" className="box-border h-9 active:translate-y-0" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((v) => !v)}>
+        SQL
+      </Button>
+      {open ? createPortal(
+        <form
+          ref={panelRef}
+          role="dialog"
+          aria-label={t('subscribers.sqlQuery')}
+          className="fixed z-50 w-[28rem] max-w-[calc(100vw-1rem)] rounded-md border border-border bg-card p-3 shadow-md"
+          style={box ? { top: box.top, right: box.right } : { top: -9999, right: 8 }}
+          onSubmit={apply}
+        >
+          <Textarea
+            value={query}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) apply(e); }}
+            placeholder="lm_subscribers.name LIKE '%user%' or lm_subscribers.status='blocklisted'"
+            aria-label={t('subscribers.sqlQuery')}
+            className="min-h-28 font-mono text-sm"
+          />
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t('subscribers.advancedQueryHelp')}.{' '}
+            <a href="https://listmonk.app/docs/querying-and-segmentation" target="_blank" rel="noopener noreferrer">{t('globals.buttons.learnMore')}</a>
+          </p>
+          <div className="mt-3 flex items-center justify-end gap-2">
+            <Button type="button" variant="outline" disabled={!query.trim() && !applied} onClick={onReset}>{t('globals.buttons.reset')}</Button>
+            <Button type="submit" variant="default">{t('subscribers.runQuery')}</Button>
+          </div>
+        </form>,
+        document.body,
+      ) : null}
+    </div>
+  );
+}
+
 function MenuButton({ icon: Icon, children, danger, ...props }) {
   const tone = danger
     ? 'text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10'
@@ -143,7 +218,6 @@ export function Subscribers() {
 
   const [search, setSearch] = useState(filters.search);
   const [query, setQuery] = useState(filters.query);
-  const [sqlOpen, setSqlOpen] = useState(Boolean(filters.query));
   useEffect(() => setSearch(filters.search), [filters.search]);
   useEffect(() => setQuery(filters.query), [filters.query]);
 
@@ -186,7 +260,7 @@ export function Subscribers() {
 
   const onSearch = (e) => {
     e.preventDefault();
-    setFilter({ search: search.trim(), query: canSQL && sqlOpen ? query.trim() : '' });
+    setFilter({ search: search.trim() });
   };
 
   const onSort = (field, order) => setFilter({ order_by: field, order });
@@ -303,7 +377,7 @@ export function Subscribers() {
               {initials(s.name || s.email)}
             </span>
             <div className="min-w-0">
-              <Link to={`/admin/subscribers/${s.id}`} className={blocked ? 'text-destructive line-through' : 'font-medium'}>{s.email}</Link>
+              <Link to={`/admin/subscribers/${s.id}`} className={blocked ? 'font-medium text-destructive line-through no-underline hover:text-destructive' : 'font-medium text-foreground no-underline hover:text-primary'}>{s.email}</Link>
               {s.status !== 'enabled' ? (
                 <Button type="button" title={ts('globals.messages.filterBy', { name: t(`globals.terms.${s.status}`) })} variant="link" className="ml-1 h-auto p-0 hover:bg-transparent" onClick={() => setFilter({ status: s.status })}>
                   <StatusTag status={s.status} />
@@ -328,7 +402,7 @@ export function Subscribers() {
         );
       },
     },
-    { key: 'name', label: sort(t('globals.fields.name'), 'name'), render: (s) => <Link to={`/admin/subscribers/${s.id}`} className={s.status === 'blocklisted' ? 'text-destructive line-through' : ''}>{s.name}</Link> },
+    { key: 'name', label: sort(t('globals.fields.name'), 'name'), render: (s) => <Link to={`/admin/subscribers/${s.id}`} className={s.status === 'blocklisted' ? 'text-destructive line-through no-underline hover:text-destructive' : 'text-foreground no-underline hover:text-primary'}>{s.name}</Link> },
     { key: 'created_at', label: sort(t('globals.fields.createdAt'), 'created_at'), className: 'text-sm text-muted-foreground', render: (s) => subDate(s.created_at) },
     { key: 'updated_at', label: sort(t('globals.fields.updatedAt'), 'updated_at'), className: 'text-sm text-muted-foreground', render: (s) => subDate(s.updated_at) },
     {
@@ -364,7 +438,13 @@ export function Subscribers() {
         <form className="flex flex-wrap items-center gap-2" onSubmit={onSearch}>
           <input type="search" value={search} className="box-border h-9 w-56 rounded-md border border-input bg-background px-3 text-sm" onChange={(e) => setSearch(e.target.value)} placeholder={t('subscribers.queryPlaceholder')} aria-label={t('globals.buttons.search')} />
           {canSQL ? (
-            <Button type="button" variant="outline" className="box-border h-9 active:translate-y-0" onClick={() => setSqlOpen((o) => !o)}>{sqlOpen ? t('subscribers.hideSql') : 'SQL'}</Button>
+            <SqlQuery
+              query={query}
+              applied={filters.query}
+              onChange={setQuery}
+              onApply={() => setFilter({ query: query.trim() })}
+              onReset={() => { setQuery(''); setFilter({ query: '' }); }}
+            />
           ) : null}
           <Button type="submit" variant="default" size="icon" className="box-border size-9 active:translate-y-0" aria-label={t('globals.buttons.search')}><Search className="size-4" /></Button>
           {canImport ? (
@@ -421,25 +501,6 @@ export function Subscribers() {
         />
         {hasFilters ? <Button type="button" variant="link" className="active:translate-y-0" onClick={() => navigate('/admin/subscribers')}>{t('globals.buttons.clearFilters')}</Button> : null}
       </div>
-
-      {canSQL && sqlOpen ? (
-        <form className="mb-3 [&_textarea]:min-h-20 [&_textarea]:font-mono [&_textarea]:text-sm rounded-md border border-border bg-card p-4" onSubmit={onSearch}>
-          <textarea 
-            value={query}
-            className="min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" onChange={(e) => setQuery(e.target.value)}
-            placeholder="lm_subscribers.name LIKE '%user%' or lm_subscribers.status='blocklisted'"
-            aria-label={t('subscribers.sqlQuery')}
-          />
-          <p className="text-sm text-muted-foreground">
-            {t('subscribers.sqlHelp')} <code>{"lm_subscribers.attribs->>'city' = 'Bengaluru'"}</code>.{' '}
-            <a href="https://listmonk.app/docs/querying-and-segmentation" target="_blank" rel="noopener noreferrer">{t('globals.buttons.learnMore')}</a>
-          </p>
-          <div className="flex flex-wrap items-center gap-3 justify-end">
-            <Button type="button" disabled={!query.trim() && !filters.query} variant="outline" onClick={() => { setQuery(''); setFilter({ query: '' }); }}>{t('globals.buttons.reset')}</Button>
-            <Button type="submit" variant="default">{t('subscribers.runQuery')}</Button>
-          </div>
-        </form>
-      ) : null}
 
       <Notice error={error} />
       <Loading state={state} />

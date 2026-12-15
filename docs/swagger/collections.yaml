@@ -922,11 +922,11 @@ paths:
             type: string
         - in: query
           name: order_by
-          description: Field to sort results by. name|status|created_at|updated_at
+          description: Field to sort results by. name|type|status|created_at|updated_at|subscriber_count
           required: false
           schema:
             type: string
-            enum: ["name", "status", "created_at", "updated_at"]
+            enum: ["name", "type", "status", "created_at", "updated_at", "subscriber_count"]
         - in: query
           name: order
           description: ASC|DESC Sort by ascending or descending order.

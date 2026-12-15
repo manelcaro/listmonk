@@ -26,7 +26,7 @@ Retrieve lists.
 | status   | string   |          | Status to filter lists. Options: active, archived. Defaults to showing all lists if not specified. |
 | minimal  | boolean  |          | If true, returns lists without subscriber counts (faster). Defaults to false.                      |
 | tag      | []string |          | Tags to filter lists. Repeat in the query for multiple values.                                     |
-| order_by | string   |          | Sort field. Options: name, status, created_at, updated_at.                                         |
+| order_by | string   |          | Sort field. Options: name, type, status, created_at, updated_at, subscriber_count.                 |
 | order    | string   |          | Sorting order. Options: ASC, DESC.                                                                 |
 | page     | number   |          | Page number for pagination.                                                                        |
 | per_page | number   |          | Results per page. Set to 'all' to return all results.                                              |

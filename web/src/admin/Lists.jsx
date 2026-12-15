@@ -269,7 +269,7 @@ export function Lists() {
         </div>
       ),
     },
-    { key: 'type', label: t('globals.fields.type'), render: (l) => <TypeTags list={l} /> },
+    { key: 'type', label: <SortHead field="type" label={t('globals.fields.type')} {...sortProps} />, render: (l) => <TypeTags list={l} /> },
     {
       key: 'subscriber_count',
       label: <SortHead field="subscriber_count" label={t('globals.terms.subscribers')} {...sortProps} />,
