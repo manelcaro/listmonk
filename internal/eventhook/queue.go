@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -47,6 +48,7 @@ type Queue struct {
 	enabled bool
 	url     string
 	client  *http.Client
+	mu      sync.RWMutex
 	log     *log.Logger
 }
 
@@ -74,7 +76,17 @@ func New(opt Opt) *Queue {
 }
 
 func (q *Queue) allow() bool {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
 	return q.enabled && q.url != "" && URLOk(q.url)
+}
+
+// Update changes whether events are posted and the destination URL.
+func (q *Queue) Update(enabled bool, url string) {
+	q.mu.Lock()
+	q.enabled = enabled
+	q.url = url
+	q.mu.Unlock()
 }
 
 // Enqueue inserts one event when the webhook is enabled and the URL is valid.
@@ -147,6 +159,12 @@ func (q *Queue) deliver(r row) {
 	}
 }
 
+func (q *Queue) endpoint() string {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+	return q.url
+}
+
 func (q *Queue) post(r row) error {
 	body, err := json.Marshal(map[string]any{
 		"event_id":    r.ID,
@@ -158,7 +176,7 @@ func (q *Queue) post(r row) error {
 		return fmt.Errorf("encoding body: %w", err)
 	}
 
-	req, err := http.NewRequest(http.MethodPost, q.url, bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, q.endpoint(), bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

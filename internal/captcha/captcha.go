@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/altcha-org/altcha-lib-go/v2"
@@ -33,6 +34,7 @@ const (
 
 // Captcha is a captcha client supporting multiple providers.
 type Captcha struct {
+	mu       sync.RWMutex
 	provider string
 	hCaptcha hCaptchaOpt
 	altcha   altchaOpt
@@ -102,13 +104,39 @@ func New(o Opt) *Captcha {
 	return c
 }
 
+// SetOpt switches the active provider. An Altcha HMAC key is kept when one already exists.
+func (c *Captcha) SetOpt(o Opt) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.provider = ProviderNone
+	if o.Altcha.Enabled {
+		c.provider = ProviderAltcha
+		key := c.altcha.HMACKey
+		if key == "" {
+			b := make([]byte, 24)
+			_, _ = rand.Read(b)
+			key = base64.URLEncoding.EncodeToString(b)[:32]
+		}
+		c.altcha = altchaOpt{Complexity: o.Altcha.Complexity, HMACKey: key}
+		return
+	}
+	if o.HCaptcha.Enabled {
+		c.provider = ProviderHCaptcha
+		c.hCaptcha = hCaptchaOpt{Secret: o.HCaptcha.Secret}
+	}
+}
+
 // IsEnabled returns true if any captcha provider is enabled.
 func (c *Captcha) IsEnabled() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	return c.provider != ProviderNone
 }
 
 // GetProvider returns the active captcha provider.
 func (c *Captcha) GetProvider() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	return c.provider
 }
 
@@ -116,16 +144,19 @@ func (c *Captcha) GetProvider() string {
 // For hCaptcha, this returns empty string as challenges are generated client-side.
 // For Altcha, this returns a JSON challenge.
 func (c *Captcha) GenerateChallenge() (string, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	switch c.provider {
 	case ProviderAltcha:
-		if c.altcha.Complexity < 0 {
-			c.altcha.Complexity = 30000
+		cost := c.altcha.Complexity
+		if cost < 0 {
+			cost = 30000
 		}
 
 		// Keep complexity as the maximum number of SHA-256 attempts.
 		// The complexity param from Altcha v1 is gone, so retrofit the
 		// value in user settings to the next config.
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(c.altcha.Complexity)+1))
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(cost)+1))
 		if err != nil {
 			return "", fmt.Errorf("error generating Altcha counter: %w", err)
 		}
@@ -160,20 +191,24 @@ func (c *Captcha) GenerateChallenge() (string, error) {
 
 // Verify verifies a CAPTCHA response.
 func (c *Captcha) Verify(token string) (error, bool) {
-	switch c.provider {
+	c.mu.RLock()
+	provider := c.provider
+	secret := c.hCaptcha.Secret
+	c.mu.RUnlock()
+	switch provider {
 	case ProviderAltcha:
 		return c.verifyAltcha(token)
 	case ProviderHCaptcha:
-		return c.verifyHCaptcha(token)
+		return c.verifyHCaptcha(token, secret)
 	default:
 		return fmt.Errorf("no captcha provider enabled"), false
 	}
 }
 
 // verifyHCaptcha verifies an hCaptcha response.
-func (c *Captcha) verifyHCaptcha(token string) (error, bool) {
+func (c *Captcha) verifyHCaptcha(token, secret string) (error, bool) {
 	resp, err := c.client.PostForm(hCaptchaURL, url.Values{
-		"secret":   {c.hCaptcha.Secret},
+		"secret":   {secret},
 		"response": {token},
 	})
 	if err != nil {
@@ -210,11 +245,14 @@ func (c *Captcha) verifyAltcha(payload string) (error, bool) {
 		return fmt.Errorf("error parsing captcha solution: %w", err), false
 	}
 
+	c.mu.RLock()
+	key := c.altcha.HMACKey
+	c.mu.RUnlock()
 	result, err := altcha.VerifySolution(altcha.VerifySolutionOptions{
 		Challenge:           solution.Challenge,
 		Solution:            solution.Solution,
 		DeriveKey:           altcha.DeriveKeySHA(),
-		HMACSignatureSecret: c.altcha.HMACKey,
+		HMACSignatureSecret: key,
 	})
 	if err != nil {
 		return fmt.Errorf("error verifying captcha solution: %w", err), false

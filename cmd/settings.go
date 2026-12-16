@@ -115,7 +115,26 @@ func (a *App) UpdateSettings(c *echo.Context) error {
 		return err
 	}
 
-	return a.handleSettingsRestart(c)
+	return a.finishSettingsSave(c)
+}
+
+func (a *App) finishSettingsSave(c *echo.Context) error {
+	set, err := a.core.GetSettings()
+	if err != nil {
+		return err
+	}
+	if a.hub == nil {
+		return c.JSON(http.StatusOK, okResp{true})
+	}
+	running := a.manager != nil && a.manager.HasRunningCampaigns()
+	pending, err := a.hub.publish(set, running)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	}
+	if pending {
+		return c.JSON(http.StatusOK, okResp{map[string]bool{"pending": true}})
+	}
+	return c.JSON(http.StatusOK, okResp{true})
 }
 
 // prepareSettings preserves omitted secrets before validating the effective configuration.
@@ -364,7 +383,7 @@ func (a *App) UpdateSettingsByKey(c *echo.Context) error {
 		return err
 	}
 
-	return a.handleSettingsRestart(c)
+	return a.finishSettingsSave(c)
 }
 
 // validateUploadMaxFileSize ensures the KB limit can be converted to bytes safely.
@@ -468,7 +487,7 @@ func (a *App) TestSMTPSettings(c *echo.Context) error {
 	}
 
 	m := models.Message{}
-	m.From = a.cfg.FromEmail
+	m.From = a.view().FromEmail
 	m.To = []string{to}
 	m.Subject = a.i18n.T("globals.buttons.testConnection")
 	m.Body = b.Bytes()

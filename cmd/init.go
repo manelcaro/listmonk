@@ -415,16 +415,25 @@ func readQueries(dir string, fs stuffbin.FileSystem) goyesql.Queries {
 
 // prepareQueries queries prepares a query map and returns a *Queries
 func prepareQueries(qMap goyesql.Queries, db *sqlx.DB, ko *koanf.Koanf) *models.Queries {
-	var (
-		countQuery = "get-campaign-analytics-counts"
-		linkSel    = "*"
-	)
-	if ko.Bool("privacy.individual_tracking") {
+	applyTracking(qMap, ko.Bool("privacy.individual_tracking"))
+
+	// Scan and prepare all queries.
+	var q models.Queries
+	if err := goyesqlx.ScanToStruct(&q, qMap, db); err != nil {
+		lo.Fatalf("error preparing SQL queries: %v", err)
+	}
+
+	return &q
+}
+
+func applyTracking(qMap goyesql.Queries, individual bool) {
+	countQuery := "get-campaign-analytics-counts"
+	linkSel := "*"
+	if individual {
 		countQuery = "get-campaign-analytics-unique-counts"
 		linkSel = "DISTINCT subscriber_id"
 	}
 
-	// These don't exist in the SQL file but are in the queries struct to be prepared.
 	qMap["get-campaign-view-counts"] = &goyesql.Query{
 		Query: fmt.Sprintf(qMap[countQuery].Query, "listmonk.lm_campaign_views"),
 		Tags:  map[string]string{"name": "get-campaign-view-counts"},
@@ -442,12 +451,13 @@ func prepareQueries(qMap goyesql.Queries, db *sqlx.DB, ko *koanf.Koanf) *models.
 			}
 		}
 	}
-	qMap["get-campaign-link-counts"].Query = fmt.Sprintf(qMap["get-campaign-link-counts"].Query, linkSel)
+	link := *qMap["get-campaign-link-counts"]
+	link.Query = fmt.Sprintf(qMap["get-campaign-link-counts"].Query, linkSel)
+	qMap["get-campaign-link-counts"] = &link
 
-	// List metrics use the same tracking semantics, grouped by campaign lists.
 	for typ, table := range map[string]string{"view": "listmonk.lm_campaign_views", "click": "listmonk.lm_link_clicks", "bounce": "listmonk.lm_bounces"} {
 		query := "get-list-analytics-counts"
-		if typ != "bounce" && ko.Bool("privacy.individual_tracking") {
+		if typ != "bounce" && individual {
 			query = "get-list-analytics-unique-counts"
 		}
 		name := "get-list-" + typ + "-counts"
@@ -456,15 +466,9 @@ func prepareQueries(qMap goyesql.Queries, db *sqlx.DB, ko *koanf.Koanf) *models.
 			Tags:  map[string]string{"name": name},
 		}
 	}
-	qMap["get-list-link-counts"].Query = fmt.Sprintf(qMap["get-list-link-counts"].Query, linkSel)
-
-	// Scan and prepare all queries.
-	var q models.Queries
-	if err := goyesqlx.ScanToStruct(&q, qMap, db); err != nil {
-		lo.Fatalf("error preparing SQL queries: %v", err)
-	}
-
-	return &q
+	listLink := *qMap["get-list-link-counts"]
+	listLink.Query = fmt.Sprintf(qMap["get-list-link-counts"].Query, linkSel)
+	qMap["get-list-link-counts"] = &listLink
 }
 
 // initSettings loads settings from the DB into the given Koanf map.
@@ -737,7 +741,7 @@ func initImporter(q *models.Queries, db *sqlx.DB, core *core.Core, i *i18n.I18n,
 }
 
 // initSMTPMessenger initializes the combined and individual SMTP messengers.
-func initSMTPMessengers() []manager.Messenger {
+func initSMTPMessengers() ([]manager.Messenger, error) {
 	var (
 		servers = []email.Server{}
 		out     = []manager.Messenger{}
@@ -752,7 +756,7 @@ func initSMTPMessengers() []manager.Messenger {
 		// Read the SMTP config.
 		var s email.Server
 		if err := item.UnmarshalWithConf("", &s, koanf.UnmarshalConf{Tag: "json"}); err != nil {
-			lo.Fatalf("error reading SMTP config: %v", err)
+			return nil, fmt.Errorf("error reading SMTP config: %v", err)
 		}
 
 		if item.Bool("exclude_from_default") {
@@ -769,7 +773,7 @@ func initSMTPMessengers() []manager.Messenger {
 		if s.Name != "" {
 			msgr, err := email.New(s.Name, s)
 			if err != nil {
-				lo.Fatalf("error initializing e-mail messenger: %v", err)
+				return nil, fmt.Errorf("error initializing e-mail messenger: %v", err)
 			}
 			out = append(out, msgr)
 		}
@@ -782,21 +786,21 @@ func initSMTPMessengers() []manager.Messenger {
 	// Initialize the 'email' messenger with the default SMTP servers.
 	msgr, err := email.New(email.MessengerName, servers...)
 	if err != nil {
-		lo.Fatalf("error initializing e-mail messenger: %v", err)
+		return nil, fmt.Errorf("error initializing e-mail messenger: %v", err)
 	}
 
 	// Prepend the default "email" messenger before the named servers.
 	out = append([]manager.Messenger{msgr}, out...)
 
-	return out
+	return out, nil
 }
 
 // initPostbackMessengers initializes and returns all the enabled
 // HTTP postback messenger backends.
-func initPostbackMessengers(ko *koanf.Koanf) []manager.Messenger {
+func initPostbackMessengers(ko *koanf.Koanf) ([]manager.Messenger, error) {
 	items := ko.Slices("messengers")
 	if len(items) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	var out []manager.Messenger
@@ -811,24 +815,24 @@ func initPostbackMessengers(ko *koanf.Koanf) []manager.Messenger {
 			o    postback.Options
 		)
 		if err := item.UnmarshalWithConf("", &o, koanf.UnmarshalConf{Tag: "json"}); err != nil {
-			lo.Fatalf("error reading Postback config: %v", err)
+			return nil, fmt.Errorf("error reading Postback config: %v", err)
 		}
 
 		// Initialize the Messenger.
 		p, err := postback.New(o)
 		if err != nil {
-			lo.Fatalf("error initializing Postback messenger %s: %v", name, err)
+			return nil, fmt.Errorf("error initializing Postback messenger %s: %v", name, err)
 		}
 		out = append(out, p)
 
 		lo.Printf("loaded Postback messenger: %s", name)
 	}
 
-	return out
+	return out, nil
 }
 
 // initMediaStore initializes Upload manager with a custom backend.
-func initMediaStore(ko *koanf.Koanf) media.Store {
+func initMediaStore(ko *koanf.Koanf) (media.Store, error) {
 	switch provider := ko.String("upload.provider"); provider {
 	case media.ProviderS3:
 		var o s3.Opt
@@ -837,10 +841,10 @@ func initMediaStore(ko *koanf.Koanf) media.Store {
 
 		up, err := s3.NewS3Store(o)
 		if err != nil {
-			lo.Fatalf("error initializing s3 upload provider %s", err)
+			return nil, fmt.Errorf("error initializing s3 upload provider %s", err)
 		}
 		lo.Println("media upload provider: s3")
-		return up
+		return up, nil
 
 	case media.ProviderFilesystem:
 		var o filesystem.Opts
@@ -851,15 +855,14 @@ func initMediaStore(ko *koanf.Koanf) media.Store {
 		o.UploadURI = filepath.Clean(o.UploadURI)
 		up, err := filesystem.New(o)
 		if err != nil {
-			lo.Fatalf("error initializing filesystem upload provider %s", err)
+			return nil, fmt.Errorf("error initializing filesystem upload provider %s", err)
 		}
 		lo.Println("media upload provider: filesystem")
-		return up
+		return up, nil
 
 	default:
-		lo.Fatalf("unknown provider. select filesystem or s3")
+		return nil, fmt.Errorf("unknown provider. select filesystem or s3")
 	}
-	return nil
 }
 
 // initNotifs initializes the notifier with the system e-mail templates.
@@ -1012,8 +1015,8 @@ func initAbout(q *models.Queries, db *sqlx.DB) about {
 
 // initHTTPServer sets up and starts the app's main HTTP server.
 func initHTTPServer(cfg *Config, urlCfg *UrlConfig, i *i18n.I18n, fs stuffbin.FileSystem, app *App) *http.Server {
-	// Initialize the HTTP server.
 	var srv = echo.New()
+	app.echo = srv
 
 	// Register app (*App) to be injected into all HTTP handlers.
 	srv.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
@@ -1033,12 +1036,6 @@ func initHTTPServer(cfg *Config, urlCfg *UrlConfig, i *i18n.I18n, fs stuffbin.Fi
 	srv.GET("/public/static/*", echo.WrapHandler(fSrv))
 
 	// Public (subscriber) facing media upload files.
-	var (
-		uploadProvider = ko.String("upload.provider")
-		uploadFsURI    = ko.String("upload.filesystem.upload_uri")
-		publicURL      = ko.String("upload.s3.public_url")
-	)
-
 	// Sandbox uploaded media.
 	uploadSecurityHdrs := func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
@@ -1065,12 +1062,7 @@ func initHTTPServer(cfg *Config, urlCfg *UrlConfig, i *i18n.I18n, fs stuffbin.Fi
 		}
 	}
 
-	switch {
-	case uploadProvider == media.ProviderFilesystem && uploadFsURI != "":
-		srv.Static(uploadFsURI, ko.String("upload.filesystem.upload_path"), uploadSecurityHdrs)
-	case uploadProvider == media.ProviderS3 && strings.HasPrefix(publicURL, "/"):
-		srv.GET(path.Join(publicURL, "/:filepath"), app.ServeS3Media, uploadSecurityHdrs)
-	}
+	app.mountUploads(uploadSecurityHdrs)
 
 	// Register all HTTP handlers.
 	initHTTPHandlers(srv, app)
@@ -1174,11 +1166,13 @@ func initCron(co *core.Core, db *sqlx.DB) {
 		} else {
 			schedule, err := parseCronString(intval)
 			if err == nil {
-				_, err = c.Schedule(schedule, func() {
+				var id cron.ID
+				id, err = c.Schedule(schedule, func() {
 					lo.Println("refreshing slow query cache")
 					_ = co.RefreshMatViews(true)
 					lo.Println("done refreshing slow query cache")
 				})
+				slowEntry = id
 			}
 			if err != nil {
 				lo.Printf("error initializing slow cache query cron: %v", err)
@@ -1211,6 +1205,7 @@ func initCron(co *core.Core, db *sqlx.DB) {
 	if len(c.Entries()) > 0 {
 		c.Start()
 	}
+	jobCron = c
 }
 
 // awaitReload waits for a SIGHUP signal to reload the app. Every setting change on the UI causes a reload.
@@ -1325,6 +1320,7 @@ func initAuth(co *core.Core, db *sql.DB, ko *koanf.Koanf) (bool, *auth.Auth) {
 	}
 
 	// Setup the sessio manager callbacks for getting and setting cookies.
+	var current *auth.Auth
 	cb := &auth.Callbacks{
 		GetCookie: func(name string, r any) (*http.Cookie, error) {
 			c := r.(*echo.Context)
@@ -1334,6 +1330,9 @@ func initAuth(co *core.Core, db *sql.DB, ko *koanf.Koanf) (bool, *auth.Auth) {
 		SetCookie: func(cookie *http.Cookie, w any) error {
 			c := w.(*echo.Context)
 			cookie.SameSite = http.SameSiteLaxMode
+			if current != nil && cookie.MaxAge > 0 {
+				cookie.MaxAge = int(current.SessionDuration().Seconds())
+			}
 			c.SetCookie(cookie)
 			return nil
 		},
@@ -1350,6 +1349,7 @@ func initAuth(co *core.Core, db *sql.DB, ko *koanf.Koanf) (bool, *auth.Auth) {
 	if err != nil {
 		lo.Fatalf("error initializing auth: %v", err)
 	}
+	current = a
 
 	roleID, err := co.GetSuperAdminRoleID()
 	if err != nil {

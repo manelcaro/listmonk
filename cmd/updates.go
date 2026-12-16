@@ -36,7 +36,7 @@ var reSemver = regexp.MustCompile(`-(.*)`)
 // checkUpdates is a blocking function that checks for updates to the app
 // at the given intervals. On detecting a new update (new semver), it
 // sets the global update status that renders a prompt on the UI.
-func (a *App) checkUpdates(curVersion string, interval time.Duration) {
+func (a *App) checkUpdates(curVersion string, interval time.Duration, stop <-chan struct{}) {
 	// Strip -* suffix.
 	curVersion = reSemver.ReplaceAllString(curVersion, "")
 
@@ -81,14 +81,47 @@ func (a *App) checkUpdates(curVersion string, interval time.Duration) {
 
 	// Give a 15 minute buffer after app start in case the admin wants to disable
 	// update checks entirely and not make a request to upstream.
-	time.Sleep(time.Minute * 15)
+	if !waitOrStop(time.Minute*15, stop) {
+		return
+	}
 	fnCheck()
 
 	// Thereafter, check every $interval.
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		fnCheck()
+	for {
+		select {
+		case <-stopChan(stop):
+			return
+		case <-ticker.C:
+			fnCheck()
+		}
 	}
+}
+
+func (a *App) checkUpdatesStop(curVersion string, interval time.Duration, stop <-chan struct{}) {
+	a.checkUpdates(curVersion, interval, stop)
+}
+
+func waitOrStop(d time.Duration, stop <-chan struct{}) bool {
+	if stop == nil {
+		time.Sleep(d)
+		return true
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-stop:
+		return false
+	case <-t.C:
+		return true
+	}
+}
+
+func stopChan(stop <-chan struct{}) <-chan struct{} {
+	if stop == nil {
+		return nil
+	}
+	return stop
 }

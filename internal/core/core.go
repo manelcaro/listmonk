@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/knadh/listmonk/internal/i18n"
@@ -31,11 +32,13 @@ type Core struct {
 	h *Hooks
 
 	events        EventFunc
+	constsFn      func() Constants
 	consts        Constants
 	optinThrottle *throttle.Throttle
 	i18n          *i18n.I18n
 	db            *sqlx.DB
 	q             *models.Queries
+	qMu           sync.RWMutex
 	log           *log.Logger
 }
 
@@ -90,7 +93,30 @@ func New(o *Opt, h *Hooks) *Core {
 	}
 }
 
-// RefreshMatViews refreshes all materialized views.
+// SwapTracking replaces the analytics statements that depend on individual tracking.
+func (c *Core) SwapTracking(src *models.Queries) {
+	c.qMu.Lock()
+	defer c.qMu.Unlock()
+	c.q.GetCampaignViewCounts = src.GetCampaignViewCounts
+	c.q.GetCampaignClickCounts = src.GetCampaignClickCounts
+	c.q.GetCampaignLinkCounts = src.GetCampaignLinkCounts
+	c.q.GetCampaignTotalViewCounts = src.GetCampaignTotalViewCounts
+	c.q.GetCampaignTotalClickCounts = src.GetCampaignTotalClickCounts
+	c.q.GetListViewCounts = src.GetListViewCounts
+	c.q.GetListClickCounts = src.GetListClickCounts
+	c.q.GetListBounceCounts = src.GetListBounceCounts
+	c.q.GetListLinkCounts = src.GetListLinkCounts
+	c.q.GetListTotalViewCounts = src.GetListTotalViewCounts
+	c.q.GetListTotalClickCounts = src.GetListTotalClickCounts
+}
+func (c *Core) SetConstants(fn func() Constants) { c.constsFn = fn }
+
+func (c *Core) cnst() Constants {
+	if c.constsFn != nil {
+		return c.constsFn()
+	}
+	return c.consts
+}
 func (c *Core) RefreshMatViews(concurrent bool) error {
 	for _, v := range []string{matDashboardCharts, matDashboardCounts, matListSubStats, matListCharts} {
 		_ = c.RefreshMatView(v, true)
@@ -117,7 +143,7 @@ func (c *Core) RefreshMatView(name string, concurrent bool) error {
 
 // refreshCache refreshes a Postgres materialized view if caching is disabled.
 func (c *Core) refreshCache(name string, concurrent bool) error {
-	if c.consts.CacheSlowQueries {
+	if c.cnst().CacheSlowQueries {
 		return nil
 	}
 

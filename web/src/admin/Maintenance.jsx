@@ -4,7 +4,6 @@ import { t, tc, ts } from '../i18n.js';
 import {
   Field, Notice, PageHead, confirmAction, useAction, useLoad, useToast, Button } from '../ui.jsx';
 import { useSession } from './session.jsx';
-import { awaitRestart } from './settings/common.jsx';
 
 // 'YYYY-MM-DD' for today minus n days, the value format of <input type="date" className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">.
 function daysAgo(n) {
@@ -174,7 +173,6 @@ function Database() {
   const settings = useLoad('/api/settings');
   const save = useAction();
   const [form, setForm] = useState(null);
-  const [restarting, setRestarting] = useState(false);
 
   useEffect(() => {
     if (!settings.data) return;
@@ -186,19 +184,16 @@ function Database() {
     e.preventDefault();
     const out = await save.run(() => api('/api/settings/maintenance.db', { method: 'PUT', body: form }));
     if (out === undefined) return;
-    if (out && out.needs_restart) {
+    if (out && out.pending) {
       toast(t('maintenance.savedNeedsRestart'));
     } else {
-      setRestarting(true);
-      const ok = await awaitRestart();
-      setRestarting(false);
-      toast(ok ? t('settings.page.saved') : t('settings.page.savedNoAnswer'), ok ? 'ok' : 'error');
+      toast(t('settings.page.saved'), 'ok');
     }
     settings.reload();
     reloadSession();
   }
 
-  const busy = save.busy || restarting;
+  const busy = save.busy;
   return (
     <form className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0" onSubmit={onSubmit}>
       <h3>{t('globals.terms.database')}</h3>
@@ -225,7 +220,7 @@ function Database() {
               />
             </Field>
             <div className="mt-auto flex flex-wrap gap-1">
-              <Button type="submit" disabled={busy} variant="default">{restarting ? t('globals.buttons.restarting') : (save.busy ? t('globals.buttons.saving') : t('globals.buttons.save'))}</Button>
+              <Button type="submit" disabled={busy} variant="default">{save.busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button>
             </div>
           </div>
         </fieldset>

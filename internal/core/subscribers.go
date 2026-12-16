@@ -382,7 +382,7 @@ func (c *Core) InsertSubscriber(sub models.Subscriber, listIDs []int, listUUIDs 
 	}
 
 	hasOptin := false
-	if !preconfirm && c.consts.SendOptinConfirmation {
+	if !preconfirm && c.cnst().SendOptinConfirmation {
 		// Send a confirmation e-mail (if there are any double opt-in lists).
 		num, err := c.sendOptinConfirmation(out, listIDs, assertOptin)
 		if assertOptin && err != nil {
@@ -485,7 +485,7 @@ func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs 
 	}
 
 	hasOptin := false
-	if !preconfirm && c.consts.SendOptinConfirmation {
+	if !preconfirm && c.cnst().SendOptinConfirmation {
 		// Send a confirmation e-mail (if there are any double opt-in lists).
 		num, err := c.sendOptinConfirmation(out, listIDs, assertOptin)
 		if assertOptin && err != nil {

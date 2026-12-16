@@ -3,6 +3,7 @@ package bounce
 import (
 	"errors"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -63,6 +64,10 @@ type Manager struct {
 	Lettermint   *webhooks.Lettermint
 	queries      *Queries
 	opt          Opt
+	mu           sync.Mutex
+	scanning     bool
+	started      bool
+	pending      *Opt
 	log          *log.Logger
 }
 
@@ -128,9 +133,12 @@ func New(opt Opt, q *Queries, lo *log.Logger) (*Manager, error) {
 // Run is a blocking function that listens for bounce events from webhooks and or mailboxes
 // and executes them on the DB.
 func (m *Manager) Run() {
-	if m.opt.MailboxEnabled {
+	m.mu.Lock()
+	if m.opt.MailboxEnabled && !m.started {
+		m.started = true
 		go m.runMailboxScanner()
 	}
+	m.mu.Unlock()
 
 	for b := range m.queue {
 		if b.CreatedAt.IsZero() {
@@ -143,15 +151,107 @@ func (m *Manager) Run() {
 	}
 }
 
+// Update applies bounce settings. A scan already in progress finishes with the
+// previous settings. The new settings apply when that scan returns. A failure
+// at that point is logged by the scanner.
+func (m *Manager) Update(opt Opt) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.scanning {
+		cp := opt
+		m.pending = &cp
+		return nil
+	}
+	if err := m.apply(opt); err != nil {
+		return err
+	}
+	if opt.MailboxEnabled && !m.started {
+		m.started = true
+		go m.runMailboxScanner()
+	}
+	return nil
+}
+
+func (m *Manager) apply(opt Opt) error {
+	m.opt = opt
+	m.mailbox = nil
+	m.SES = nil
+	m.Azure = nil
+	m.Sendgrid = nil
+	m.Postmark = nil
+	m.Forwardemail = nil
+	m.Lettermint = nil
+
+	if opt.MailboxEnabled {
+		switch opt.MailboxType {
+		case "pop":
+			m.mailbox = mailbox.NewPOP(opt.Mailbox, m.log)
+		default:
+			return errors.New("unknown bounce mailbox type")
+		}
+	}
+	if opt.WebhooksEnabled {
+		if opt.SES.Enabled {
+			m.SES = webhooks.NewSES(opt.SES.TopicARNs)
+		}
+		if opt.AzureEnabled {
+			m.Azure = webhooks.NewAzure(opt.AzureSharedSecret, opt.AzureSharedSecretHeader)
+		}
+		if opt.Sendgrid.Enabled {
+			sg, err := webhooks.NewSendgrid(opt.Sendgrid.Key)
+			if err != nil {
+				m.log.Printf("error initializing sendgrid webhooks: %v", err)
+			} else {
+				m.Sendgrid = sg
+			}
+		}
+		if opt.Postmark.Enabled {
+			m.Postmark = webhooks.NewPostmark(opt.Postmark.Username, opt.Postmark.Password)
+		}
+		if opt.ForwardEmail.Enabled {
+			m.Forwardemail = webhooks.NewForwardemail([]byte(opt.ForwardEmail.Key))
+		}
+		if opt.Lettermint.Enabled {
+			m.Lettermint = webhooks.NewLettermint([]byte(opt.Lettermint.Key))
+		}
+	}
+	return nil
+}
+
 // runMailboxScanner runs a blocking loop that scans the mailbox at given intervals.
 func (m *Manager) runMailboxScanner() {
 	for {
-		m.log.Printf("scanning bounce mailbox %s", m.opt.Mailbox.Host)
-		if err := m.mailbox.Scan(1000, m.queue); err != nil {
-			m.log.Printf("error scanning bounce mailbox: %v", err)
+		m.mu.Lock()
+		enabled := m.opt.MailboxEnabled && m.mailbox != nil
+		box := m.mailbox
+		host := m.opt.Mailbox.Host
+		if enabled {
+			m.scanning = true
+		}
+		m.mu.Unlock()
+
+		if enabled {
+			m.log.Printf("scanning bounce mailbox %s", host)
+			if err := box.Scan(1000, m.queue); err != nil {
+				m.log.Printf("error scanning bounce mailbox: %v", err)
+			}
 		}
 
-		time.Sleep(m.opt.Mailbox.ScanInterval)
+		m.mu.Lock()
+		m.scanning = false
+		pend := m.pending
+		m.pending = nil
+		sleep := m.opt.Mailbox.ScanInterval
+		m.mu.Unlock()
+		if pend != nil {
+			if err := m.apply(*pend); err != nil {
+				m.log.Printf("error applying bounce settings: %v", err)
+			}
+		}
+		if sleep <= 0 {
+			sleep = time.Minute
+		}
+		time.Sleep(sleep)
 	}
 }
 

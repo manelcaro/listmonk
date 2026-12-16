@@ -396,6 +396,8 @@ func (c *Core) GetRunningCampaignStats(hasAllPerm bool, permittedLists []int) ([
 }
 
 func (c *Core) GetCampaignAnalyticsCounts(campIDs []int, typ, fromDate, toDate, interval string) ([]models.CampaignAnalyticsCount, error) {
+	c.qMu.RLock()
+	defer c.qMu.RUnlock()
 	// Pick campaign view counts or click counts.
 	var stmt *sqlx.Stmt
 	switch typ {
@@ -418,6 +420,8 @@ func (c *Core) GetCampaignAnalyticsCounts(campIDs []int, typ, fromDate, toDate, 
 
 // GetCampaignAnalyticsLinks returns link click analytics for the given campaign IDs.
 func (c *Core) GetCampaignAnalyticsLinks(ids []int, fromDate, toDate string) ([]models.CampaignAnalyticsLink, error) {
+	c.qMu.RLock()
+	defer c.qMu.RUnlock()
 	return c.getAnalyticsLinks(c.q.GetCampaignLinkCounts, ids, fromDate, toDate)
 }
 

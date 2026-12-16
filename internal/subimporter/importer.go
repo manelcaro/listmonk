@@ -187,6 +187,20 @@ func New(opt Options, db *sql.DB, i *i18n.I18n) *Importer {
 	return &im
 }
 
+// SetDomains replaces the domain blocklist and allowlist.
+func (im *Importer) SetDomains(block, allow []string) {
+	im.Lock()
+	defer im.Unlock()
+	mp, wild := makeDomainMap(block)
+	im.domainBlocklist = mp
+	im.hasBlocklistWildcards = wild
+	im.hasBlocklist = len(mp) > 0
+	mp, wild = makeDomainMap(allow)
+	im.domainAllowlist = mp
+	im.hasAllowlistWildcards = wild
+	im.hasAllowlist = len(mp) > 0
+}
+
 // NewSession returns an new instance of Session. It takes the name
 // of the uploaded file, but doesn't do anything with it but retains it for stats.
 func (im *Importer) NewSession(opt SessionOpt) (*Session, error) {
@@ -708,9 +722,18 @@ func (im *Importer) SanitizeEmail(email string) (string, error) {
 		return "", errors.New(im.i18n.T("globals.messages.invalidEmail"))
 	}
 
+	im.RLock()
+	hasAllow := im.hasAllowlist
+	hasBlock := im.hasBlocklist
+	allowWild := im.hasAllowlistWildcards
+	blockWild := im.hasBlocklistWildcards
+	allow := im.domainAllowlist
+	block := im.domainBlocklist
+	im.RUnlock()
+
 	// Check if the e-mail's domain is blocklisted. The e-mail domain and blocklist config
 	// are always lowercase.
-	if im.hasAllowlist || im.hasBlocklist {
+	if hasAllow || hasBlock {
 		d := strings.Split(addr, "@")
 		if len(d) != 2 {
 			return addr, nil
@@ -719,12 +742,12 @@ func (im *Importer) SanitizeEmail(email string) (string, error) {
 		domain := d[1]
 
 		// If there's an allowlist, check if the domain is in it. Checking blocklist after that is moot.
-		if im.hasAllowlist {
-			if !im.checkInList(domain, im.hasAllowlistWildcards, im.domainAllowlist) {
+		if hasAllow {
+			if !im.checkInList(domain, allowWild, allow) {
 				return "", errors.New(im.i18n.T("subscribers.domainBlocklisted"))
 			}
-		} else if im.hasBlocklist {
-			if im.checkInList(domain, im.hasBlocklistWildcards, im.domainBlocklist) {
+		} else if hasBlock {
+			if im.checkInList(domain, blockWild, block) {
 				return "", errors.New(im.i18n.T("subscribers.domainBlocklisted"))
 			}
 		}

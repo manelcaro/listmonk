@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"maps"
@@ -96,10 +97,16 @@ type CampStats struct {
 // and message pushes.
 type Manager struct {
 	cfg        Config
+	settings   func() Config
+	signerFn   func() *urlsign.Signer
+	onIdle     func()
 	store      Store
 	i18n       *i18n.I18n
 	urlSigner  *urlsign.Signer
 	messengers map[string]Messenger
+	msgrBox    atomic.Pointer[msgrSet]
+	wMu        sync.Mutex
+	slots      []chan struct{}
 	fnNotify   func(subject string, data any) error
 	log        *log.Logger
 
@@ -218,8 +225,107 @@ func New(cfg Config, store Store, i *i18n.I18n, signer *urlsign.Signer, l *log.L
 		slidingStart: time.Now(),
 	}
 	m.tplFuncs = m.makeGnericFuncMap()
+	m.msgrBox.Store(&msgrSet{list: m.messengers})
 
 	return m
+}
+
+// msgrSet is one generation of messengers. Pushes in flight keep the set alive
+// until they return, so Close runs after the last Push on that set.
+type msgrSet struct {
+	list map[string]Messenger
+	wg   sync.WaitGroup
+}
+
+// SetSettings makes campaign reads take the shared configuration.
+func (m *Manager) SetSettings(fn func() Config) { m.settings = fn }
+
+// SetSigner makes link signing read the current signer.
+func (m *Manager) SetSigner(fn func() *urlsign.Signer) { m.signerFn = fn }
+
+// SetOnIdle runs fn when the last campaign pipe finishes.
+func (m *Manager) SetOnIdle(fn func()) { m.onIdle = fn }
+
+func (m *Manager) rc() Config {
+	if m.settings != nil {
+		return m.settings()
+	}
+	return m.cfg
+}
+
+func (m *Manager) signer() *urlsign.Signer {
+	if m.signerFn != nil {
+		return m.signerFn()
+	}
+	return m.urlSigner
+}
+
+// ReplaceMessengers swaps the messenger set. Campaigns whose messenger name
+// disappears are paused. The previous set is closed after its Pushes return.
+func (m *Manager) ReplaceMessengers(next map[string]Messenger) {
+	if next == nil {
+		next = map[string]Messenger{}
+	}
+	fresh := &msgrSet{list: next}
+	old := m.msgrBox.Swap(fresh)
+	m.messengers = next
+
+	m.pipesMut.RLock()
+	var missing []int
+	for id, p := range m.pipes {
+		if _, ok := next[p.camp.Messenger]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	m.pipesMut.RUnlock()
+	for _, id := range missing {
+		m.StopCampaign(id)
+		_ = m.store.UpdateCampaignStatus(id, models.CampaignStatusPaused)
+		m.log.Printf("paused campaign %d: messenger is no longer configured", id)
+	}
+
+	if old == nil {
+		return
+	}
+	go func() {
+		old.wg.Wait()
+		for _, ms := range old.list {
+			_ = ms.Close()
+		}
+	}()
+}
+
+func (m *Manager) pushMsgr(name string, msg models.Message) error {
+	b := m.msgrBox.Load()
+	if b == nil {
+		return fmt.Errorf("unknown messenger %s", name)
+	}
+	ms, ok := b.list[name]
+	if !ok {
+		return fmt.Errorf("unknown messenger %s", name)
+	}
+	b.wg.Add(1)
+	defer b.wg.Done()
+	return ms.Push(msg)
+}
+
+// SetConcurrency starts or stops message workers. The message channel stays open.
+func (m *Manager) SetConcurrency(n int) {
+	if n < 1 {
+		n = 1
+	}
+	m.wMu.Lock()
+	defer m.wMu.Unlock()
+	for len(m.slots) < n {
+		stop := make(chan struct{})
+		m.slots = append(m.slots, stop)
+		go m.worker(stop)
+	}
+	for len(m.slots) > n {
+		stop := m.slots[len(m.slots)-1]
+		m.slots = m.slots[:len(m.slots)-1]
+		close(stop)
+	}
 }
 
 // AddMessenger adds a Messenger messaging backend to the manager.
@@ -272,8 +378,11 @@ func (m *Manager) PushCampaignMessage(msg CampaignMessage) error {
 
 // HasMessenger checks if a given messenger is registered.
 func (m *Manager) HasMessenger(id string) bool {
-	_, ok := m.messengers[id]
-
+	b := m.msgrBox.Load()
+	if b == nil {
+		return false
+	}
+	_, ok := b.list[id]
 	return ok
 }
 
@@ -306,16 +415,13 @@ func (m *Manager) GetCampaignStats(id int) CampStats {
 // until all subscribers are exhausted, at which point, a campaign is marked
 // as "finished".
 func (m *Manager) Run() {
-	if m.cfg.ScanCampaigns {
+	if m.rc().ScanCampaigns {
 		// Periodically scan campaigns and push running campaigns to nextPipes
 		// to fetch subscribers from the campaign.
-		go m.scanCampaigns(m.cfg.ScanInterval)
+		go m.scanCampaigns(m.rc().ScanInterval)
 	}
 
-	// Spawn N message workers.
-	for i := 0; i < m.cfg.Concurrency; i++ {
-		go m.worker()
-	}
+	m.SetConcurrency(m.rc().Concurrency)
 
 	// Indefinitely wait on the pipe queue to fetch the next set of subscribers
 	// for any active campaigns.
@@ -398,43 +504,43 @@ func (m *Manager) GetTpl(id int) (*models.Template, error) {
 func (m *Manager) TemplateFuncs(c *models.Campaign, opts ...models.CampOpt) template.FuncMap {
 	f := template.FuncMap{
 		"TrackLink": func(url string, msg *CampaignMessage) string {
-			if m.cfg.DisableTracking {
+			if m.rc().DisableTracking {
 				return url
 			}
 
 			subUUID := msg.Subscriber.UUID
-			if !m.cfg.IndividualTracking {
+			if !m.rc().IndividualTracking {
 				subUUID = dummyUUID
 			}
 
 			return m.trackLink(url, msg.Campaign.UUID, subUUID)
 		},
 		"TrackView": func(msg *CampaignMessage) template.HTML {
-			if m.cfg.DisableTracking {
+			if m.rc().DisableTracking {
 				return template.HTML("")
 			}
 
 			subUUID := msg.Subscriber.UUID
-			if !m.cfg.IndividualTracking {
+			if !m.rc().IndividualTracking {
 				subUUID = dummyUUID
 			}
 
 			// Use a 1x1 invisible tracking pixel with explicit dimensions and CSS
 			// visibility properties for better anti-spam filter compatibility.
 			return template.HTML(fmt.Sprintf(`<img src="%s" width="1" height="1" style="display:none;max-height:0;max-width:0;opacity:0" alt="">`,
-				fmt.Sprintf(m.cfg.ViewTrackURL, msg.Campaign.UUID, subUUID)))
+				fmt.Sprintf(m.rc().ViewTrackURL, msg.Campaign.UUID, subUUID)))
 		},
 		"UnsubscribeURL": func(msg *CampaignMessage) string {
 			return msg.unsubURL
 		},
 		"ManageURL": func(msg *CampaignMessage) string {
-			return m.urlSigner.Sign(fmt.Sprintf(m.cfg.ManageURL, msg.Campaign.UUID, msg.Subscriber.UUID), msg.linkExpiry)
+			return m.signer().Sign(fmt.Sprintf(m.rc().ManageURL, msg.Campaign.UUID, msg.Subscriber.UUID), msg.linkExpiry)
 		},
 		"OptinURL": func(msg *CampaignMessage, query ...string) string {
 			var q string
 			if len(query) > 0 {
 				q = html.UnescapeString(query[0])
-			} else if m.urlSigner.Enabled() {
+			} else if m.signer().Enabled() {
 				lists := url.Values{}
 				for _, uuid := range msg.Campaign.ListUUIDs {
 					lists.Add("l", uuid)
@@ -445,16 +551,16 @@ func (m *Manager) TemplateFuncs(c *models.Campaign, opts ...models.CampOpt) temp
 				}
 			}
 
-			return m.urlSigner.Sign(fmt.Sprintf(m.cfg.OptinURL, msg.Subscriber.UUID, q), msg.linkExpiry)
+			return m.signer().Sign(fmt.Sprintf(m.rc().OptinURL, msg.Subscriber.UUID, q), msg.linkExpiry)
 		},
 		"MessageURL": func(msg *CampaignMessage) string {
-			return m.urlSigner.Sign(fmt.Sprintf(m.cfg.MessageURL, c.UUID, msg.Subscriber.UUID), msg.linkExpiry)
+			return m.signer().Sign(fmt.Sprintf(m.rc().MessageURL, c.UUID, msg.Subscriber.UUID), msg.linkExpiry)
 		},
 		"ArchiveURL": func() string {
-			return m.cfg.ArchiveURL
+			return m.rc().ArchiveURL
 		},
 		"RootURL": func() string {
-			return m.cfg.RootURL
+			return m.rc().RootURL
 		},
 	}
 
@@ -532,11 +638,13 @@ func (m *Manager) scanCampaigns(tick time.Duration) {
 
 // worker is a blocking function that perpetually listents to events (message) on different
 // queues and processes them.
-func (m *Manager) worker() {
+func (m *Manager) worker(stop <-chan struct{}) {
 	// Counter to keep track of the message / sec rate limit.
 	numMsg := 0
 	for {
 		select {
+		case <-stop:
+			return
 		// Campaign message.
 		case msg, ok := <-m.campMsgQ:
 			if !ok {
@@ -551,7 +659,7 @@ func (m *Manager) worker() {
 			}
 
 			// Pause on hitting the message rate.
-			if numMsg >= m.cfg.MessageRate {
+			if numMsg >= m.rc().MessageRate {
 				time.Sleep(time.Second)
 				numMsg = 0
 			}
@@ -575,7 +683,7 @@ func (m *Manager) worker() {
 			h.Set(models.EmailHeaderSubscriberUUID, msg.Subscriber.UUID)
 
 			// Attach List-Unsubscribe headers?
-			if m.cfg.UnsubHeader {
+			if m.rc().UnsubHeader {
 				h.Set("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
 				h.Set("List-Unsubscribe", `<`+msg.unsubURL+`>`)
 			}
@@ -591,7 +699,7 @@ func (m *Manager) worker() {
 			out.Headers = h
 
 			// Push the message to the messenger.
-			err := m.messengers[msg.Campaign.Messenger].Push(out)
+			err := m.pushMsgr(msg.Campaign.Messenger, out)
 			if err != nil {
 				m.log.Printf("error sending message in campaign %s: subscriber %d: %v", msg.Campaign.Name, msg.Subscriber.ID, err)
 			}
@@ -623,7 +731,7 @@ func (m *Manager) worker() {
 			}
 
 			// Push the message to the messenger.
-			if err := m.messengers[msg.Messenger].Push(msg); err != nil {
+			if err := m.pushMsgr(msg.Messenger, msg); err != nil {
 				m.log.Printf("error sending message '%s': %v", msg.Subject, err)
 			}
 		}
@@ -662,7 +770,7 @@ func (m *Manager) nextCampaigns() ([]*models.Campaign, error) {
 // trackLink register a URL and return its UUID to be used in message templates
 // for tracking links.
 func (m *Manager) trackLink(url, campUUID, subUUID string) string {
-	if m.cfg.DisableTracking {
+	if m.rc().DisableTracking {
 		return url
 	}
 
@@ -671,7 +779,7 @@ func (m *Manager) trackLink(url, campUUID, subUUID string) string {
 	m.linksMut.RLock()
 	if uu, ok := m.links[url]; ok {
 		m.linksMut.RUnlock()
-		return fmt.Sprintf(m.cfg.LinkTrackURL, uu, campUUID, subUUID)
+		return fmt.Sprintf(m.rc().LinkTrackURL, uu, campUUID, subUUID)
 	}
 	m.linksMut.RUnlock()
 
@@ -688,7 +796,7 @@ func (m *Manager) trackLink(url, campUUID, subUUID string) string {
 	m.links[url] = uu
 	m.linksMut.Unlock()
 
-	return fmt.Sprintf(m.cfg.LinkTrackURL, uu, campUUID, subUUID)
+	return fmt.Sprintf(m.rc().LinkTrackURL, uu, campUUID, subUUID)
 }
 
 // sendNotif sends a notification to registered admin e-mails.

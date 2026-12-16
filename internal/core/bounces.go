@@ -62,7 +62,7 @@ func (c *Core) GetBounce(id int, allLists bool, listIDs []int) (models.Bounce, e
 
 // RecordBounce records a new bounce.
 func (c *Core) RecordBounce(b models.Bounce) error {
-	action, ok := c.consts.BounceActions[b.Type]
+	action, ok := c.cnst().BounceActions[b.Type]
 	if !ok {
 		return echo.NewHTTPError(http.StatusBadRequest, c.i18n.Ts("globals.messages.invalidData")+": "+b.Type)
 	}

@@ -8,11 +8,13 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
 // I18n offers translation functions over a language map.
 type I18n struct {
+	mu                      sync.RWMutex
 	Code                    string `json:"code"`
 	Name                    string `json:"name"`
 	langMap                 map[string]string
@@ -62,6 +64,8 @@ func (i *I18n) Load(b []byte) error {
 		return err
 	}
 
+	i.mu.Lock()
+	defer i.mu.Unlock()
 	for k, v := range l {
 		i.langMap[k] = v
 	}
@@ -70,15 +74,38 @@ func (i *I18n) Load(b []byte) error {
 	return nil
 }
 
+// Replace swaps the language map for the JSON document b.
+func (i *I18n) Replace(b []byte) error {
+	n, err := New(b)
+	if err != nil {
+		return err
+	}
+
+	i.mu.Lock()
+	i.Code = n.Code
+	i.Name = n.Name
+	i.langMap = n.langMap
+	i.months = n.months
+	i.monthsShort = n.monthsShort
+	i.weekdays = n.weekdays
+	i.weekdaysShort = n.weekdaysShort
+	i.mu.Unlock()
+	return nil
+}
+
 // JSON returns the languagemap as raw JSON.
 func (i *I18n) JSON() []byte {
+	i.mu.RLock()
+	defer i.mu.RUnlock()
 	b, _ := json.Marshal(i.langMap)
 	return b
 }
 
 // T returns the translation for the given key similar to vue i18n's t().
 func (i *I18n) T(key string) string {
+	i.mu.RLock()
 	s, ok := i.langMap[key]
+	i.mu.RUnlock()
 	if !ok {
 		return key
 	}
@@ -100,7 +127,9 @@ func (i *I18n) Ts(key string, params ...string) string {
 		return key + `: Invalid arguments`
 	}
 
+	i.mu.RLock()
 	s, ok := i.langMap[key]
+	i.mu.RUnlock()
 	if !ok {
 		return key
 	}
@@ -119,7 +148,9 @@ func (i *I18n) Ts(key string, params ...string) string {
 // It expects the language string in the map to be of the form `Singular | Plural` and
 // returns `Plural` if n > 1, or `Singular` otherwise.
 func (i *I18n) Tc(key string, n int) string {
+	i.mu.RLock()
 	s, ok := i.langMap[key]
+	i.mu.RUnlock()
 	if !ok {
 		return key
 	}
@@ -139,11 +170,18 @@ func (i *I18n) FormatDate(t time.Time, layout string) string {
 	// as Go layout tokens.
 	layout = dateLayoutReplacer.Replace(layout)
 
+	i.mu.RLock()
+	month := i.months[int(t.Month())-1]
+	monthShort := i.monthsShort[int(t.Month())-1]
+	weekday := i.weekdays[int(t.Weekday())]
+	weekdayShort := i.weekdaysShort[int(t.Weekday())]
+	i.mu.RUnlock()
+
 	return strings.NewReplacer(
-		"\x00month\x00", i.months[int(t.Month())-1],
-		"\x00shortmonth\x00", i.monthsShort[int(t.Month())-1],
-		"\x00weekday\x00", i.weekdays[int(t.Weekday())],
-		"\x00shortweekday\x00", i.weekdaysShort[int(t.Weekday())],
+		"\x00month\x00", month,
+		"\x00shortmonth\x00", monthShort,
+		"\x00weekday\x00", weekday,
+		"\x00shortweekday\x00", weekdayShort,
 	).Replace(t.Format(layout))
 }
 

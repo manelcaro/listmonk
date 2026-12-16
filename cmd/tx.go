@@ -252,7 +252,7 @@ func (a *App) validateTxMessage(m models.TxMessage) (models.TxMessage, error) {
 	}
 
 	if m.FromEmail == "" {
-		m.FromEmail = a.cfg.FromEmail
+		m.FromEmail = a.view().FromEmail
 	}
 
 	if m.Messenger == "" {

@@ -841,6 +841,7 @@
     "settings.messengers.requestTimeoutHelp": "Tiempo de espera de la respuesta del servidor de postback (s para segundos, m para minutos).",
     "settings.messengers.urlHelp": "URL raíz del servidor Postback",
     "settings.needsRestart": "Configuración cambiada. Pause todas las campañas y reinicie la aplicación.",
+    "settings.pendingCampaign": "Ajustes guardados. Se aplicarán cuando terminen las campañas en curso.",
     "settings.page.bounceMailboxName": "buzón de rebotes n.º {num}",
     "settings.page.matching": "{num} opción coincide | {num} opciones coinciden",
     "settings.page.messengerName": "mensajero n.º {num}",

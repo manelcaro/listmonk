@@ -11,6 +11,7 @@ import (
 	"net/textproto"
 	"regexp"
 	"strings"
+	"sync"
 	txttpl "text/template"
 
 	"github.com/knadh/listmonk/internal/messenger/email"
@@ -38,6 +39,7 @@ type Opt struct {
 }
 
 type Notifs struct {
+	mu sync.RWMutex
 	em *email.Emailer
 	lo *log.Logger
 
@@ -67,6 +69,20 @@ func Initialize(opt Opt, tpls *template.Template, txtTpls *txttpl.Template, em *
 	}
 }
 
+// Update changes the sender, the admin recipients, and the e-mail messenger.
+func Update(from string, emails []string, em *email.Emailer) {
+	if no == nil {
+		return
+	}
+	no.mu.Lock()
+	no.opt.FromEmail = from
+	no.opt.SystemEmails = append([]string(nil), emails...)
+	if em != nil {
+		no.em = em
+	}
+	no.mu.Unlock()
+}
+
 // NotifySystem sends out an e-mail notification to the admin emails.
 func NotifySystem(subject, tplName string, data any, hdr textproto.MIMEHeader) error {
 	return Notify(no.opt.SystemEmails, subject, tplName, data, hdr)
@@ -74,13 +90,22 @@ func NotifySystem(subject, tplName string, data any, hdr textproto.MIMEHeader) e
 
 // Notify sends out an e-mail notification.
 func Notify(toEmails []string, subject, tplName string, data any, hdr textproto.MIMEHeader) error {
+	if no == nil {
+		return nil
+	}
+	no.mu.RLock()
+	opt := no.opt
+	em := no.em
+	lo := no.lo
+	no.mu.RUnlock()
+
 	if len(toEmails) == 0 {
 		return nil
 	}
 
 	var buf bytes.Buffer
 	if err := Tpls.ExecuteTemplate(&buf, tplName, data); err != nil {
-		no.lo.Printf("error compiling notification template '%s': %v", tplName, err)
+		lo.Printf("error compiling notification template '%s': %v", tplName, err)
 		return err
 	}
 	body := buf.Bytes()
@@ -89,7 +114,7 @@ func Notify(toEmails []string, subject, tplName string, data any, hdr textproto.
 	tplNameText := tplName + "-text"
 	if TxtTpls != nil && TxtTpls.Lookup(tplNameText) != nil {
 		if err := TxtTpls.ExecuteTemplate(&bufAlt, tplNameText, data); err != nil {
-			no.lo.Printf("error compiling notification template '%s': %v", tplNameText, err)
+			lo.Printf("error compiling notification template '%s': %v", tplNameText, err)
 			return err
 		}
 	}
@@ -99,8 +124,8 @@ func Notify(toEmails []string, subject, tplName string, data any, hdr textproto.
 
 	m := models.Message{
 		Messenger:   email.MessengerName,
-		ContentType: no.opt.ContentType,
-		From:        no.opt.FromEmail,
+		ContentType: opt.ContentType,
+		From:        opt.FromEmail,
 		To:          toEmails,
 		Subject:     subject,
 		Body:        body,
@@ -109,8 +134,8 @@ func Notify(toEmails []string, subject, tplName string, data any, hdr textproto.
 	}
 
 	// Send the message.
-	if err := no.em.Push(m); err != nil {
-		no.lo.Printf("error sending admin notification (%s): %v", subject, err)
+	if err := em.Push(m); err != nil {
+		lo.Printf("error sending admin notification (%s): %v", subject, err)
 		return err
 	}
 

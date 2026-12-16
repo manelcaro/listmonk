@@ -47,7 +47,11 @@ type systemStats struct {
 // GetDashboardSystem returns the host and runtime stats shown on the dashboard.
 func (a *App) GetDashboardSystem(c *echo.Context) error {
 	s := getSystemStats()
-	s.CacheSlowQueries = ko.Bool("app.cache_slow_queries")
+	if a.hub != nil {
+		s.CacheSlowQueries = a.hub.constants().CacheSlowQueries
+	} else {
+		s.CacheSlowQueries = ko.Bool("app.cache_slow_queries")
+	}
 
 	return c.JSON(http.StatusOK, okResp{s})
 }

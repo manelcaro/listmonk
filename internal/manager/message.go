@@ -12,7 +12,7 @@ import (
 // to message templates while they're compiled. It represents a message from
 // a campaign that's bound to a single Subscriber.
 func (m *Manager) NewCampaignMessage(c *models.Campaign, s models.Subscriber, expiry ...time.Time) (CampaignMessage, error) {
-	expires := m.urlSigner.GetExpiry()
+	expires := m.signer().GetExpiry()
 	if len(expiry) > 0 {
 		expires = expiry[0]
 	}
@@ -24,7 +24,7 @@ func (m *Manager) NewCampaignMessage(c *models.Campaign, s models.Subscriber, ex
 		subject:    c.Subject,
 		from:       c.FromEmail,
 		to:         s.Email,
-		unsubURL:   m.urlSigner.Sign(fmt.Sprintf(m.cfg.UnsubURL, c.UUID, s.UUID), expires),
+		unsubURL:   m.signer().Sign(fmt.Sprintf(m.rc().UnsubURL, c.UUID, s.UUID), expires),
 		linkExpiry: expires,
 	}
 

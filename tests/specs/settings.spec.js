@@ -11,17 +11,16 @@ async function settings(page) {
   return (await res.json()).data;
 }
 
-// Saving reloads the backend. Wait for the UI's health check before navigating.
+// Saving settings applies them in the running process. Wait until Save is enabled again.
 async function save(page, status = 200) {
   const response = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/settings'
     && r.request().method() === 'PUT');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   expect((await response).status()).toBe(status);
   if (status === 200) {
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
     await expect(page.getByText('"Settings" updated', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   }
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 }
 
 async function remove(page, item, accept = true) {

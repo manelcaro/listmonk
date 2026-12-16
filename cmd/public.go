@@ -152,8 +152,8 @@ func (a *App) SubscriptionPage(c *echo.Context) error {
 	// Get the expiry validated by hasSignedURL() and use that again in the preview's signed URLs.
 	expiry := c.Get("linkExpiry").(time.Time)
 
-	unsubURL := fmt.Sprintf(a.urlCfg.UnsubURL, c.Param("campUUID"), subUUID)
-	manageURL := fmt.Sprintf(a.urlCfg.ManageURL, c.Param("campUUID"), subUUID)
+	unsubURL := fmt.Sprintf(a.urls().UnsubURL, c.Param("campUUID"), subUUID)
+	manageURL := fmt.Sprintf(a.urls().ManageURL, c.Param("campUUID"), subUUID)
 	if lists := (url.Values{"l": c.QueryParams()["l"]}).Encode(); lists != "" {
 		unsubURL += "?" + lists
 		manageURL += "&" + lists
@@ -161,12 +161,12 @@ func (a *App) SubscriptionPage(c *echo.Context) error {
 
 	out := unsubTpl{
 		Subscriber:       s,
-		UnsubURL:         a.urlCfg.Signer.Sign(unsubURL, expiry),
-		ManageURL:        a.urlCfg.Signer.Sign(manageURL, expiry),
-		AllowBlocklist:   a.cfg.Privacy.AllowBlocklist,
-		AllowExport:      a.cfg.Privacy.AllowExport,
-		AllowWipe:        a.cfg.Privacy.AllowWipe,
-		AllowPreferences: a.cfg.Privacy.AllowPreferences,
+		UnsubURL:         a.urls().Signer.Sign(unsubURL, expiry),
+		ManageURL:        a.urls().Signer.Sign(manageURL, expiry),
+		AllowBlocklist:   a.view().Privacy.AllowBlocklist,
+		AllowExport:      a.view().Privacy.AllowExport,
+		AllowWipe:        a.view().Privacy.AllowWipe,
+		AllowPreferences: a.view().Privacy.AllowPreferences,
 		AllowManage:      a.allowSubManage(),
 	}
 
@@ -177,10 +177,10 @@ func (a *App) SubscriptionPage(c *echo.Context) error {
 
 	// Managing prefs and data requires the link e-mailed to the subscriber.
 	if showManage && out.AllowManage {
-		if authExp, ok := a.urlCfg.Signer.VerifyAuth(signedURL(c)); ok {
+		if authExp, ok := a.urls().Signer.VerifyAuth(signedURL(c)); ok {
 			out.ShowManage = true
-			out.ExportURL = a.urlCfg.Signer.SignAuth(a.urlCfg.RootURL+"/subscription/export/"+subUUID, authExp)
-			out.WipeURL = a.urlCfg.Signer.SignAuth(a.urlCfg.RootURL+"/subscription/wipe/"+subUUID, authExp)
+			out.ExportURL = a.urls().Signer.SignAuth(a.urls().RootURL+"/subscription/export/"+subUUID, authExp)
+			out.WipeURL = a.urls().Signer.SignAuth(a.urls().RootURL+"/subscription/wipe/"+subUUID, authExp)
 		} else if c.Request().URL.Query().Has("auth") {
 			// Invalid or expired e-mailed link.
 			return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidRequest"))
@@ -190,7 +190,7 @@ func (a *App) SubscriptionPage(c *echo.Context) error {
 	}
 
 	// Get the subscriber's lists for managing preferences.
-	if out.ShowManage && a.cfg.Privacy.AllowPreferences {
+	if out.ShowManage && a.view().Privacy.AllowPreferences {
 		// Get the subscriber's lists from the DB to render in the template.
 		subs, err := a.core.GetSubscriptions(0, subUUID, false)
 		if err != nil {
@@ -233,7 +233,7 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 	var (
 		campUUID  = c.Param("campUUID")
 		subUUID   = c.Param("subUUID")
-		blocklist = a.cfg.Privacy.AllowBlocklist && req.Blocklist
+		blocklist = a.view().Privacy.AllowBlocklist && req.Blocklist
 	)
 	if (manage || blocklist) && !a.hasManageAuth(c) {
 		return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidRequest"))
@@ -256,7 +256,7 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 	}
 
 	// Is preference management enabled?
-	if !a.cfg.Privacy.AllowPreferences {
+	if !a.view().Privacy.AllowPreferences {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("public.invalidFeature"))
 	}
 
@@ -327,11 +327,11 @@ func (a *App) OptinPage(c *echo.Context) error {
 
 		// Unsigned links may name the lists in the body. Signed links must use
 		// only the lists covered by the URL signature.
-		if !a.urlCfg.Signer.Enabled() && len(body.ListUUIDs) > 0 {
+		if !a.urls().Signer.Enabled() && len(body.ListUUIDs) > 0 {
 			req.ListUUIDs = body.ListUUIDs
 		}
 	}
-	if a.urlCfg.Signer.Enabled() && len(req.ListUUIDs) == 0 {
+	if a.urls().Signer.Enabled() && len(req.ListUUIDs) == 0 {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidUUID"))
 	}
 
@@ -355,7 +355,7 @@ func (a *App) OptinPage(c *echo.Context) error {
 		return c.JSON(http.StatusOK, okResp{outcome{a.i18n.T("public.noSubTitle"), a.i18n.Ts("public.noSubInfo")}})
 	}
 
-	if confirm || !a.cfg.ShowOptinPage {
+	if confirm || !a.view().ShowOptinPage {
 		return a.confirmOptinSubscription(c, subUUID, req.ListUUIDs, lists)
 	}
 
@@ -371,7 +371,7 @@ func (a *App) confirmOptinSubscription(c *echo.Context, subUUID string, listUUID
 	}
 
 	meta := models.JSON{}
-	if a.cfg.Privacy.RecordOptinIP {
+	if a.view().Privacy.RecordOptinIP {
 		if h := c.Request().Header.Get("X-Forwarded-For"); h != "" {
 			meta["optin_ip"] = h
 		} else if h, _, err := net.SplitHostPort(c.Request().RemoteAddr); err == nil {
@@ -391,11 +391,11 @@ func (a *App) confirmOptinSubscription(c *echo.Context, subUUID string, listUUID
 // sites. The browser is redirected to the React subscription page, which shows
 // the outcome from the result or error query parameter.
 func (a *App) SubscriptionForm(c *echo.Context) error {
-	if !a.cfg.EnablePublicSubPage {
+	if !a.view().EnablePublicSubPage {
 		return echo.NewHTTPError(http.StatusNotFound, a.i18n.T("public.invalidFeature"))
 	}
 
-	page := a.urlCfg.RootURL + "/subscription/form"
+	page := a.urls().RootURL + "/subscription/form"
 	fail := func(msg string) error {
 		return c.Redirect(http.StatusSeeOther, page+"?"+url.Values{"error": {msg}}.Encode())
 	}
@@ -428,7 +428,7 @@ func (a *App) SubscriptionForm(c *echo.Context) error {
 
 	// Redirect to a custom page if a trusted '?next' is set.
 	if nextURL := strings.TrimSpace(c.FormValue("next")); nextURL != "" {
-		for _, d := range a.cfg.Security.TrustedURLs {
+		for _, d := range a.view().Security.TrustedURLs {
 			if d != "*" && nextURL == d {
 				return c.Redirect(http.StatusSeeOther, nextURL)
 			}
@@ -447,7 +447,7 @@ func (a *App) SubscriptionForm(c *echo.Context) error {
 // PublicSubscription handles subscription requests coming from public
 // API calls.
 func (a *App) PublicSubscription(c *echo.Context) error {
-	if !a.cfg.EnablePublicSubAPI {
+	if !a.view().EnablePublicSubAPI {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("public.invalidFeature"))
 	}
 
@@ -471,7 +471,7 @@ func (a *App) LinkRedirect(c *echo.Context) error {
 	)
 
 	// If tracking is globally disabled, resolve the URL without recording a click.
-	if a.cfg.Privacy.DisableTracking {
+	if a.view().Privacy.DisableTracking {
 		url, err := a.core.GetLinkURL(linkUUID)
 		if err != nil {
 			e := err.(*echo.HTTPError)
@@ -482,7 +482,7 @@ func (a *App) LinkRedirect(c *echo.Context) error {
 
 	// If individual tracking is disabled, do not record the subscriber ID.
 	subUUID := c.Param("subUUID")
-	if !a.cfg.Privacy.IndividualTracking {
+	if !a.view().Privacy.IndividualTracking {
 		subUUID = ""
 	}
 
@@ -501,14 +501,14 @@ func (a *App) LinkRedirect(c *echo.Context) error {
 // the {{ TrackView }} template tag in campaigns.
 func (a *App) RegisterCampaignView(c *echo.Context) error {
 	// If tracking is globally disabled, return the pixel without recording.
-	if a.cfg.Privacy.DisableTracking {
+	if a.view().Privacy.DisableTracking {
 		c.Response().Header().Set("Cache-Control", "no-cache")
 		return c.Blob(http.StatusOK, "image/png", pixelPNG)
 	}
 
 	// If individual tracking is disabled, do not record the subscriber ID.
 	subUUID := c.Param("subUUID")
-	if !a.cfg.Privacy.IndividualTracking {
+	if !a.view().Privacy.IndividualTracking {
 		subUUID = ""
 	}
 
@@ -530,14 +530,14 @@ func (a *App) RegisterCampaignView(c *echo.Context) error {
 // privacy feature and the data that's exported is dependent on the configuration.
 func (a *App) SelfExportSubscriberData(c *echo.Context) error {
 	// Is export allowed?
-	if !a.cfg.Privacy.AllowExport {
+	if !a.view().Privacy.AllowExport {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("public.invalidFeature"))
 	}
 
 	// Get the subscriber's data. A single query that gets the profile,
 	// list subscriptions, campaign views, and link clicks. Names of
 	// private lists are replaced with "Private list".
-	_, b, err := a.exportSubscriberData(0, c.Param("subUUID"), a.cfg.Privacy.Exportable, true, nil)
+	_, b, err := a.exportSubscriberData(0, c.Param("subUUID"), a.view().Privacy.Exportable, true, nil)
 	if err != nil {
 		a.log.Printf("error exporting subscriber data: %s", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, a.i18n.Ts("public.errorProcessingRequest"))
@@ -552,7 +552,7 @@ func (a *App) SelfExportSubscriberData(c *echo.Context) error {
 // clicks remain as orphan data unconnected to any subscriber.
 func (a *App) WipeSubscriberData(c *echo.Context) error {
 	// Is wiping allowed?
-	if !a.cfg.Privacy.AllowWipe {
+	if !a.view().Privacy.AllowWipe {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("public.invalidFeature"))
 	}
 
@@ -568,7 +568,7 @@ func (a *App) WipeSubscriberData(c *echo.Context) error {
 // GetPublicSubscriptionForm returns the public lists and the captcha settings for the
 // public subscription page.
 func (a *App) GetPublicSubscriptionForm(c *echo.Context) error {
-	if !a.cfg.EnablePublicSubPage {
+	if !a.view().EnablePublicSubPage {
 		return echo.NewHTTPError(http.StatusNotFound, a.i18n.Ts("public.invalidFeature"))
 	}
 
@@ -596,14 +596,14 @@ func (a *App) GetPublicSubscriptionForm(c *echo.Context) error {
 		out.Lists = append(out.Lists, list{UUID: l.UUID, Name: l.Name, Description: l.Description})
 	}
 
-	if a.cfg.Security.Captcha.Altcha.Enabled {
+	if a.view().Security.Captcha.Altcha.Enabled {
 		out.Captcha.Provider = captcha.ProviderAltcha
-		out.Captcha.Complexity = a.cfg.Security.Captcha.Altcha.Complexity
-	} else if a.cfg.Security.Captcha.HCaptcha.Enabled {
+		out.Captcha.Complexity = a.view().Security.Captcha.Altcha.Complexity
+	} else if a.view().Security.Captcha.HCaptcha.Enabled {
 		out.Captcha.Provider = captcha.ProviderHCaptcha
-		out.Captcha.Key = a.cfg.Security.Captcha.HCaptcha.Key
+		out.Captcha.Key = a.view().Security.Captcha.HCaptcha.Key
 	}
-	out.EnablePublicArchive = a.cfg.EnablePublicArchive
+	out.EnablePublicArchive = a.view().EnablePublicArchive
 
 	return c.JSON(http.StatusOK, okResp{out})
 }
@@ -612,7 +612,7 @@ func (a *App) GetPublicSubscriptionForm(c *echo.Context) error {
 // /api/public/subscription, it depends on app.enable_public_subscription_page
 // and checks the captcha.
 func (a *App) SubmitPublicSubscriptionForm(c *echo.Context) error {
-	if !a.cfg.EnablePublicSubPage {
+	if !a.view().EnablePublicSubPage {
 		return echo.NewHTTPError(http.StatusNotFound, a.i18n.Ts("public.invalidFeature"))
 	}
 
@@ -820,7 +820,7 @@ func (a *App) sendSubManageLink(c *echo.Context) error {
 			IP        string
 			UserAgent string
 		}{
-			ManageURL: a.urlCfg.Signer.SignAuth(fmt.Sprintf(a.urlCfg.ManageURL, c.Param("campUUID"), sub.UUID), time.Now().Add(subManageLinkTTL)),
+			ManageURL: a.urls().Signer.SignAuth(fmt.Sprintf(a.urls().ManageURL, c.Param("campUUID"), sub.UUID), time.Now().Add(subManageLinkTTL)),
 			IP:        c.RealIP(),
 			UserAgent: c.Request().UserAgent(),
 		}
@@ -836,7 +836,7 @@ func (a *App) sendSubManageLink(c *echo.Context) error {
 
 // hasManageAuth reports whether the request URL is a valid management link e-mailed by sendSubManageLink().
 func (a *App) hasManageAuth(c *echo.Context) bool {
-	_, ok := a.urlCfg.Signer.VerifyAuth(signedURL(c))
+	_, ok := a.urls().Signer.VerifyAuth(signedURL(c))
 	return ok
 }
 
@@ -858,5 +858,5 @@ func signedURL(c *echo.Context) *url.URL {
 
 // allowSubManage reports whether any of the subscriber preference or data management features are enabled.
 func (a *App) allowSubManage() bool {
-	return a.cfg.Privacy.AllowPreferences || a.cfg.Privacy.AllowBlocklist || a.cfg.Privacy.AllowExport || a.cfg.Privacy.AllowWipe
+	return a.view().Privacy.AllowPreferences || a.view().Privacy.AllowBlocklist || a.view().Privacy.AllowExport || a.view().Privacy.AllowWipe
 }

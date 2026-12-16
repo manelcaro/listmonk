@@ -48,22 +48,22 @@ type serverConfig struct {
 
 func (a *App) makeServerConfig() (serverConfig, error) {
 	out := serverConfig{
-		RootURL:       a.urlCfg.RootURL,
-		FromEmail:     a.cfg.FromEmail,
-		FromEmails:    a.cfg.FromEmails,
-		Lang:          a.cfg.Lang,
-		Permissions:   a.cfg.PermissionsRaw,
-		HasLegacyUser: a.cfg.HasLegacyUser,
+		RootURL:       a.urls().RootURL,
+		FromEmail:     a.view().FromEmail,
+		FromEmails:    a.view().FromEmails,
+		Lang:          a.view().Lang,
+		Permissions:   a.view().PermissionsRaw,
+		HasLegacyUser: a.view().HasLegacyUser,
 		Privacy: struct {
 			DisableTracking    bool `json:"disable_tracking"`
 			IndividualTracking bool `json:"individual_tracking"`
 		}{
-			DisableTracking:    a.cfg.Privacy.DisableTracking,
-			IndividualTracking: a.cfg.Privacy.IndividualTracking,
+			DisableTracking:    a.view().Privacy.DisableTracking,
+			IndividualTracking: a.view().Privacy.IndividualTracking,
 		},
 	}
-	out.PublicSubscription.Enabled = a.cfg.EnablePublicSubPage
-	for _, d := range a.cfg.Security.TrustedURLs {
+	out.PublicSubscription.Enabled = a.view().EnablePublicSubPage
+	for _, d := range a.view().Security.TrustedURLs {
 		if d == "*" {
 			continue
 		}
@@ -71,21 +71,21 @@ func (a *App) makeServerConfig() (serverConfig, error) {
 	}
 
 	// CAPTCHA.
-	if a.cfg.Security.Captcha.Altcha.Enabled {
+	if a.view().Security.Captcha.Altcha.Enabled {
 		out.PublicSubscription.CaptchaEnabled = true
 		out.PublicSubscription.CaptchaProvider = null.StringFrom(captcha.ProviderAltcha)
-		out.PublicSubscription.AltchaComplexity = a.cfg.Security.Captcha.Altcha.Complexity
-	} else if a.cfg.Security.Captcha.HCaptcha.Enabled {
+		out.PublicSubscription.AltchaComplexity = a.view().Security.Captcha.Altcha.Complexity
+	} else if a.view().Security.Captcha.HCaptcha.Enabled {
 		out.PublicSubscription.CaptchaEnabled = true
 		out.PublicSubscription.CaptchaProvider = null.StringFrom(captcha.ProviderHCaptcha)
-		out.PublicSubscription.CaptchaKey = null.StringFrom(a.cfg.Security.Captcha.HCaptcha.Key)
+		out.PublicSubscription.CaptchaKey = null.StringFrom(a.view().Security.Captcha.HCaptcha.Key)
 	}
 
-	out.PublicArchive = a.cfg.EnablePublicArchive
-	out.Appearance.CustomCSS = string(a.cfg.Appearance.AdminCSS)
-	out.Appearance.CustomJS = string(a.cfg.Appearance.AdminJS)
+	out.PublicArchive = a.view().EnablePublicArchive
+	out.Appearance.CustomCSS = string(a.view().Appearance.AdminCSS)
+	out.Appearance.CustomJS = string(a.view().Appearance.AdminJS)
 
-	out.MediaProvider = a.cfg.MediaUpload.Provider
+	out.MediaProvider = a.view().MediaUpload.Provider
 
 	// Language list.
 	langList, err := getI18nLangList(a.fs)

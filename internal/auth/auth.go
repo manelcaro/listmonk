@@ -199,6 +199,52 @@ func (o *Auth) initOIDC() error {
 	return nil
 }
 
+// ApplyOIDC installs OIDC settings. The previous provider stays in place until
+// the new provider answers.
+func (o *Auth) ApplyOIDC(cfg OIDCConfig) error {
+	if !cfg.Enabled {
+		o.Lock()
+		o.cfg.OIDC = cfg
+		o.provider = nil
+		o.verifier = nil
+		o.oauthCfg = oauth2.Config{}
+		o.pkce = false
+		o.Unlock()
+		return nil
+	}
+
+	trial := &Auth{cfg: Config{OIDC: cfg}, log: o.log}
+	if err := trial.initOIDC(); err != nil {
+		return err
+	}
+
+	o.Lock()
+	o.cfg.OIDC = cfg
+	o.provider = trial.provider
+	o.verifier = trial.verifier
+	o.oauthCfg = trial.oauthCfg
+	o.pkce = trial.pkce
+	o.Unlock()
+	return nil
+}
+
+// SessionDuration returns the duration applied to sessions created from now on.
+func (o *Auth) SessionDuration() time.Duration {
+	o.RLock()
+	defer o.RUnlock()
+	return o.cfg.SessionDuration
+}
+
+// SetSessionDuration changes the duration stored for sessions created from now on.
+func (o *Auth) SetSessionDuration(d time.Duration) {
+	if d < time.Second {
+		d = 7 * 24 * time.Hour
+	}
+	o.Lock()
+	o.cfg.SessionDuration = d
+	o.Unlock()
+}
+
 // getProvider returns the OIDC provider, initializing it if necessary.
 func (o *Auth) getProvider() (*oidc.Provider, error) {
 	o.Lock()

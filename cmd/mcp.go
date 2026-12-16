@@ -362,7 +362,7 @@ func (a *App) mcpTransport(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		h := c.Request().Header
 		if origins, present := h["Origin"]; present {
-			allowed := trustedURLsToCORSOrigins(append([]string{a.urlCfg.RootURL}, a.cfg.Security.TrustedURLs...))
+			allowed := trustedURLsToCORSOrigins(append([]string{a.urls().RootURL}, a.view().Security.TrustedURLs...))
 			// A CORS wildcard must not disable MCP's DNS rebinding protection.
 			if len(origins) != 1 || origins[0] == "" || origins[0] == "*" || !slices.Contains(allowed, origins[0]) {
 				return echo.NewHTTPError(http.StatusForbidden, "invalid MCP origin")

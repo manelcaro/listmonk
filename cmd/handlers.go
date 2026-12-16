@@ -31,13 +31,18 @@ var (
 func initHTTPHandlers(e *echo.Echo, a *App) {
 	e.HTTPErrorHandler = a.handleHTTPErr
 
-	// Configure CORS middleware if domains are configured.
-	if corsOrigins := trustedURLsToCORSOrigins(a.cfg.Security.TrustedURLs); len(corsOrigins) > 0 {
-		e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
-			AllowOrigins: corsOrigins,
-			AllowHeaders: []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept, echo.HeaderAuthorization},
-		}))
-	}
+	e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			origins := trustedURLsToCORSOrigins(a.view().Security.TrustedURLs)
+			if len(origins) == 0 {
+				return next(c)
+			}
+			return middleware.CORSWithConfig(middleware.CORSConfig{
+				AllowOrigins: origins,
+				AllowHeaders: []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept, echo.HeaderAuthorization},
+			})(next)(c)
+		}
+	})
 
 	// =================================================================
 	// Authenticated /api/* handlers.
@@ -194,10 +199,7 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.PUT("/api/roles/lists/:id", pm(hasID(a.UpdateListRole), auth.PermRolesManage))
 		g.DELETE("/api/roles/:id", pm(hasID(a.DeleteRole), auth.PermRolesManage))
 
-		if a.cfg.BounceWebhooksEnabled {
-			// Private authenticated bounce endpoint.
-			g.POST("/webhooks/bounce", pm(a.BounceWebhook, auth.PermWebhooksPostBounce))
-		}
+		g.POST("/webhooks/bounce", pm(a.BounceWebhook, auth.PermWebhooksPostBounce))
 	}
 
 	// =================================================================
@@ -206,15 +208,9 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		// Public unauthenticated endpoints.
 		g := e.Group("")
 
-		if a.cfg.BounceWebhooksEnabled {
-			// Public bounce endpoints for webservices like SES.
-			g.POST("/webhooks/service/:service", a.BounceWebhook)
-		}
-
-		if a.cfg.Security.OIDC.Enabled {
-			g.POST("/auth/oidc", a.OIDCLogin)
-			g.GET("/auth/oidc", a.OIDCFinish)
-		}
+		g.POST("/webhooks/service/:service", a.BounceWebhook)
+		g.POST("/auth/oidc", a.OIDCLogin)
+		g.GET("/auth/oidc", a.OIDCFinish)
 
 		// Public APIs.
 		g.GET("/api/public/lists", a.GetPublicLists)
@@ -239,12 +235,10 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.GET("/api/public/captcha/altcha", a.AltchaChallenge)
 		g.GET("/api/public/appearance", a.GetPublicAppearance)
 		g.GET("/api/public/lang", a.GetAppLang)
-		if a.cfg.EnablePublicArchive {
-			g.GET("/api/public/archive", a.GetCampaignArchives)
-			g.GET("/api/public/archive/latest", a.GetLatestArchive)
-			g.GET("/api/public/archive/list/:listUUID", a.GetCampaignArchives)
-			g.GET("/api/public/archive/:id", a.GetPublicArchive)
-		}
+		g.GET("/api/public/archive", a.GetCampaignArchives)
+		g.GET("/api/public/archive/latest", a.GetLatestArchive)
+		g.GET("/api/public/archive/list/:listUUID", a.GetCampaignArchives)
+		g.GET("/api/public/archive/:id", a.GetPublicArchive)
 
 		// /public/static/* file server is registered in initHTTPServer().
 		// Plain HTML subscription forms embedded on other sites post here. Go
@@ -258,10 +252,8 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 		g.GET("/campaign/:campUUID/:subUUID", noIndex(a.hasUUID(a.hasSignedURL(a.ViewCampaignMessage), "campUUID", "subUUID")))
 		g.GET("/campaign/:campUUID/:subUUID/px.png", noIndex(a.hasUUID(a.RegisterCampaignView, "campUUID", "subUUID")))
 
-		if a.cfg.EnablePublicArchive {
-			g.GET("/archive.xml", a.GetCampaignArchivesFeed)
-			g.GET("/archive/list/:listUUID", a.GetListArchivesFeed)
-		}
+		g.GET("/archive.xml", a.GetCampaignArchivesFeed)
+		g.GET("/archive/list/:listUUID", a.GetListArchivesFeed)
 
 		// Public health API endpoint.
 		g.GET("/health", a.HealthCheck)
@@ -299,12 +291,12 @@ func (a *App) GetPublicAppearance(c *echo.Context) error {
 		CustomJS      string `json:"custom_js"`
 		ShowPoweredBy bool   `json:"show_powered_by"`
 	}{
-		SiteName:      a.cfg.SiteName,
-		LogoURL:       a.urlCfg.LogoURL,
-		FaviconURL:    a.urlCfg.FaviconURL,
-		CustomCSS:     string(a.cfg.Appearance.PublicCSS),
-		CustomJS:      string(a.cfg.Appearance.PublicJS),
-		ShowPoweredBy: a.cfg.Appearance.ShowPoweredBy,
+		SiteName:      a.view().SiteName,
+		LogoURL:       a.urls().LogoURL,
+		FaviconURL:    a.urls().FaviconURL,
+		CustomCSS:     string(a.view().Appearance.PublicCSS),
+		CustomJS:      string(a.view().Appearance.PublicJS),
+		ShowPoweredBy: a.view().Appearance.ShowPoweredBy,
 	}})
 }
 
@@ -327,7 +319,7 @@ func (a *App) hasSignedURL(next echo.HandlerFunc) echo.HandlerFunc {
 		c.Response().Header().Set("Cache-Control", "no-store")
 
 		// Signatures cover listmonk's canonical paths without the root URL prefix.
-		expiry, ok := a.urlCfg.Signer.Verify(signedURL(c))
+		expiry, ok := a.urls().Signer.Verify(signedURL(c))
 		if !ok {
 			return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidRequest"))
 		}

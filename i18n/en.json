@@ -844,6 +844,7 @@
     "settings.messengers.requestTimeoutHelp": "Time to wait for the postback server to respond (s for second, m for minute).",
     "settings.messengers.urlHelp": "Root URL of the Postback server.",
     "settings.needsRestart": "Settings changed. Pause all running campaigns and restart the app.",
+    "settings.pendingCampaign": "Settings saved. They will apply when the running campaigns finish.",
     "settings.page.bounceMailboxName": "bounce mailbox #{num}",
     "settings.page.matching": "{num} matching setting | {num} matching settings",
     "settings.page.messengerName": "messenger #{num}",

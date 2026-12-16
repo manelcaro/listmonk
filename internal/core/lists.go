@@ -232,7 +232,7 @@ func (c *Core) GetListCharts(id int, campaignViews bool) (types.JSONText, error)
 		err error
 	)
 
-	if c.consts.CacheSlowQueries {
+	if c.cnst().CacheSlowQueries {
 		err = c.q.GetListCharts.Get(&out, id, campaignViews)
 	} else {
 		err = c.db.Get(&out, c.q.GetListChartsLive, id, campaignViews)
@@ -248,6 +248,8 @@ func (c *Core) GetListCharts(id int, campaignViews bool) (types.JSONText, error)
 
 // GetListAnalyticsCounts returns subscriptions or campaign events grouped by list.
 func (c *Core) GetListAnalyticsCounts(ids []int, typ, fromDate, toDate, interval string) ([]models.CampaignAnalyticsCount, error) {
+	c.qMu.RLock()
+	defer c.qMu.RUnlock()
 	var stmt *sqlx.Stmt
 	switch typ {
 	case models.AnalyticsTypeSubscriptions:
@@ -272,5 +274,7 @@ func (c *Core) GetListAnalyticsCounts(ids []int, typ, fromDate, toDate, interval
 
 // GetListAnalyticsLinks returns link counts across campaigns by lists.
 func (c *Core) GetListAnalyticsLinks(ids []int, fromDate, toDate string) ([]models.CampaignAnalyticsLink, error) {
+	c.qMu.RLock()
+	defer c.qMu.RUnlock()
 	return c.getAnalyticsLinks(c.q.GetListLinkCounts, ids, fromDate, toDate)
 }

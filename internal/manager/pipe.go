@@ -35,7 +35,12 @@ type pipe struct {
 // newPipe adds a campaign to the process queue.
 func (m *Manager) newPipe(c *models.Campaign) (*pipe, error) {
 	// Validate messenger.
-	if _, ok := m.messengers[c.Messenger]; !ok {
+	b := m.msgrBox.Load()
+	if b == nil {
+		m.store.UpdateCampaignStatus(c.ID, models.CampaignStatusCancelled)
+		return nil, fmt.Errorf("unknown messenger %s on campaign %s", c.Messenger, c.Name)
+	}
+	if _, ok := b.list[c.Messenger]; !ok {
 		m.store.UpdateCampaignStatus(c.ID, models.CampaignStatusCancelled)
 		return nil, fmt.Errorf("unknown messenger %s on campaign %s", c.Messenger, c.Name)
 	}
@@ -98,7 +103,7 @@ func (p *pipe) NextSubscribers() (bool, error) {
 	}
 
 	// Fetch the next batch of subscribers from a 'running' campaign.
-	subs, err := p.m.store.NextSubscribers(p.camp.ID, p.lastFetched, p.m.cfg.BatchSize)
+	subs, err := p.m.store.NextSubscribers(p.camp.ID, p.lastFetched, p.m.rc().BatchSize)
 	if err != nil {
 		return false, fmt.Errorf("error fetching campaign subscribers (%s): %v", p.camp.Name, err)
 	}
@@ -118,9 +123,9 @@ func (p *pipe) NextSubscribers() (bool, error) {
 	p.pendingMut.Unlock()
 
 	// Is there a sliding window limit configured?
-	hasSliding := p.m.cfg.SlidingWindow &&
-		p.m.cfg.SlidingWindowRate > 0 &&
-		p.m.cfg.SlidingWindowDuration.Seconds() > 1
+	hasSliding := p.m.rc().SlidingWindow &&
+		p.m.rc().SlidingWindowRate > 0 &&
+		p.m.rc().SlidingWindowDuration.Seconds() > 1
 
 	// Push messages.
 	for _, s := range subs {
@@ -144,19 +149,19 @@ func (p *pipe) NextSubscribers() (bool, error) {
 			diff := time.Since(p.m.slidingStart)
 
 			// Window has expired. Reset the clock.
-			if diff >= p.m.cfg.SlidingWindowDuration {
+			if diff >= p.m.rc().SlidingWindowDuration {
 				p.m.slidingStart = time.Now()
 				p.m.slidingCount = 0
 			}
 
 			// Have the messages exceeded the limit?
 			p.m.slidingCount++
-			if p.m.slidingCount >= p.m.cfg.SlidingWindowRate {
-				wait := p.m.cfg.SlidingWindowDuration - diff
+			if p.m.slidingCount >= p.m.rc().SlidingWindowRate {
+				wait := p.m.rc().SlidingWindowDuration - diff
 
 				p.m.log.Printf("messages exceeded (%d) for the window (%v since %s). Sleeping for %s.",
 					p.m.slidingCount,
-					p.m.cfg.SlidingWindowDuration,
+					p.m.rc().SlidingWindowDuration,
 					p.m.slidingStart.Format(time.RFC822Z),
 					wait.Round(time.Second)*1)
 
@@ -172,18 +177,18 @@ func (p *pipe) NextSubscribers() (bool, error) {
 // OnError keeps track of the number of errors that occur while sending messages
 // and pauses the campaign if the error threshold is met.
 func (p *pipe) OnError() {
-	if p.m.cfg.MaxSendErrors < 1 {
+	if p.m.rc().MaxSendErrors < 1 {
 		return
 	}
 
 	// If the error threshold is met, pause the campaign.
 	count := p.errors.Add(1)
-	if int(count) < p.m.cfg.MaxSendErrors {
+	if int(count) < p.m.rc().MaxSendErrors {
 		return
 	}
 
 	p.Stop(true)
-	p.m.log.Printf("error count exceeded %d. pausing campaign %s", p.m.cfg.MaxSendErrors, p.camp.Name)
+	p.m.log.Printf("error count exceeded %d. pausing campaign %s", p.m.rc().MaxSendErrors, p.camp.Name)
 }
 
 // Stop "marks" a campaign as stopped. It doesn't actually stop the processing
@@ -245,7 +250,11 @@ func (p *pipe) cleanup() {
 	defer func() {
 		p.m.pipesMut.Lock()
 		delete(p.m.pipes, p.camp.ID)
+		idle := len(p.m.pipes) == 0
 		p.m.pipesMut.Unlock()
+		if idle && p.m.onIdle != nil {
+			p.m.onIdle()
+		}
 	}()
 
 	// Wait for any pending periodic static syncs before flushing the final count.

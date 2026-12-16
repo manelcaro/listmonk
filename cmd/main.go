@@ -31,29 +31,35 @@ import (
 	"github.com/knadh/listmonk/models"
 	"github.com/knadh/paginator/v2"
 	"github.com/knadh/stuffbin"
+	"github.com/labstack/echo/v5"
 )
 
 // App contains the "global" shared components, controllers and fields.
 type App struct {
-	cfg        *Config
-	urlCfg     *UrlConfig
-	fs         stuffbin.FileSystem
-	db         *sqlx.DB
-	queries    *models.Queries
-	core       *core.Core
-	manager    *manager.Manager
-	messengers []manager.Messenger
-	emailMsgr  manager.Messenger
-	importer   *subimporter.Importer
-	auth       *auth.Auth
-	media      media.Store
-	bounce     *bounce.Manager
-	captcha    *captcha.Captcha
-	i18n       *i18n.I18n
-	pg         *paginator.Paginator
-	events     *events.Events
-	log        *log.Logger
-	bufLog     *buflog.BufLog
+	cfg          *Config
+	urlCfg       *UrlConfig
+	fs           stuffbin.FileSystem
+	db           *sqlx.DB
+	queries      *models.Queries
+	core         *core.Core
+	manager      *manager.Manager
+	messengers   []manager.Messenger
+	emailMsgr    manager.Messenger
+	importer     *subimporter.Importer
+	auth         *auth.Auth
+	media        media.Store
+	bounce       *bounce.Manager
+	captcha      *captcha.Captcha
+	i18n         *i18n.I18n
+	pg           *paginator.Paginator
+	events       *events.Events
+	log          *log.Logger
+	bufLog       *buflog.BufLog
+	hub          *settingsHub
+	eventsQueue  *eventhook.Queue
+	echo         *echo.Echo
+	updateStop   chan struct{}
+	uploadRoutes map[string]struct{}
 
 	about         about
 	fnOptinNotify func(models.Subscriber, []int) (int, error)
@@ -167,7 +173,28 @@ func initApp() {
 	}
 
 	// Prepare queries.
+	qSrc = cloneQueries(qMap)
 	queries = prepareQueries(qMap, db, ko)
+}
+
+func mustMedia(ko *koanf.Koanf) media.Store {
+	m, err := initMediaStore(ko)
+	if err != nil {
+		lo.Fatal(err)
+	}
+	return m
+}
+
+func mustMessengers() []manager.Messenger {
+	smtp, err := initSMTPMessengers()
+	if err != nil {
+		lo.Fatal(err)
+	}
+	post, err := initPostbackMessengers(ko)
+	if err != nil {
+		lo.Fatal(err)
+	}
+	return append(smtp, post...)
 }
 
 func main() {
@@ -184,15 +211,15 @@ func main() {
 		i18n = initI18n(ko.MustString("app.lang"), fs)
 
 		// Initialize the media store.
-		media = initMediaStore(ko)
+		media = mustMedia(ko)
 
-		fbOptinNotify = makeOptinNotifyHook(ko.Bool("privacy.unsubscribe_header"), urlCfg, queries, i18n)
+		fbOptinNotify = makeOptinNotifyHook(currentUnsubHeader, urlCfg, queries, i18n)
 
 		// Crud core.
 		core = initCore(fbOptinNotify, queries, db, i18n, ko)
 
 		// Initialize all messengers, SMTP and postback.
-		msgrs = append(initSMTPMessengers(), initPostbackMessengers(ko)...)
+		msgrs = mustMessengers()
 
 		// Campaign manager.
 		mgr = initCampaignManager(msgrs, queries, urlCfg, core, media, i18n, ko)
@@ -251,6 +278,23 @@ func main() {
 	// Start cronjobs.
 	initCron(core, db)
 
+	set, err := core.GetSettings()
+	if err != nil {
+		lo.Fatal(err)
+	}
+	live = &settingsHub{
+		cur:  set,
+		cfg:  cfg,
+		urls: urlCfg,
+		mgr: managerFromKo(manager.Config{
+			ScanInterval:  time.Second * 5,
+			ScanCampaigns: !ko.Bool("passive"),
+		}),
+		consts: constantsFromKo(),
+	}
+	mgr.SetOnIdle(func() { _ = live.promote() })
+	bindLive(core, mgr)
+
 	// Start the campaign manager workers. The campaign batches (fetch from DB, push out
 	// messages) get processed at the specified interval.
 	go mgr.Run()
@@ -291,14 +335,19 @@ func main() {
 		fnOptinNotify: fbOptinNotify,
 		about:         initAbout(queries, db),
 		chReload:      chReload,
+		hub:           live,
+		eventsQueue:   eventQueue,
 
 		// If there are no users, then the app needs to prompt for new user setup.
 		needsUserSetup: !hasUsers,
 	}
+	live.app = app
+	app.registerSettingsSubs()
 
 	// Star the update checker.
 	if ko.Bool("app.check_updates") {
-		go app.checkUpdates(versionString, time.Hour*24)
+		app.updateStop = make(chan struct{})
+		go app.checkUpdates(versionString, time.Hour*24, app.updateStop)
 	}
 
 	// Start the app server.

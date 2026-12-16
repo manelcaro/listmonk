@@ -92,7 +92,7 @@ func (a *App) Logout(c *echo.Context) error {
 	// There might be an OIDC logout URL to redirect to.
 	var logoutURL string
 	if err == nil && token != "" {
-		logoutURL, err = a.auth.GetOIDCLogoutURL(token, a.urlCfg.RootURL+uriAdmin+"/login")
+		logoutURL, err = a.auth.GetOIDCLogoutURL(token, a.urls().RootURL+uriAdmin+"/login")
 		if err != nil {
 			a.log.Printf("error getting OIDC logout URL: %v", err)
 		}
@@ -106,6 +106,9 @@ func (a *App) Logout(c *echo.Context) error {
 
 // OIDCLogin initializes an OIDC request and redirects to the OIDC provider for login.
 func (a *App) OIDCLogin(c *echo.Context) error {
+	if !a.view().Security.OIDC.Enabled {
+		return echo.NewHTTPError(http.StatusNotFound, "not found")
+	}
 	// Verify that the request came from the login page (CSRF).
 	nonce, err := c.Cookie("nonce")
 	if err != nil || nonce.Value == "" || nonce.Value != c.FormValue("nonce") {
@@ -146,7 +149,7 @@ func (a *App) setOIDCVerifierCookie(c *echo.Context, verifier string) {
 		Name:     "oidc_code_verifier",
 		Value:    verifier,
 		HttpOnly: true,
-		Secure:   strings.HasPrefix(a.urlCfg.RootURL, "https://"),
+		Secure:   strings.HasPrefix(a.urls().RootURL, "https://"),
 		Path:     "/",
 		SameSite: http.SameSiteLaxMode,
 	}
@@ -160,6 +163,9 @@ func (a *App) setOIDCVerifierCookie(c *echo.Context, verifier string) {
 
 // OIDCFinish receives the redirect callback from the OIDC provider and completes the handshake.
 func (a *App) OIDCFinish(c *echo.Context) error {
+	if !a.view().Security.OIDC.Enabled {
+		return echo.NewHTTPError(http.StatusNotFound, "not found")
+	}
 	// Verify that the request actually originated from the login request (which sets the nonce value).
 	nonce, err := c.Cookie("nonce")
 	if err != nil || nonce.Value == "" {
@@ -210,7 +216,7 @@ func (a *App) OIDCFinish(c *echo.Context) error {
 	user, userErr := a.core.GetUser(0, "", email)
 	if userErr != nil {
 		// If the user doesn't exist, and auto-creation is enabled, create a new user.
-		if httpErr, ok := userErr.(*echo.HTTPError); ok && httpErr.Code == http.StatusNotFound && a.cfg.Security.OIDC.AutoCreateUsers {
+		if httpErr, ok := userErr.(*echo.HTTPError); ok && httpErr.Code == http.StatusNotFound && a.view().Security.OIDC.AutoCreateUsers {
 			u, err := a.createOIDCUser(claims, c)
 			if err != nil {
 				return a.oidcLoginError(c, err)
@@ -228,8 +234,8 @@ func (a *App) OIDCFinish(c *echo.Context) error {
 	}
 
 	// Sync the roles from claims.
-	if a.cfg.Security.OIDC.AutoSyncRoles {
-		userRoleID, listRoleID := resolveOIDCRoles(claims.RawClaims, a.cfg.Security.OIDC.Roles, a.cfg.Security.OIDC.DefaultUserRoleID, a.cfg.Security.OIDC.DefaultListRoleID)
+	if a.view().Security.OIDC.AutoSyncRoles {
+		userRoleID, listRoleID := resolveOIDCRoles(claims.RawClaims, a.view().Security.OIDC.Roles, a.view().Security.OIDC.DefaultUserRoleID, a.view().Security.OIDC.DefaultListRoleID)
 		user.UserRoleID = userRoleID
 		user.ListRoleID = nil
 		if listRoleID > 0 {
@@ -260,15 +266,15 @@ func (a *App) OIDCFinish(c *echo.Context) error {
 // oidcProviderInfo returns the OIDC provider name and the logo file name in
 // /public/static/auth, or empty strings when OIDC is disabled.
 func (a *App) oidcProviderInfo() (string, string) {
-	if !a.cfg.Security.OIDC.Enabled {
+	if !a.view().Security.OIDC.Enabled {
 		return "", ""
 	}
 
 	// Defaults.
-	name := a.cfg.Security.OIDC.ProviderName
+	name := a.view().Security.OIDC.ProviderName
 	logo := "oidc.png"
 
-	u, err := url.Parse(a.cfg.Security.OIDC.ProviderURL)
+	u, err := url.Parse(a.view().Security.OIDC.ProviderURL)
 	if err == nil {
 		h := strings.Split(u.Hostname(), ".")
 
@@ -607,9 +613,9 @@ func (a *App) createOIDCUser(claims auth.OIDCclaim, c *echo.Context) (auth.User,
 
 	userRoleID, claimListRoleID := resolveOIDCRoles(
 		claims.RawClaims,
-		a.cfg.Security.OIDC.Roles,
-		a.cfg.Security.OIDC.DefaultUserRoleID,
-		a.cfg.Security.OIDC.DefaultListRoleID,
+		a.view().Security.OIDC.Roles,
+		a.view().Security.OIDC.DefaultUserRoleID,
+		a.view().Security.OIDC.DefaultListRoleID,
 	)
 
 	var listRoleID *int
@@ -735,7 +741,7 @@ func (a *App) createFirstUser(c *echo.Context, email, username, password, passwo
 			Type: auth.RoleTypeUser,
 			Name: null.NewString(auth.SuperAdminRoleName, true),
 		}
-		for p := range a.cfg.Permissions {
+		for p := range a.view().Permissions {
 			r.Permissions = append(r.Permissions, p)
 		}
 
@@ -810,7 +816,7 @@ func (a *App) sendPasswordReset(c *echo.Context, email string) error {
 	token = tmptokens.SetNX(email, passwordResetTTL, token).(string)
 
 	// Prepare the reset URL.
-	resetURL := fmt.Sprintf("%s/admin/reset?token=%s&email=%s", a.urlCfg.RootURL, token, url.QueryEscape(email))
+	resetURL := fmt.Sprintf("%s/admin/reset?token=%s&email=%s", a.urls().RootURL, token, url.QueryEscape(email))
 
 	// Prepare the email.
 	var msg bytes.Buffer
@@ -836,7 +842,7 @@ func (a *App) sendPasswordReset(c *echo.Context, email string) error {
 
 	// Send the email.
 	if err := a.emailMsgr.Push(models.Message{
-		From:    a.cfg.FromEmail,
+		From:    a.view().FromEmail,
 		To:      []string{email},
 		Subject: subject,
 		Body:    body,
@@ -859,7 +865,7 @@ func (a *App) GenerateTOTPQR(c *echo.Context) error {
 
 	// Generate a new TOTP key.
 	key, err := totp.Generate(totp.GenerateOpts{
-		Issuer:      a.cfg.SiteName,
+		Issuer:      a.view().SiteName,
 		AccountName: u.Email.String,
 	})
 	if err != nil {

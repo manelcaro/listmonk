@@ -216,7 +216,7 @@ func (a *App) ExportSubscribers(c *echo.Context) error {
 	}
 
 	// Get the batched export iterator.
-	exp, err := a.core.ExportSubscribers(c.Request().Context(), searchStr, query, subIDs, listIDs, subStatus, c.QueryParam("status"), a.cfg.DBBatchSize)
+	exp, err := a.core.ExportSubscribers(c.Request().Context(), searchStr, query, subIDs, listIDs, subStatus, c.QueryParam("status"), a.view().DBBatchSize)
 	if err != nil {
 		return err
 	}
@@ -776,7 +776,7 @@ func (a *App) ExportSubscriberData(c *echo.Context) error {
 
 	user := auth.GetUser(c)
 	allLists, listIDs := user.GetPermittedLists(auth.PermTypeGet | auth.PermTypeManage)
-	_, b, err := a.exportSubscriberData(id, "", a.cfg.Privacy.Exportable, allLists, listIDs)
+	_, b, err := a.exportSubscriberData(id, "", a.view().Privacy.Exportable, allLists, listIDs)
 	if err != nil {
 		a.log.Printf("error exporting subscriber data: %s", err)
 		return echo.NewHTTPError(http.StatusInternalServerError,
@@ -919,7 +919,7 @@ func formatSQLExp(q string) string {
 // makeOptinNotifyHook returns an enclosed callback that sends optin confirmation e-mails.
 // This is plugged into the 'core' package to send optin confirmations when a new subscriber is
 // created via `core.CreateSubscriber()`.
-func makeOptinNotifyHook(unsubHeader bool, u *UrlConfig, q *models.Queries, i *i18n.I18n) func(sub models.Subscriber, listIDs []int) (int, error) {
+func makeOptinNotifyHook(unsub func() bool, u *UrlConfig, q *models.Queries, i *i18n.I18n) func(sub models.Subscriber, listIDs []int) (int, error) {
 	return func(sub models.Subscriber, listIDs []int) (int, error) {
 		// Fetch double opt-in lists from the given list IDs.
 		// Get the list of subscription lists where the subscriber hasn't confirmed.
@@ -955,7 +955,7 @@ func makeOptinNotifyHook(unsubHeader bool, u *UrlConfig, q *models.Queries, i *i
 		hdr.Set(models.EmailHeaderSubscriberUUID, sub.UUID)
 
 		// Attach List-Unsubscribe headers?
-		if unsubHeader {
+		if unsub() {
 			unsubURL := out.UnsubURL
 			hdr.Set("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
 			hdr.Set("List-Unsubscribe", `<`+unsubURL+`>`)

@@ -110,7 +110,7 @@ func (a *App) ExportCampaignAnalytics(c *echo.Context) error {
 	switch typ {
 	case models.AnalyticsTypeViews:
 		wr.Write([]string{"campaign_id", "campaign_uuid", "campaign_name", "subscriber_id", "subscriber_uuid", "email", "subscriber_name", models.FieldCreatedAt})
-		next := a.core.ExportCampaignViews(since, a.cfg.DBBatchSize)
+		next := a.core.ExportCampaignViews(since, a.view().DBBatchSize)
 		for {
 			rows, err := next()
 			if err != nil {
@@ -134,7 +134,7 @@ func (a *App) ExportCampaignAnalytics(c *echo.Context) error {
 
 	case models.AnalyticsTypeClicks:
 		wr.Write([]string{"campaign_id", "campaign_uuid", "campaign_name", "subscriber_id", "subscriber_uuid", "email", "subscriber_name", "url", models.FieldCreatedAt})
-		next := a.core.ExportCampaignLinkClicks(since, a.cfg.DBBatchSize)
+		next := a.core.ExportCampaignLinkClicks(since, a.view().DBBatchSize)
 		for {
 			rows, err := next()
 			if err != nil {

@@ -9,7 +9,7 @@ import { BOUNCE_TYPES, BouncesTab } from './settings/BouncesTab.jsx';
 import { MessengersTab } from './settings/MessengersTab.jsx';
 import { SecurityTab } from './settings/SecurityTab.jsx';
 import { SmtpTab, smtpPayload } from './settings/SmtpTab.jsx';
-import { awaitRestart, commas, hasDummy, isDummy, lines, setIn } from './settings/common.jsx';
+import { commas, hasDummy, isDummy, lines, setIn } from './settings/common.jsx';
 
 // label is a translation key; it is translated when rendered.
 const TABS = [
@@ -229,12 +229,10 @@ export function Settings() {
       return;
     }
 
-    if (out && out.needs_restart) {
-      toast(t('settings.needsRestart'));
+    if (out && out.pending) {
+      toast(t('settings.pendingCampaign'));
     } else {
-      setBusy(t('globals.buttons.restarting'));
-      const ok = await awaitRestart();
-      toast(ok ? t('settings.page.saved') : t('settings.page.savedNoAnswer'), ok ? 'ok' : 'error');
+      toast(ts('globals.messages.updated', { name: t('globals.terms.settings') }), 'ok');
     }
     setBusy('');
     state.reload();

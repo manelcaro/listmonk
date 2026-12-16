@@ -80,7 +80,7 @@ func (a *App) getAnalytics(c *echo.Context, resource string) error {
 	}
 
 	// Views and clicks default to totals, with unique counts available when tracking is on.
-	if c.QueryParam("unique") != "true" || !a.cfg.Privacy.IndividualTracking {
+	if c.QueryParam("unique") != "true" || !a.view().Privacy.IndividualTracking {
 		switch typ {
 		case models.AnalyticsTypeViews:
 			typ = models.AnalyticsTypeTotalViews

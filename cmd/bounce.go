@@ -171,6 +171,9 @@ func (a *App) BlocklistBouncedSubscribers(c *echo.Context) error {
 
 // BounceWebhook handles incoming bounce webhook notifications from various providers.
 func (a *App) BounceWebhook(c *echo.Context) error {
+	if !a.view().BounceWebhooksEnabled {
+		return echo.NewHTTPError(http.StatusNotFound, "not found")
+	}
 	// If bounce processing is disabled, a.bounce will be nil.
 	// Return early to prevent nil pointer dereference.
 	if a.bounce == nil {

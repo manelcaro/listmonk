@@ -41,9 +41,9 @@ func (a *App) UploadMedia(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidData"))
 	}
 
-	if file.Size > a.cfg.MediaUpload.MaxFileSize*1024 {
+	if file.Size > a.view().MediaUpload.MaxFileSize*1024 {
 		return echo.NewHTTPError(http.StatusRequestEntityTooLarge,
-			a.i18n.Ts("media.fileTooLarge", "size", strconv.FormatInt(a.cfg.MediaUpload.MaxFileSize, 10)))
+			a.i18n.Ts("media.fileTooLarge", "size", strconv.FormatInt(a.view().MediaUpload.MaxFileSize, 10)))
 	}
 
 	// Read the file from the HTTP form.
@@ -61,8 +61,8 @@ func (a *App) UploadMedia(c *echo.Context) error {
 	)
 
 	// Validate file extension.
-	if !inArray("*", a.cfg.MediaUpload.Extensions) {
-		if ok := inArray(ext, a.cfg.MediaUpload.Extensions); !ok {
+	if !inArray("*", a.view().MediaUpload.Extensions) {
+		if ok := inArray(ext, a.view().MediaUpload.Extensions); !ok {
 			return echo.NewHTTPError(http.StatusBadRequest,
 				a.i18n.Ts("globals.messages.unsupportedFileType", "type", ext))
 		}
@@ -148,7 +148,7 @@ func (a *App) UploadMedia(c *echo.Context) error {
 	}
 
 	// Insert the media into the DB.
-	m, err := a.core.InsertMedia(fName, thumbfName, contentType, meta, c.Request().MultipartForm.Value["tags"], a.cfg.MediaUpload.Provider, a.media)
+	m, err := a.core.InsertMedia(fName, thumbfName, contentType, meta, c.Request().MultipartForm.Value["tags"], a.view().MediaUpload.Provider, a.media)
 	if err != nil {
 		cleanUp = true
 		return err
@@ -165,7 +165,7 @@ func (a *App) GetAllMedia(c *echo.Context) error {
 		pg = a.pg.NewFromURL(c.Request().URL.Query())
 	)
 	// Fetch the media items from the DB.
-	res, total, err := a.core.QueryMedia(a.cfg.MediaUpload.Provider, a.media, query, c.Request().URL.Query()["tag"], pg.Offset, pg.Limit)
+	res, total, err := a.core.QueryMedia(a.view().MediaUpload.Provider, a.media, query, c.Request().URL.Query()["tag"], pg.Offset, pg.Limit)
 	if err != nil {
 		return err
 	}
@@ -196,7 +196,7 @@ func (a *App) GetMedia(c *echo.Context) error {
 
 // GetMediaTags returns media tags and their counts.
 func (a *App) GetMediaTags(c *echo.Context) error {
-	out, err := a.core.GetMediaTags(a.cfg.MediaUpload.Provider)
+	out, err := a.core.GetMediaTags(a.view().MediaUpload.Provider)
 	if err != nil {
 		return err
 	}

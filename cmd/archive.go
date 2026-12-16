@@ -27,6 +27,9 @@ type campArchive struct {
 // GetCampaignArchives returns a page of public campaign archives, of one list
 // when the route has a :listUUID.
 func (a *App) GetCampaignArchives(c *echo.Context) error {
+	if !a.view().EnablePublicArchive {
+		return echo.NewHTTPError(http.StatusNotFound, "not found")
+	}
 	listUUID := c.Param("listUUID")
 	if listUUID != "" && !reUUID.MatchString(listUUID) {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("globals.messages.invalidUUID"))
@@ -60,9 +63,12 @@ func (a *App) GetCampaignArchives(c *echo.Context) error {
 
 // GetCampaignArchivesFeed renders the public campaign archives RSS feed.
 func (a *App) GetCampaignArchivesFeed(c *echo.Context) error {
+	if !a.view().EnablePublicArchive {
+		return echo.NewHTTPError(http.StatusNotFound, "not found")
+	}
 	var (
 		pg              = a.pg.NewFromURL(c.Request().URL.Query())
-		showFullContent = a.cfg.EnablePublicArchiveRSSContent
+		showFullContent = a.view().EnablePublicArchiveRSSContent
 	)
 
 	// Get archives from the DB.
@@ -90,8 +96,8 @@ func (a *App) GetCampaignArchivesFeed(c *echo.Context) error {
 
 	// Generate the feed.
 	feed := &feeds.Feed{
-		Title:       a.cfg.SiteName,
-		Link:        &feeds.Link{Href: a.urlCfg.RootURL},
+		Title:       a.view().SiteName,
+		Link:        &feeds.Link{Href: a.urls().RootURL},
 		Description: a.i18n.T("public.archiveTitle"),
 		Items:       out,
 	}
@@ -106,6 +112,9 @@ func (a *App) GetCampaignArchivesFeed(c *echo.Context) error {
 
 // GetPublicArchive returns one archived campaign. Go still composes the message HTML.
 func (a *App) GetPublicArchive(c *echo.Context) error {
+	if !a.view().EnablePublicArchive {
+		return echo.NewHTTPError(http.StatusNotFound, "not found")
+	}
 	idStr := c.Param("id")
 	var uuid, slug string
 	if reUUID.MatchString(idStr) {
@@ -134,6 +143,9 @@ func (a *App) GetPublicArchive(c *echo.Context) error {
 
 // GetLatestArchive returns the most recent archived campaign.
 func (a *App) GetLatestArchive(c *echo.Context) error {
+	if !a.view().EnablePublicArchive {
+		return echo.NewHTTPError(http.StatusNotFound, "not found")
+	}
 	camps, _, err := a.getCampaignArchives(0, 1, true, "")
 	if err != nil {
 		return err
@@ -152,6 +164,9 @@ func (a *App) GetLatestArchive(c *echo.Context) error {
 // GetListArchivesFeed serves the RSS feed of a list's public archive at
 // /archive/list/:uuid.xml. The list archive page itself is a React page.
 func (a *App) GetListArchivesFeed(c *echo.Context) error {
+	if !a.view().EnablePublicArchive {
+		return echo.NewHTTPError(http.StatusNotFound, "not found")
+	}
 	listUUID, ok := strings.CutSuffix(c.Param("listUUID"), ".xml")
 	if !ok {
 		return echo.NewHTTPError(http.StatusNotFound, "404 unknown endpoint")
@@ -188,9 +203,9 @@ func (a *App) getCampaignArchives(offset, limit int, renderBody bool, listUUID s
 
 		// The campaign may have a custom slug.
 		if camp.ArchiveSlug.Valid {
-			archive.URL, _ = url.JoinPath(a.urlCfg.ArchiveURL, camp.ArchiveSlug.String)
+			archive.URL, _ = url.JoinPath(a.urls().ArchiveURL, camp.ArchiveSlug.String)
 		} else {
-			archive.URL, _ = url.JoinPath(a.urlCfg.ArchiveURL, camp.UUID)
+			archive.URL, _ = url.JoinPath(a.urls().ArchiveURL, camp.UUID)
 		}
 
 		// Render the full template body if requested.
