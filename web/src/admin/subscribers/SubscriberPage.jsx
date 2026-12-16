@@ -200,7 +200,7 @@ export function DetailsForm({ sub, isNew, allLists, canSave, onSaved, formId, on
   return (
     <form id={formId} onSubmit={submit} className="rounded-md border border-border bg-card p-4">
       <Notice error={error} />
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+      <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
         <Field label={t('globals.fields.email')}>
           <input type="email" required maxLength={200} value={form.email} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('email')(e.target.value)} disabled={!canSave} autoFocus={isNew} />
         </Field>

@@ -40,7 +40,7 @@ function Subscribers() {
   return (
     <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
       <h3>{t('globals.terms.subscribers')}</h3>
-      <div className="grid items-end gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+      <div className="grid items-end gap-3 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
         <Field label={t('globals.fields.data')} help={t('maintenance.orphanSubscribersHelp')}>
           <select value={type} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setType(e.target.value)}>
             <option value="orphan">{t('maintenance.orphanSubscribers')}</option>
@@ -77,7 +77,7 @@ function Subscriptions() {
   return (
     <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
       <h3>{tc('globals.terms.subscriptions', 2)}</h3>
-      <div className="grid items-end gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+      <div className="grid items-end gap-3 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
         <Field label={t('globals.fields.data')}>
           <select value="optin" disabled className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
             <option value="optin">{t('maintenance.maintenance.unconfirmedOptins')}</option>
@@ -132,7 +132,7 @@ function Analytics() {
   return (
     <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
       <h3>{t('globals.terms.analytics')}</h3>
-      <div className="grid items-end gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+      <div className="grid items-end gap-3 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
         <Field label={t('globals.fields.data')}>
           <select value={type} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setType(e.target.value)}>
             {Object.entries(analyticsNames()).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -149,7 +149,7 @@ function Analytics() {
       <Result text={result} />
 
       <h4>{t('globals.buttons.export')}</h4>
-      <div className="grid items-end gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+      <div className="grid items-end gap-3 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
         <Field label={t('globals.fields.data')}>
           <select value={expType} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setExpType(e.target.value)}>
             <option value="views">{t('dashboard.campaignViews')}</option>
@@ -209,7 +209,7 @@ function Database() {
       {settings.error ? <Notice error={settings.error} /> : null}
       {form ? (
         <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy}>
-          <div className="grid items-end gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+          <div className="grid items-end gap-3 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
             <label className="flex items-start gap-2">
               <input type="checkbox" checked={form.vacuum} onChange={(e) => setForm((f) => ({ ...f, vacuum: e.target.checked }))} />
               <span>{t('globals.terms.enabled')}</span>

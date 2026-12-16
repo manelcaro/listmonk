@@ -1,3 +1,5 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { asRows } from '../../api.js';
 import { Check, Field, useLoad } from '../../ui.jsx';
@@ -16,7 +18,7 @@ export const EDITABLE_STATUSES = ['draft', 'scheduled', 'paused'];
 // Lists and templates used by the campaign forms.
 export function useCampaignRefs() {
   const { can } = useSession();
-  const lists = useLoad('/api/lists?minimal=true&per_page=all');
+  const lists = useLoad('/api/lists?per_page=all');
   const templates = useLoad(can('templates:get') ? '/api/templates?no_body=true' : null);
   return {
     lists: asRows(lists.data),
@@ -122,6 +124,41 @@ export function buildPayload(f) {
   };
 }
 
+function FromAddress({ value, emails, onChange, className }) {
+  const options = [...new Set([...(emails || []), value].filter(Boolean))];
+  if (options.length < 2 && !emails?.length) {
+    return (
+      <input
+        value={value}
+        required
+        maxLength={2000}
+        placeholder={t('campaigns.fromAddressPlaceholder')}
+        className={className}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+  return (
+    <Select value={value || undefined} onValueChange={onChange}>
+      <SelectTrigger className={`w-full bg-background ${className}`} aria-label={t('globals.fields.fromAddress')}>
+        <SelectValue placeholder={t('campaigns.fromAddressPlaceholder')} />
+      </SelectTrigger>
+      <SelectContent position="popper" align="start">
+        {options.map((email) => <SelectItem key={email} value={email}>{email}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function Toggle({ id, label, checked, onChange }) {
+  return (
+    <div className="flex items-center gap-3">
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+    </div>
+  );
+}
+
 function nextWeek() {
   const d = new Date();
   d.setDate(d.getDate() + 7);
@@ -160,18 +197,7 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
           <TagsInput value={form.tags} onChange={(tags) => set({ tags })} />
         </Field>
         <Field className={cell} label={t('globals.fields.fromAddress')}>
-          <input
-            value={form.from_email}
-            list="campaign-from-emails"
-            maxLength={2000}
-            required
-            placeholder={t('campaigns.fromAddressPlaceholder')}
-            className={control}
-            onChange={(e) => set({ from_email: e.target.value })}
-          />
-          <datalist id="campaign-from-emails">
-            {(config?.from_emails || []).map((email) => <option key={email} value={email} />)}
-          </datalist>
+          <FromAddress value={form.from_email} emails={config?.from_emails} className={control} onChange={(from_email) => set({ from_email })} />
         </Field>
         <Field className={cell} label={tc('globals.terms.messenger', 1)}>
           <select value={form.messenger} className={control} onChange={(e) => set({ messenger: e.target.value })}>
@@ -197,7 +223,8 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
             </select>
           </Field>
           <div>
-            <Check
+            <Toggle
+              id="campaign-send-later"
               label={t('campaigns.sendLater')}
               checked={form.sendLater}
               onChange={(on) => set(on && !form.sendAt ? { sendLater: on, sendAt: nextWeek() } : { sendLater: on })}
@@ -219,7 +246,7 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
           </div>
         </div>
           <div className={`absolute inset-0 flex flex-col gap-3 overflow-y-auto ${showHeaders ? '' : 'hidden'}`}>
-            <Check label={t('campaigns.addCustomHeaders')} checked={form.headersOn} onChange={(on) => set({ headersOn: on })} />
+            <Toggle id="campaign-headers" label={t('campaigns.addCustomHeaders')} checked={form.headersOn} onChange={(on) => set({ headersOn: on })} />
             <textarea
               className={`${editor} font-mono`}
               value={form.headersStr}
@@ -248,7 +275,7 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
     );
   }
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+    <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
       <div className="rounded-md border border-border bg-card p-4">
         <h3>{tc('globals.terms.campaign', 1)}</h3>
         <Field label={t('globals.fields.name')}>
@@ -270,17 +297,7 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
       <div className="rounded-md border border-border bg-card p-4">
         <h3>{t('campaigns.sending')}</h3>
         <Field label={t('globals.fields.fromAddress')}>
-          <input 
-            value={form.from_email}
-            list="campaign-from-emails"
-            maxLength={2000}
-            required
-            placeholder={t('campaigns.fromAddressPlaceholder')}
-            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ from_email: e.target.value })}
-          />
-          <datalist id="campaign-from-emails">
-            {(config?.from_emails || []).map((e) => <option key={e} value={e} />)}
-          </datalist>
+          <FromAddress value={form.from_email} emails={config?.from_emails} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(from_email) => set({ from_email })} />
         </Field>
         <Field label={tc('globals.terms.messenger', 1)}>
           <select value={form.messenger} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ messenger: e.target.value })}>
@@ -309,7 +326,8 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
 
       <div className="rounded-md border border-border bg-card p-4">
         <h3>{t('campaigns.schedule')}</h3>
-        <Check
+        <Toggle
+          id="campaign-send-later"
           label={t('campaigns.sendLater')}
           checked={form.sendLater}
           onChange={(on) => set(on && !form.sendAt ? { sendLater: on, sendAt: nextWeek() } : { sendLater: on })}
@@ -323,10 +341,10 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
 
       <div className="rounded-md border border-border bg-card p-4">
         <h3>{t('globals.fields.customHeaders')}</h3>
-        <Check label={t('campaigns.addCustomHeaders')} checked={form.headersOn} onChange={(on) => set({ headersOn: on })} />
+        <Toggle id="campaign-headers-page" label={t('campaigns.addCustomHeaders')} checked={form.headersOn} onChange={(on) => set({ headersOn: on })} />
         {form.headersOn ? (
           <Field label={t('campaigns.headers')} help={t('campaigns.headersHelp')}>
-            <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" style={{ minHeight: '8rem' }} value={form.headersStr} spellCheck={false} onChange={(e) => set({ headersStr: e.target.value })} />
+            <textarea className="min-h-32 w-full rounded-md border border-input bg-background p-2 font-mono text-sm" value={form.headersStr} spellCheck={false} onChange={(e) => set({ headersStr: e.target.value })} />
           </Field>
         ) : null}
       </div>

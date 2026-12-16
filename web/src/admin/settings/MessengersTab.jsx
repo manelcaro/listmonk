@@ -52,13 +52,13 @@ function MessengerItem({ ctx, item, n }) {
         placeholder="https://postback.messenger.net/path"
         help={t('settings.messengers.urlHelp')}
       />
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+      <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
         <Text ctx={ctx} path={p('username')} label={t('globals.fields.username')} maxLength={200} />
         <Text ctx={ctx} path={p('password')} label={t('globals.fields.password')} type="password" maxLength={200} placeholder={PASSWORD_HELP} help={PASSWORD_HELP} />
       </div>
 
       <h4>{t('globals.terms.connection')}</h4>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+      <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
         <Num ctx={ctx} path={p('max_conns')} label={t('globals.fields.maxConns')} min={1} max={65535} placeholder="25" help={t('settings.mailserver.maxConnsHelp')} />
         <Num ctx={ctx} path={p('max_msg_retries')} label={t('globals.fields.retries')} min={1} max={1000} placeholder="2" help={t('settings.mailserver.retriesHelp')} />
         <Text

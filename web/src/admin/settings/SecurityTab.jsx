@@ -113,13 +113,13 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
             <Text ctx={ctx} path={['security.oidc', 'client_id']} label={t('settings.security.OIDCClientID')} maxLength={200} required />
             <Text ctx={ctx} path={['security.oidc', 'client_secret']} label={t('settings.security.OIDCClientSecret')} type="password" maxLength={200} required />
             <Field label={t('settings.security.OIDCRedirectURL')}>
-              <div className="flex flex-wrap items-center gap-3 flex-nowrap">
+              <div className="flex items-center gap-3">
                 <input type="url" pattern="https?://.*" required value={oidc.redirect_url || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setOIDC('redirect_url', e.target.value)} />
                 <Button type="button" variant="outline" onClick={() => copy(oidc.redirect_url || '')}>{t('globals.buttons.copy')}</Button>
               </div>
             </Field>
             {!isProductionURL(oidc.redirect_url) ? (
-              <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive text-sm">{t('settings.security.OIDCRedirectWarning')}</p>
+              <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive text-sm">{t('settings.security.OIDCRedirectWarning')}</p>
             ) : null}
 
             <Switch
@@ -145,7 +145,7 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
             <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!rolesOn}>
               <h4>{t('globals.terms.roles')}</h4>
               {!userRoles.length ? <p className="border-l-4 border-primary bg-accent px-3 py-2 text-sm">{t('settings.security.rolesPermission')}</p> : null}
-              <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+              <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
                 <RoleSelect
                   label={t('settings.security.OIDCDefaultUserRole')}
                   value={oidc.default_user_role_id}
@@ -168,7 +168,7 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
               <h4>{t('settings.security.OIDCRoleMapping')}</h4>
               <p className="text-muted-foreground text-sm">{t('settings.security.OIDCRoleMappingHelp')}</p>
               {mappings.map((m, n) => (
-                <div className="rounded-md border border-border bg-card p-4 my-3 bg-[#fafbfc]" key={n}>
+                <div className="my-3 rounded-md border border-border bg-[#fafbfc] p-4" key={n}>
                   <div className="flex flex-wrap items-center gap-3">
                     <strong>#{n + 1}</strong>
                     <span className="flex-1" />
@@ -177,7 +177,7 @@ export function SecurityTab({ ctx, userRoles, listRoles }) {
                       {t('globals.buttons.remove')}
                     </Button>
                   </div>
-                  <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+                  <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
                     <Field label={t('settings.security.OIDCClaim')}>
                       <input required placeholder="groups" value={m.claim || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setMapping(n, 'claim', e.target.value)} />
                     </Field>

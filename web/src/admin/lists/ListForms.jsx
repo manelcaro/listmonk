@@ -146,7 +146,7 @@ export function ListForms() {
                 <div className="flex flex-wrap items-center gap-3 justify-end" style={{ marginBottom: '0.5rem' }}>
                   <Button type="button" variant="default" size="sm" onClick={() => copyText(html, toast)}>{t('globals.buttons.copy')}</Button>
                 </div>
-                <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" readOnly value={html} aria-label={t('forms.formHTML')} onFocus={(e) => e.target.select()} />
+                <textarea className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-sm" readOnly value={html} aria-label={t('forms.formHTML')} onFocus={(e) => e.target.select()} />
                 <h3>{t('globals.buttons.preview')}</h3>
                 <HtmlFrame html={html} title={t('globals.buttons.preview')} className="h-[70vh] w-full border border-border bg-white h-96" />
               </>

@@ -80,7 +80,7 @@ function ManageForm({ data, path, onDone }) {
         </label>
       ) : null}
       <p><Button type="submit" disabled={busy} variant="default">{t('globals.buttons.save')}</Button></p>
-      {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+      {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
     </form>
   );
 }
@@ -124,7 +124,7 @@ function DataForm({ data, onDone }) {
         </label>
       ) : null}
       <p><Button type="submit" disabled={busy || !action} variant="outline">{t('globals.buttons.continue')}</Button></p>
-      {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+      {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
     </form>
   );
 }
@@ -185,9 +185,9 @@ export default function Subscription() {
   return (
     <PublicLayout>
       {state.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : null}
-      {state.error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{state.error}</p> : null}
+      {state.error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{state.error}</p> : null}
       {content}
-      {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+      {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
     </PublicLayout>
   );
 }

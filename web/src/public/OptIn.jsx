@@ -32,7 +32,7 @@ export default function OptIn() {
   return (
     <PublicLayout>
       {state.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : null}
-      {state.error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{state.error}</p> : null}
+      {state.error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{state.error}</p> : null}
       {outcome ? <Outcome data={outcome} /> : null}
       {!outcome && data?.message ? <Outcome data={data} /> : null}
       {!outcome && lists.length ? (
@@ -43,7 +43,7 @@ export default function OptIn() {
           <p><Button type="button" disabled={busy} onClick={confirm} variant="default">{t('globals.buttons.confirmSubscription')}</Button></p>
         </section>
       ) : null}
-      {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+      {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
     </PublicLayout>
   );
 }

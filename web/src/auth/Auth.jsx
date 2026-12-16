@@ -64,7 +64,7 @@ function Setup({ next }) {
         <label className="my-2 flex flex-col gap-1.5"><span>{t('globals.fields.username')}</span><input name="username" autoComplete="username" required minLength={3}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/></label>
         <label className="my-2 flex flex-col gap-1.5"><span>{t('globals.fields.password')}</span><input name="password" type="password" autoComplete="new-password" required minLength={8}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/></label>
         <label className="my-2 flex flex-col gap-1.5"><span>{t('globals.fields.passwordRepeat')}</span><input name="password2" type="password" autoComplete="new-password" required minLength={8}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/></label>
-        {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+        {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
         <Button type="submit" disabled={busy} variant="default">{t('globals.buttons.continue')}</Button>
       </form>
     </PublicLayout>
@@ -137,14 +137,14 @@ export function TwoFactor() {
   return (
     <PublicLayout>
       <h1>{t('users.twoFA')}</h1>
-      {!token ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{t('globals.messages.invalidLink')}. <Link to="/admin/login">{t('globals.buttons.login')}</Link></p> : null}
+      {!token ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{t('globals.messages.invalidLink')}. <Link to="/admin/login">{t('globals.buttons.login')}</Link></p> : null}
       <form onSubmit={onSubmit}>
         <label className="my-2 flex flex-col gap-1.5">
           <span>{t('users.totpCode')}</span>
           <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
           <small className="text-muted-foreground">{t('users.totpCodeHelp')}</small>
         </label>
-        {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+        {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
         <Button type="submit" disabled={busy || !token} variant="default">{t('globals.buttons.continue')}</Button>
       </form>
       <p><Link to="/admin/login">{t('globals.buttons.login')}</Link></p>
@@ -169,7 +169,7 @@ export function Forgot() {
       {message ? <p>{message}</p> : (
         <form onSubmit={onSubmit}>
           <label className="my-2 flex flex-col gap-1.5"><span>{t('globals.fields.email')}</span><input name="email" type="email" autoComplete="email" required autoFocus  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/></label>
-          {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+          {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
           <Button type="submit" disabled={busy} variant="default">{t('globals.buttons.continue')}</Button>
         </form>
       )}
@@ -203,13 +203,13 @@ export function Reset() {
     <PublicLayout>
       <h1>{t('users.resetPassword')}</h1>
       {invalid ? (
-        <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{check.error || t('users.invalidResetLink')} <Link to="/admin/forgot">{t('users.forgotPassword')}</Link></p>
+        <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{check.error || t('users.invalidResetLink')} <Link to="/admin/forgot">{t('users.forgotPassword')}</Link></p>
       ) : (
         <form onSubmit={onSubmit}>
           <p className="text-muted-foreground">{email}</p>
           <label className="my-2 flex flex-col gap-1.5"><span>{t('globals.fields.newPassword')}</span><input name="password" type="password" autoComplete="new-password" required minLength={8} autoFocus  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/></label>
           <label className="my-2 flex flex-col gap-1.5"><span>{t('globals.fields.passwordRepeat')}</span><input name="password2" type="password" autoComplete="new-password" required minLength={8}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/></label>
-          {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+          {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
           <Button type="submit" disabled={busy || check.loading} variant="default">{t('globals.buttons.save')}</Button>
         </form>
       )}
@@ -236,8 +236,8 @@ export function VerifyEmail() {
       {message ? <p>{message}</p> : (
         <>
           <p>{t('users.verifyEmailHelp')}</p>
-          {!token ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{t('globals.messages.invalidLink')}</p> : null}
-          {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+          {!token ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{t('globals.messages.invalidLink')}</p> : null}
+          {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
           <Button type="button" disabled={busy || !token} onClick={verify} variant="default">{t('globals.buttons.confirm')}</Button>
         </>
       )}

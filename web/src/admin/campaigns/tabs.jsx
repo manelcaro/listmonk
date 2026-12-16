@@ -1,17 +1,49 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, qs } from '../../api.js';
-import { locale, t, ts } from '../../i18n.js';
+import { locale, t, tc, ts } from '../../i18n.js';
 import {
-  Check, Field, Notice, Tag, confirmAction, formatDate, useAction, useLoad, useToast, Button } from '../../ui.jsx';
+  Check, Field, Notice, confirmAction, useAction, useLoad, useToast, Button } from '../../ui.jsx';
 import {
-  COLORS, LineChart, LinksTable, isoDaysAgo, nowISO, toPoints,
+  COLORS, LineChart, isoDaysAgo, nowISO, toPoints,
 } from '../lists/charts.jsx';
 import { useSession } from '../session.jsx';
-import { StatusTag, copyText, fileExt } from './shared.jsx';
+import { avatarColor, copyText, fileExt, initials } from './shared.jsx';
 import { templatesOf } from './form.jsx';
 
 const num = (n) => Number(n || 0).toLocaleString(locale);
+const statLink = 'text-foreground no-underline hover:text-primary';
+
+function shortDate(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function ListMark({ name }) {
+  return (
+    <span className="grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold text-white" style={{ background: avatarColor(name) }} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
+
+function LinkBars({ links }) {
+  const rows = links || [];
+  if (!rows.length) return <p className="text-sm text-muted-foreground">{t('analytics.chartNoLinks')}</p>;
+  const max = Math.max(1, ...rows.map((l) => l.count || 0));
+  return (
+    <div className="flex flex-col gap-2">
+      {rows.map((l, i) => (
+        <div key={l.url} className="grid grid-cols-[minmax(8rem,16rem)_1fr] items-center gap-3">
+          <a href={l.url} target="_blank" rel="noopener noreferrer" className="truncate text-sm text-foreground no-underline hover:text-primary" title={l.url}>{l.url}</a>
+          <span className="block h-3 rounded-sm" style={{ width: `${Math.max(2, ((l.count || 0) / max) * 100)}%`, background: COLORS[i % COLORS.length] }} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function OverviewTab({ camp, live }) {
   const { can } = useSession();
@@ -23,56 +55,46 @@ export function OverviewTab({ camp, live }) {
   const analytics = can('campaigns:get_analytics');
   const counter = (label, value, to) => (
     <div className="rounded-md border border-border bg-card p-4">
-      <div className="text-muted-foreground text-sm">{label}</div>
-      <div className="text-3xl font-semibold">{to ? <Link to={to}>{num(value)}</Link> : num(value)}</div>
+      <div className="text-sm text-muted-foreground">{label}</div>
+      <div className="mt-2 text-3xl font-semibold">{to ? <Link to={to} className={statLink}>{num(value)}</Link> : num(value)}</div>
     </div>
   );
 
-  let when = ts('campaigns.overviewCreated', { date: formatDate(camp.created_at) });
-  if (camp.status === 'scheduled' && camp.send_at) when = ts('campaigns.overviewScheduled', { date: formatDate(camp.send_at) });
-  else if (camp.status === 'finished' && camp.started_at) when = ts('campaigns.overviewSent', { date: formatDate(camp.started_at) });
-  else if (camp.started_at) when = ts('campaigns.overviewStarted', { date: formatDate(camp.started_at) });
-
   return (
-    <>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]" style={{ marginBottom: '1rem' }}>
-        <div className="rounded-md border border-border bg-card p-4">
-          <h3>{camp.subject}</h3>
-          <p className="text-muted-foreground text-sm">{camp.from_email}</p>
-          <p className="text-sm">
-            <StatusTag status={camp.status} />
-            {camp.type === 'optin' ? <> <Tag kind="info">{t('campaigns.overviewOptin')}</Tag></> : null}
-            {' '}
-            {when}
-          </p>
-          <p className="text-sm text-muted-foreground">{ts('campaigns.overviewUpdated', { date: formatDate(camp.updated_at) })}</p>
-        </div>
-        <div className="rounded-md border border-border bg-card p-4">
-          <h3>{t('globals.terms.lists')}</h3>
+    <div className="flex flex-col gap-4">
+      <div className="rounded-md border border-border bg-card p-4">
+        <h2 className="m-0 mb-3 text-base font-medium">{tc('globals.terms.campaign', 1)}</h2>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="m-0 font-medium">{camp.name}</p>
+            <p className="m-0 text-sm text-muted-foreground">{camp.from_email}</p>
+            <p className="m-0 text-sm text-muted-foreground">{ts('campaigns.overviewCreated', { date: shortDate(camp.created_at) })}</p>
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             {lists.length ? lists.map((l) => (l.id ? (
-              <Link key={l.id} to={`/admin/subscribers/lists/${l.id}`} className="text-primary">{l.name}</Link>
-            ) : <span key={l.name} className="">{ts('campaigns.deletedList', { name: l.name })}</span>)) : <span className="text-muted-foreground">{t('campaigns.noLists')}</span>}
-          </div>
-          {camp.tags?.length ? (
-            <p className="flex flex-wrap items-center gap-3 text-sm">
-              {camp.tags.map((tag) => <Link key={tag} to={`/admin/campaigns?tag=${encodeURIComponent(tag)}`} className="">#{tag}</Link>)}
-            </p>
-          ) : null}
-          <p className="flex flex-wrap items-center gap-3">
+              <Link key={l.id} to={`/admin/subscribers/lists/${l.id}`} className="inline-flex items-center gap-1.5 text-sm text-foreground no-underline hover:text-primary">
+                <ListMark name={l.name} />
+                {l.name}
+              </Link>
+            ) : (
+              <span key={l.name} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                <ListMark name={l.name} />
+                {ts('campaigns.deletedList', { name: l.name })}
+              </span>
+            ))) : <span className="text-sm text-muted-foreground">{t('campaigns.noLists')}</span>}
             <Button type="button" className="font-mono text-xs" title={t('globals.buttons.copy')} variant="outline" size="sm" onClick={() => copyText(camp.id, toast)}>{t('globals.fields.id')} {camp.id}</Button>
             <Button type="button" className="font-mono text-xs" title={t('globals.buttons.copy')} variant="outline" size="sm" onClick={() => copyText(camp.uuid, toast)}>{t('globals.fields.uuid')} {camp.uuid}</Button>
-          </p>
+          </div>
         </div>
       </div>
 
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [&_.stat_a]:no-underline">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-md border border-border bg-card p-4">
-          <div className="text-muted-foreground text-sm">{t('globals.terms.sent')}</div>
-          <div className="text-3xl font-semibold">{num(sent)}{toSend && camp.status !== 'finished' ? <span className="text-muted-foreground text-sm"> / {num(toSend)}</span> : null}</div>
+          <div className="text-sm text-muted-foreground">{t('globals.terms.sent')}</div>
+          <div className="mt-2 text-3xl font-semibold">{num(sent)}{toSend && camp.status !== 'finished' ? <span className="text-sm font-normal text-muted-foreground"> / {num(toSend)}</span> : null}</div>
           {camp.status === 'running' ? (
             <>
-              <progress value={sent} max={toSend || 1} style={{ width: '100%' }} aria-label={t('globals.terms.progress')} />
+              <progress value={sent} max={toSend || 1} className="mt-2 w-full" aria-label={t('globals.terms.progress')} />
               <div className="text-sm text-muted-foreground">{pct}% · {Math.round(live?.rate || 0)} / {t('globals.terms.minuteShort')}</div>
             </>
           ) : null}
@@ -82,8 +104,7 @@ export function OverviewTab({ camp, live }) {
         {counter(t('globals.terms.bounces'), camp.bounces, can('bounces:get') ? `/admin/subscribers/bounces?campaign_id=${camp.id}` : null)}
       </div>
       {analytics ? <CampaignCharts camp={camp} /> : null}
-      {analytics ? <p><Link to={`/admin/campaigns/analytics?id=${camp.id}`}>{t('campaigns.overviewAnalytics')}</Link></p> : null}
-    </>
+    </div>
   );
 }
 
@@ -102,7 +123,7 @@ function CampaignCharts({ camp }) {
 
   const chart = (title, state, series) => (
     <div className="rounded-md border border-border bg-card p-4">
-      <h3 style={{ marginTop: 0 }}>{title} <span className="text-muted-foreground text-sm">({t('globals.terms.last90Days')})</span></h3>
+      <h2 className="m-0 mb-3 text-base font-medium">{title}</h2>
       <Notice error={state.error} />
       {state.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : !state.error ? <LineChart series={series} interval={interval} legend={false} /> : null}
     </div>
@@ -110,14 +131,14 @@ function CampaignCharts({ camp }) {
 
   return (
     <div className="flex flex-col gap-4" style={{ marginTop: '1rem' }}>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+      <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
         {chart(t('globals.terms.views'), views, viewSeries)}
         {chart(t('globals.terms.clicks'), clicks, clickSeries)}
       </div>
       <div className="rounded-md border border-border bg-card p-4">
-        <h3 style={{ marginTop: 0 }}>{t('globals.terms.links')}</h3>
+        <h2 className="m-0 mb-3 text-base font-medium">{t('globals.terms.links')}</h2>
         <Notice error={links.error} />
-        {links.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : !links.error ? <LinksTable links={links.data} /> : null}
+        {links.loading ? <p className="text-sm text-muted-foreground">{t('globals.messages.loading')}</p> : !links.error ? <LinkBars links={links.data} /> : null}
       </div>
     </div>
   );
@@ -127,7 +148,7 @@ export function AttribsTab({ form, set, editable }) {
   return (
     <div className="rounded-md border border-border bg-card p-4">
       <Field label={t('globals.terms.attribs')} help={t('campaigns.attribsHelp')}>
-        <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" value={form.attribsStr} spellCheck={false} disabled={!editable} onChange={(e) => set({ attribsStr: e.target.value })} />
+        <textarea className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-sm" value={form.attribsStr} spellCheck={false} disabled={!editable} onChange={(e) => set({ attribsStr: e.target.value })} />
       </Field>
     </div>
   );
@@ -156,7 +177,7 @@ export function AttachmentsTab({ form, set, editable, pickMedia }) {
     <div className="rounded-md border border-border bg-card p-4">
       <p className="text-muted-foreground text-sm">{t('campaigns.attachHelp')}</p>
       {form.media.length ? (
-        <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(160px,1fr))]">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
           {form.media.map((m) => (
             <div key={m.id || m.filename} className="flex flex-col gap-1 rounded-md border border-border bg-card p-2 text-sm break-all">
               <span className="flex h-28 items-center justify-center overflow-hidden bg-[#f7f9fb] text-lg font-bold text-muted-foreground no-underline [&_img]:h-28 [&_img]:w-full [&_img]:object-contain">
@@ -261,7 +282,7 @@ export function ArchiveTab({
           </Field>
           <p className="text-sm"><a href={url} target="_blank" rel="noopener noreferrer">{url}</a></p>
           <Field label={t('campaigns.archiveMeta')} help={t('campaigns.archiveMetaHelp')}>
-            <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" style={{ minHeight: '12rem' }} spellCheck={false} value={form.archiveMetaStr} onChange={(e) => set({ archiveMetaStr: e.target.value })} />
+            <textarea className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-sm" style={{ minHeight: '12rem' }} spellCheck={false} value={form.archiveMetaStr} onChange={(e) => set({ archiveMetaStr: e.target.value })} />
           </Field>
           {['', '{}'].includes((form.archiveMetaStr || '').trim()) ? (
             <Button type="button" variant="outline" size="sm" onClick={() => set({ archiveMetaStr: DEFAULT_META })}>{t('campaigns.archiveInsertDefault')}</Button>

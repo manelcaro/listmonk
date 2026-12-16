@@ -126,7 +126,7 @@ export default function RichTextEditor({ value, onChange, onRequestImage, disabl
         onMouseUp={saveRange}
       />
       {source ? (
-        <textarea className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" value={value || ''} onChange={(e) => onChange(cleanHtml(e.target.value))} disabled={disabled} spellCheck={false} />
+        <textarea className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-sm" value={value || ''} onChange={(e) => onChange(cleanHtml(e.target.value))} disabled={disabled} spellCheck={false} />
       ) : null}
     </div>
   );

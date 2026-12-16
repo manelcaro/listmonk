@@ -188,7 +188,7 @@ function Gallery({ picking, selectedIds, onPick }) {
         <div>
           <Loading state={state} />
           {state.data && !rows.length ? <p className="text-muted-foreground">{t('media.noFiles')}</p> : null}
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(160px,1fr))]">
+          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
             {rows.map((m) => (
               <MediaItem
                 key={m.id}

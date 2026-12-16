@@ -95,7 +95,7 @@ function Counts() {
   if (!c) return <Loading state={state} />;
   const by = c.campaigns?.by_status || {};
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+    <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
       <StatCard
         icon={List}
         title={t('globals.terms.lists')}

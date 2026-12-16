@@ -101,8 +101,8 @@ export default function SubscribeForm() {
     <PublicLayout>
       <h1>{t('globals.buttons.subscribe')}</h1>
       {form.loading ? <p className="text-muted-foreground">{t('globals.messages.loading')}</p> : null}
-      {form.error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{form.error}</p> : null}
-      {form.data && !lists.length ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{t('public.noListsAvailable')}</p> : null}
+      {form.error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{form.error}</p> : null}
+      {form.data && !lists.length ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{t('public.noListsAvailable')}</p> : null}
       {lists.length ? (
         <form onSubmit={onSubmit}>
           <label className="my-2 flex flex-col gap-1.5"><span>{t('globals.fields.email')}</span><input name="email" type="email" required autoFocus  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/></label>
@@ -134,7 +134,7 @@ export default function SubscribeForm() {
           {captcha.provider === 'altcha' ? <Altcha onPayload={setAltcha} /> : null}
           {captcha.provider === 'hcaptcha' ? <HCaptcha siteKey={captcha.key} /> : null}
           <p><Button type="submit" disabled={busy || !checked.size} variant="default">{t('globals.buttons.subscribe')}</Button></p>
-          {error ? <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{error}</p> : null}
+          {error ? <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{error}</p> : null}
           {form.data.enable_public_archive ? <p className="text-right"><Link to="/archive">{t('public.archiveTitle')}</Link></p> : null}
         </form>
       ) : null}

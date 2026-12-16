@@ -148,7 +148,7 @@ function TwoFactor({ profile, onChanged }) {
           <form onSubmit={confirmEnable}>
             <p className="text-sm">{t('users.totpScanQR')}</p>
             <Field label={t('globals.fields.secretKey')}>
-              <div className="flex flex-wrap items-center gap-3 flex-nowrap">
+              <div className="flex items-center gap-3">
                 <span className="break-all rounded-md border border-border bg-[#f7f9fb] px-2 py-1 font-mono">{setup.secret}</span>
                 <Button type="button" onClick={copySecret} variant="outline" size="sm">{t('globals.buttons.copy')}</Button>
               </div>

@@ -118,7 +118,7 @@ export function ContentTab({
         ) : null}
         <textarea 
           ref={code}
-          className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm"
+          className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-sm"
           value={form.body}
           spellCheck={type === 'plain'}
           disabled={!editable}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Ban, CalendarClock, ChartColumn, Copy, Eye, MoreHorizontal, Pause, Pencil, Play, Plus, Search, Trash2, X,
+  Ban, CalendarClock, ChartColumn, Copy, Eye, List, MoreHorizontal, Pause, Pencil, Play, Plus, Search, Trash2, X,
 } from 'lucide-react';
 import { api, asRows, fetchText, qs } from '../../api.js';
 import { Modal, Loading, Notice, Pager, Table, Tag, confirmAction, formatDate, useLoad, useToast, Button } from '../../ui.jsx';
@@ -13,6 +13,7 @@ import { PreviewModal, StatusTag } from './shared.jsx';
 import { CampaignCreateForm } from './CampaignNew.jsx';
 
 const PER_PAGE = 20;
+const AVATAR = ['#7c6cf0', '#3b82f6', '#14b8a6', '#f59e0b', '#ec4899'];
 const STATUSES = ['draft', 'scheduled', 'running', 'paused', 'finished', 'cancelled'];
 const chipClass = 'inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm';
 const menuItem = 'flex w-full cursor-pointer appearance-none items-center gap-2 border-0 bg-transparent px-3 py-1.5 text-left text-sm no-underline transition-colors focus-visible:outline-none';
@@ -27,6 +28,19 @@ const sorts = () => [
 ];
 
 const num = (n) => Number(n || 0).toLocaleString(locale);
+
+function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return parts[0].slice(0, 2).toUpperCase();
+}
+
+function avatarColor(name) {
+  let h = 0;
+  for (const ch of String(name)) h = (h + ch.charCodeAt(0)) % AVATAR.length;
+  return AVATAR[h];
+}
 
 function campaignDate(value) {
   if (!value) return '';
@@ -116,6 +130,10 @@ function MenuLink({ to, icon: Icon, children }) {
       {children}
     </Link>
   );
+}
+
+function MenuDivider() {
+  return <div className="my-1 border-t border-border" role="separator" />;
 }
 
 function MenuButton({ icon: Icon, children, danger, ...props }) {
@@ -287,23 +305,35 @@ export function Campaigns() {
     {
       key: 'name',
       label: t('globals.fields.name'),
-      className: '[&_a]:font-semibold [&_a]:no-underline',
       render: (c) => (
-        <>
-          <Link to={`/admin/campaigns/${c.id}`}>{c.name}</Link>
-          {c.type === 'optin' ? <> <Button type="button" variant="ghost" className="h-auto bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setParam({ type: 'optin' })}><Tag kind="info">{t('lists.optin')}</Tag></Button></> : null}
-          <div className="text-sm text-muted-foreground">{c.subject}</div>
-          <div className="mt-1 flex flex-wrap gap-1 text-xs">
-            {(c.tags || []).map((tg) => (
-              <Button key={tg} type="button" variant="ghost" className="h-auto bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setParam({ tag: tg })} title={ts('globals.messages.filterBy', { name: tg })}>
-                <Tag>#{tg}</Tag>
-              </Button>
-            ))}
-            {parseLists(c.lists).map((l) => (l.id ? (
-              <Link key={l.id} to={`/admin/subscribers/lists/${l.id}`} className="text-primary">{l.name}</Link>
-            ) : <span key={l.name}>{ts('campaigns.deletedList', { name: l.name })}</span>))}
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-white" style={{ background: avatarColor(c.name) }} aria-hidden="true">
+            {initials(c.name)}
+          </span>
+          <div className="min-w-0">
+            <Link to={`/admin/campaigns/${c.id}`} className="font-semibold text-foreground no-underline hover:text-primary">{c.name}</Link>
+            {c.type === 'optin' ? <> <Button type="button" variant="ghost" className="h-auto bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setParam({ type: 'optin' })}><Tag kind="info">{t('lists.optin')}</Tag></Button></> : null}
+            <div className="text-sm text-muted-foreground">{c.subject}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+              {(c.tags || []).map((tg) => (
+                <Button key={tg} type="button" variant="ghost" className="h-auto bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setParam({ tag: tg })} title={ts('globals.messages.filterBy', { name: tg })}>
+                  <Tag>#{tg}</Tag>
+                </Button>
+              ))}
+              {parseLists(c.lists).map((l) => (l.id ? (
+                <Link key={l.id} to={`/admin/subscribers/lists/${l.id}`} className="inline-flex items-center gap-1 text-foreground no-underline hover:text-primary">
+                  <List className="size-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  {l.name}
+                </Link>
+              ) : (
+                <span key={l.name} className="inline-flex items-center gap-1 text-muted-foreground">
+                  <List className="size-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  {ts('campaigns.deletedList', { name: l.name })}
+                </span>
+              )))}
+            </div>
           </div>
-        </>
+        </div>
       ),
     },
     {
@@ -378,12 +408,14 @@ export function Campaigns() {
       render: (c) => (
         <RowMenu label="Actions">
           <MenuButton icon={Eye} onClick={() => setPreview(c)}>{t('globals.buttons.preview')}</MenuButton>
+          {canSend && statusActions(c).length ? <MenuDivider /> : null}
           {canSend ? statusActions(c).map((action) => (
             <MenuButton key={action.status} danger={action.danger} icon={action.icon} onClick={() => changeStatus(c, action.status)}>{action.label}</MenuButton>
           )) : null}
           <MenuLink to={`/admin/campaigns/${c.id}/campaign`} icon={Pencil}>{t('globals.buttons.edit')}</MenuLink>
           {canManage ? <MenuButton icon={Copy} onClick={() => clone(c)}>{t('globals.buttons.clone')}</MenuButton> : null}
           {canAnalytics ? <MenuLink to={`/admin/campaigns/analytics?id=${c.id}`} icon={ChartColumn}>{t('globals.terms.analytics')}</MenuLink> : null}
+          {canManage ? <MenuDivider /> : null}
           {canManage ? <MenuButton danger icon={Trash2} onClick={() => remove(c)}>{t('globals.buttons.delete')}</MenuButton> : null}
         </RowMenu>
       ),

@@ -322,7 +322,7 @@ export function User({ embedded = false, userId = null, onSaved } = {}) {
       {form ? (
         <form onSubmit={onSubmit}>
           <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!canManage || save.busy}>
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+            <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
               <section className="rounded-md border border-border bg-card p-4">
                 <h3>{t('globals.terms.profile')}</h3>
                 {!isNew && form.status === 'disabled' ? <Tag kind="danger">{t('globals.terms.disabled')}</Tag> : null}
@@ -432,7 +432,7 @@ export function User({ embedded = false, userId = null, onSaved } = {}) {
 
       {token ? (
         <Modal title={t('users.apiTokenTitle')} onClose={closeToken}>
-          <p className="border-l-4 border-primary bg-accent px-3 py-2 border-destructive bg-red-50 text-destructive">{t('users.apiOneTimeToken')}</p>
+          <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{t('users.apiOneTimeToken')}</p>
           <p className="break-all rounded-md border border-[#f5d38a] bg-[#fffaeb] p-2 font-mono">{token.value}</p>
           <div className="flex flex-wrap items-center gap-3 justify-end">
             <Button type="button" onClick={copyToken} variant="outline">{t('globals.buttons.copy')}</Button>

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Archive, Braces, Eye, FileText, Paperclip, Send } from 'lucide-react';
 import { api, asRows, fetchText } from '../../api.js';
 import {
-  Loading, Notice, PageHead, Tabs, Tag, confirmAction, formatDate, useLoad, useToast, Button } from '../../ui.jsx';
+  Loading, Notice, PageHead, Tag, confirmAction, formatDate, useLoad, useToast, Button } from '../../ui.jsx';
 import { t, ts, tc } from '../../i18n.js';
 import { useSession } from '../session.jsx';
 import { MediaPicker } from '../Media.jsx';
 import {
   CampaignFields, EDITABLE_STATUSES, buildPayload, formFrom, useCampaignRefs, withDefaults,
 } from './form.jsx';
-import { PreviewModal, StatusTag } from './shared.jsx';
+import { PreviewModal, StatusTag, avatarColor, initials } from './shared.jsx';
 import { ContentTab } from './ContentTab.jsx';
 import {
   ArchiveTab, AttachmentsTab, AttribsTab, OverviewTab,
@@ -58,7 +59,7 @@ function TestSend({ onSend }) {
 
   return (
     <div className="relative">
-      <Button type="button" variant="outline" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{t('campaigns.sendTestShort')}</Button>
+      <Button type="button" variant="outline" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{t('campaigns.sendTest')}</Button>
       {open ? (
         <form className="absolute right-0 top-full z-20 mt-1 w-80 rounded-md border border-border bg-card p-3 shadow-lg" onSubmit={send}>
           <label className="my-2 flex flex-col gap-1.5">
@@ -111,6 +112,10 @@ export function Campaign() {
   // Polls the live stats while the campaign runs. A missing entry means it has stopped.
   const reloadRef = useRef(state.reload);
   reloadRef.current = state.reload;
+  useEffect(() => {
+    document.title = `${camp?.name || tc('globals.terms.campaign', 1)} - listmonk`;
+  }, [camp?.name]);
+
   const running = camp?.status === 'running';
   useEffect(() => {
     if (!running) return undefined;
@@ -261,30 +266,41 @@ export function Campaign() {
   }
 
   const tabs = [
-    { id: 'overview', label: t('campaigns.tabOverview') },
-    { id: 'campaign', label: tc('globals.terms.campaign', 1) },
-    { id: 'content', label: t('globals.fields.content') },
-    { id: 'attribs', label: t('globals.terms.attribs') },
-    { id: 'attachments', label: `${t('globals.terms.attachments')}${form.media.length ? ` (${form.media.length})` : ''}` },
-    { id: 'archive', label: form.archive ? t('campaigns.archiveTabEnabled') : t('globals.terms.archive') },
+    { id: 'overview', label: t('globals.buttons.view'), icon: Eye },
+    { id: 'campaign', label: tc('globals.terms.campaign', 1), icon: Send },
+    { id: 'content', label: t('globals.fields.content'), icon: FileText },
+    { id: 'attribs', label: t('globals.terms.attribs'), icon: Braces },
+    { id: 'attachments', label: `${t('globals.terms.attachments')}${form.media.length ? ` (${form.media.length})` : ''}`, icon: Paperclip },
+    { id: 'archive', label: form.archive ? t('campaigns.archiveTabEnabled') : t('globals.terms.archive'), icon: Archive },
   ];
 
   return (
     <>
-      <PageHead title={camp.name}>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="mb-4">
+        <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Link to="/admin/campaigns" className="text-foreground no-underline hover:text-primary">{t('globals.terms.campaigns')}</Link>
+          <span aria-hidden="true">/</span>
+          <span className="truncate text-foreground">{camp.name}</span>
+        </nav>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-md text-sm font-semibold text-white" style={{ background: avatarColor(camp.name) }} aria-hidden="true">
+            {initials(camp.name)}
+          </span>
+          <h1 className="m-0 text-2xl font-semibold">{camp.name}</h1>
           <StatusTag status={camp.status} />
           {camp.type === 'optin' ? <Tag kind="info">{t('lists.optin')}</Tag> : null}
-          <Link to="/admin/campaigns">{t('menu.allCampaigns')}</Link>
-          <Button type="button" onClick={previewContent} variant="outline">{t('globals.buttons.preview')}</Button>
-          {canManage ? <TestSend onSend={sendTest} /> : null}
-          {canSend ? statusActions(camp.status, form).map((a) => (
-            <Button key={a.status} type="button" variant={a.danger ? 'destructive' : 'outline'} disabled={busy} onClick={() => changeStatus(a)}>{a.label}</Button>
-          )) : null}
-          {editable ? <Button type="button" disabled={busy} variant="default" onClick={() => save()}>{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button> : null}
-          {canManage ? <Button type="button" onClick={remove} variant="destructive">{t('globals.buttons.delete')}</Button> : null}
+          <span className="flex-1" />
+          <div className="flex flex-wrap items-center gap-2">
+            {canSend ? statusActions(camp.status, form).map((a) => (
+              <Button key={a.status} type="button" variant={a.danger ? 'destructive' : 'outline'} disabled={busy} onClick={() => changeStatus(a)}>{a.label}</Button>
+            )) : null}
+            {editable ? <Button type="button" disabled={busy} variant="outline" onClick={() => save()}>{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button> : null}
+            {canManage ? <Button type="button" onClick={remove} variant="destructive">{t('globals.buttons.delete')}</Button> : null}
+            {canManage ? <TestSend onSend={sendTest} /> : null}
+            <Button type="button" onClick={previewContent} variant="default">{t('globals.buttons.preview')}</Button>
+          </div>
         </div>
-      </PageHead>
+      </div>
       <Notice error={refs.error} />
       {state.error ? <Notice error={state.error} /> : null}
       {!EDITABLE_STATUSES.includes(camp.status) ? (
@@ -292,7 +308,24 @@ export function Campaign() {
       ) : null}
       {EDITABLE_STATUSES.includes(camp.status) && !canManage ? <Notice>{t('campaigns.viewOnly')}</Notice> : null}
 
-      <Tabs tabs={tabs} active={tab} onChange={(tabId) => navigate(`/admin/campaigns/${id}/${tabId}`)} />
+      <div className="mb-4 inline-flex rounded-md border border-border bg-background p-0.5">
+        {tabs.map((item) => {
+          const on = tab === item.id;
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={on ? 'page' : undefined}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border-0 px-3 py-1.5 text-sm ${on ? 'bg-card text-foreground shadow-sm' : 'bg-transparent text-muted-foreground'}`}
+              onClick={() => navigate(item.id === 'overview' ? `/admin/campaigns/${id}` : `/admin/campaigns/${id}/${item.id}`)}
+            >
+              <Icon className="size-4" strokeWidth={2} aria-hidden="true" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
 
       {tab === 'overview' ? <OverviewTab camp={camp} live={live} /> : null}
       {tab === 'campaign' ? (

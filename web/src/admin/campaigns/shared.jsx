@@ -32,6 +32,21 @@ export function TagsInput({ value, onChange, placeholder, disabled }) {
   );
 }
 
+const AVATAR = ['#7c6cf0', '#3b82f6', '#14b8a6', '#f59e0b', '#ec4899'];
+
+export function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return parts[0].slice(0, 2).toUpperCase();
+}
+
+export function avatarColor(name) {
+  let h = 0;
+  for (const ch of String(name)) h = (h + ch.charCodeAt(0)) % AVATAR.length;
+  return AVATAR[h];
+}
+
 export function fileExt(name) {
   const i = (name || '').lastIndexOf('.');
   return i > 0 ? name.slice(i + 1).toUpperCase() : 'FILE';
@@ -81,11 +96,22 @@ export function PreviewModal({ title, load, plain, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <Modal title={title || t('globals.buttons.preview')} onClose={onClose} wide>
+    <Modal title={title || t('globals.buttons.preview')} onClose={onClose} wide className="flex max-h-[92vh] flex-col sm:max-w-6xl">
       <Loading state={state} />
       {state.data !== null && !state.error ? (
-        plain ? <pre className="max-h-[70vh] overflow-auto">{state.data}</pre> : <HtmlFrame html={state.data} title={title || t('globals.buttons.preview')} />
+        plain ? (
+          <pre className="max-h-[75vh] overflow-auto">{state.data}</pre>
+        ) : (
+          <HtmlFrame
+            html={state.data}
+            title={title || t('globals.buttons.preview')}
+            className="h-[75vh] w-full border-0 bg-[#eef1f4]"
+          />
+        )
       ) : null}
+      <div className="flex justify-end">
+        <Button type="button" variant="outline" onClick={onClose}>{t('globals.buttons.close')}</Button>
+      </div>
     </Modal>
   );
 }
@@ -105,9 +131,12 @@ export function ListPicker({ lists, value, onChange, disabled, locked }) {
   const chosen = (
     value.length ? (
       <div className="flex max-h-14 flex-wrap gap-1 overflow-y-auto">
-        {value.map((id) => (
+        {value.map((id) => {
+          const name = byId.get(id)?.name || ts('campaigns.listId', { id });
+          return (
           <Tag key={id} kind="info">
-            {byId.get(id)?.name || ts('campaigns.listId', { id })}
+            <span className="grid size-4 shrink-0 place-items-center rounded-full text-[9px] font-semibold text-white" style={{ background: avatarColor(name) }} aria-hidden="true">{initials(name)}</span>
+            {name}
             {!disabled ? (
               <Button
                 type="button"
@@ -120,7 +149,8 @@ export function ListPicker({ lists, value, onChange, disabled, locked }) {
               </Button>
             ) : null}
           </Tag>
-        ))}
+          );
+        })}
       </div>
     ) : null
   );

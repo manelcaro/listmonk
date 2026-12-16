@@ -138,21 +138,21 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
       </summary>
 
       {testing ? (
-        <div className="rounded-md border border-border bg-card p-4 my-3 bg-[#fafbfc]">
+        <div className="my-3 rounded-md border border-border bg-[#fafbfc] p-4">
           <p className="text-sm"><strong>{t('settings.smtp.fromEmail')}</strong> {fromEmail}</p>
           <Field label={t('settings.smtp.toEmail')}>
-            <div className="flex flex-wrap items-center gap-3 flex-nowrap">
+            <div className="flex items-center gap-3">
               <input type="email" required placeholder="email@site.com" value={testEmail} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setTestEmail(e.target.value)} />
               <Button type="button" disabled={test.busy || !testEmail} onClick={runTest} variant="default">{test.busy ? t('globals.buttons.sending') : t('settings.smtp.sendTest')}</Button>
             </div>
           </Field>
-          {test.error ? <textarea className="mt-2 font-mono text-sm text-destructive min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm" readOnly rows={4} value={test.error} /> : null}
+          {test.error ? <textarea className="mt-2 min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-sm text-destructive" readOnly rows={4} value={test.error} /> : null}
         </div>
       ) : null}
 
       <fieldset className="m-0 min-w-0 border-0 p-0" disabled={off}>
         <h4>{t('globals.fields.host')}</h4>
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
           <Text ctx={ctx} path={p('host')} label={t('globals.fields.host')} maxLength={200} placeholder="smtp.yourmailserver.net" help={t('settings.mailserver.hostHelp')} />
           <Num ctx={ctx} path={p('port')} label={t('globals.fields.port')} min={1} max={65535} placeholder="25" help={t('settings.mailserver.portHelp')} />
         </div>
@@ -169,7 +169,7 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
           label={t('globals.fields.authProtocol')}
           options={[['login', 'LOGIN'], ['cram', 'CRAM'], ['plain', 'PLAIN'], ['none', t('globals.terms.none')]]}
         />
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
           <Text ctx={ctx} path={p('username')} label={t('globals.fields.username')} maxLength={200} placeholder="mysmtp" disabled={noAuth} />
           <Text ctx={ctx} path={p('password')} label={t('globals.fields.password')} type="password" maxLength={200} disabled={noAuth} help={PASSWORD_HELP} />
         </div>
@@ -182,7 +182,7 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
           maxLength={200}
           help={t('settings.smtp.heloHostHelp')}
         />
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
           <Select
             ctx={ctx}
             path={p('tls_type')}
@@ -200,7 +200,7 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
         </div>
 
         <h4>{t('globals.terms.connection')}</h4>
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
           <Num ctx={ctx} path={p('max_conns')} label={t('globals.fields.maxConns')} min={1} max={65535} placeholder="25" help={t('settings.mailserver.maxConnsHelp')} />
           <Text
             ctx={ctx}
@@ -264,7 +264,7 @@ function SmtpItem({ ctx, item, n, count, fromEmail }) {
           >
             <textarea 
               rows={4}
-              className="font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm"
+              className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-sm"
               placeholder={'[{"X-Custom": "value"}]'}
               value={item.strEmailHeaders || ''}
               onChange={(e) => set('strEmailHeaders', e.target.value)}

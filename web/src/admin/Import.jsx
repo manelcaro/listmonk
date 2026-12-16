@@ -3,7 +3,8 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { api, asRows } from '../api.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Check, Notice, Tag, confirmAction, useAction, useLoad, useToast , Button } from '../ui.jsx';
+import { Notice, Tag, confirmAction, useAction, useLoad, useToast , Button } from '../ui.jsx';
+import { Switch } from '@/components/ui/switch';
 import { LogLines } from './LogLines.jsx';
 import { t, ts } from '../i18n.js';
 import { useSession } from './session.jsx';
@@ -169,11 +170,19 @@ function ImportForm({ onStarted, listIds = [] }) {
             <RadioChoice name="mode" checked={form.mode === 'subscribe'} onChange={() => setMode('subscribe')}>{t('globals.buttons.subscribe')}</RadioChoice>
             <RadioChoice name="mode" checked={form.mode === 'blocklist'} disabled={!canBlocklist} title={canBlocklist ? '' : t('import.requiresPermission')} onChange={() => setMode('blocklist')}>{t('globals.terms.blocklist')}</RadioChoice>
           </div>
-          <Check
-            label={t('import.overwriteUserInfoHelp')}
-            checked={form.overwriteUserInfo}
-            onChange={set('overwriteUserInfo')}
-          />
+          <div className="flex items-start gap-3">
+            <Switch
+              id="import-overwrite-user"
+              className="mt-0.5"
+              checked={form.overwriteUserInfo}
+              onCheckedChange={set('overwriteUserInfo')}
+              aria-describedby="import-overwrite-user-hint"
+            />
+            <div>
+              <label htmlFor="import-overwrite-user" className="m-0 text-sm font-medium">{t('import.overwriteUserInfo')}</label>
+              <p id="import-overwrite-user-hint" className="m-0 text-sm text-muted-foreground">{t('import.overwriteUserInfoHelp')}</p>
+            </div>
+          </div>
           <div className="flex flex-col gap-2">
             <p className="m-0 text-base font-medium">{t('subscribers.subscriptionStatus')}</p>
             <div className="flex flex-wrap items-center gap-4">
@@ -188,11 +197,19 @@ function ImportForm({ onStarted, listIds = [] }) {
             </div>
           </div>
           {form.mode === 'subscribe' ? (
-            <Check
-              label={t('import.overwriteSubStatusHelp')}
-              checked={form.overwriteSubStatus}
-              onChange={set('overwriteSubStatus')}
-            />
+            <div className="flex items-start gap-3">
+              <Switch
+                id="import-overwrite-status"
+                className="mt-0.5"
+                checked={form.overwriteSubStatus}
+                onCheckedChange={set('overwriteSubStatus')}
+                aria-describedby="import-overwrite-status-hint"
+              />
+              <div>
+                <label htmlFor="import-overwrite-status" className="m-0 text-sm font-medium">{t('import.overwriteSubStatus')}</label>
+                <p id="import-overwrite-status-hint" className="m-0 text-sm text-muted-foreground">{t('import.overwriteSubStatusHelp')}</p>
+              </div>
+            </div>
           ) : null}
           <div className="flex flex-col gap-2">
             <label htmlFor="import-delim" className="text-sm font-medium">{t('import.csvDelim')}</label>

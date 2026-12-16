@@ -317,7 +317,7 @@ export function TemplateEdit() {
       <form onSubmit={submit}>
         <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!canManage}>
           <div className="rounded-md border border-border bg-card p-4" style={{ marginBottom: '1rem' }}>
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))] [grid-template-columns:repeat(auto-fit,minmax(320px,1fr))]">
+            <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
               <Field label={t('globals.fields.name')}>
                 <input value={form.name} maxLength={200} required autoFocus={isNew} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set({ name: e.target.value })} />
               </Field>
@@ -364,7 +364,7 @@ export function TemplateEdit() {
             {!visual ? (
               <textarea 
                 ref={code}
-                className="min-h-24 font-mono text-sm min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm"
+                className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-sm"
                 value={form.body}
                 spellCheck={false}
                 aria-label={t('templates.body')}

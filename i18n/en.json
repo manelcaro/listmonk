@@ -164,7 +164,7 @@
     "campaigns.statClicks": "clicks",
     "campaigns.statViews": "views",
     "campaigns.subjectHelp": "Can contain template expressions, for example {{ .Subscriber.FirstName }}.",
-    "campaigns.tabOverview": "Overview",
+    "campaigns.tabOverview": "View",
     "campaigns.tagsPlaceholder": "Comma separated tags",
     "campaigns.templateDefault": "{name} (default)",
     "campaigns.templatingRef": "Templating reference",
