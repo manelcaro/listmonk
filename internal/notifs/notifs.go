@@ -6,6 +6,7 @@ package notifs
 
 import (
 	"bytes"
+	"errors"
 	"html/template"
 	"log"
 	"net/textproto"
@@ -39,15 +40,17 @@ type Opt struct {
 }
 
 type Notifs struct {
-	mu sync.RWMutex
-	em *email.Emailer
-	lo *log.Logger
+	mu   sync.RWMutex
+	em   *email.Emailer
+	push func(models.Message) error
+	lo   *log.Logger
 
 	opt Opt
 }
 
 var (
-	reTitle = regexp.MustCompile(`(?s)<title\s*data-i18n\s*>(.+?)</title>`)
+	errNoMessenger = errors.New("no e-mail messenger")
+	reTitle        = regexp.MustCompile(`(?s)<title\s*data-i18n\s*>(.+?)</title>`)
 
 	Tpls    *template.Template
 	TxtTpls *txttpl.Template
@@ -67,6 +70,16 @@ func Initialize(opt Opt, tpls *template.Template, txtTpls *txttpl.Template, em *
 		em:  em,
 		lo:  lo,
 	}
+}
+
+// SetPush sends every notification through fn. fn must use the messenger that is active at call time.
+func SetPush(fn func(models.Message) error) {
+	if no == nil {
+		return
+	}
+	no.mu.Lock()
+	no.push = fn
+	no.mu.Unlock()
 }
 
 // Update changes the sender, the admin recipients, and the e-mail messenger.
@@ -96,6 +109,7 @@ func Notify(toEmails []string, subject, tplName string, data any, hdr textproto.
 	no.mu.RLock()
 	opt := no.opt
 	em := no.em
+	push := no.push
 	lo := no.lo
 	no.mu.RUnlock()
 
@@ -133,8 +147,16 @@ func Notify(toEmails []string, subject, tplName string, data any, hdr textproto.
 		AltBody:     altBody,
 	}
 
-	// Send the message.
-	if err := em.Push(m); err != nil {
+	// Send the message through the messenger that is active now.
+	var err error
+	if push != nil {
+		err = push(m)
+	} else if em != nil {
+		err = em.Push(m)
+	} else {
+		err = errNoMessenger
+	}
+	if err != nil {
 		lo.Printf("error sending admin notification (%s): %v", subject, err)
 		return err
 	}

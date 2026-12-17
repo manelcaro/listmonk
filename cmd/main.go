@@ -26,6 +26,7 @@ import (
 	"github.com/knadh/listmonk/internal/manager"
 	"github.com/knadh/listmonk/internal/media"
 	"github.com/knadh/listmonk/internal/messenger/email"
+	"github.com/knadh/listmonk/internal/notifs"
 	"github.com/knadh/listmonk/internal/subimporter"
 	"github.com/knadh/listmonk/internal/throttle"
 	"github.com/knadh/listmonk/models"
@@ -253,6 +254,9 @@ func main() {
 
 	// Initialize the global admin/sub e-mail notifier.
 	initNotifs(fs, i18n, emailMsgr, urlCfg, ko)
+	notifs.SetPush(func(msg models.Message) error {
+		return mgr.PushMessenger(email.MessengerName, msg)
+	})
 
 	// Initialize and cache tx templates in memory.
 	initTxTemplates(mgr, core)

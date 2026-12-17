@@ -295,6 +295,11 @@ func (m *Manager) ReplaceMessengers(next map[string]Messenger) {
 	}()
 }
 
+// PushMessenger sends msg through the named messenger that is active now.
+func (m *Manager) PushMessenger(name string, msg models.Message) error {
+	return m.pushMsgr(name, msg)
+}
+
 func (m *Manager) pushMsgr(name string, msg models.Message) error {
 	b := m.msgrBox.Load()
 	if b == nil {
