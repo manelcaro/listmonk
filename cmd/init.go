@@ -1013,6 +1013,70 @@ func initAbout(q *models.Queries, db *sqlx.DB) about {
 
 }
 
+// traceSecretKey reports whether a query key can carry a credential.
+func traceSecretKey(key string) bool {
+	k := strings.ToLower(key)
+	return strings.Contains(k, "token") ||
+		strings.Contains(k, "password") ||
+		strings.Contains(k, "secret") ||
+		strings.Contains(k, "api_key") ||
+		strings.Contains(k, "api-key") ||
+		strings.Contains(k, "authorization") ||
+		strings.Contains(k, "code") ||
+		k == "sig"
+}
+
+// traceRequestID keeps the client id when it is a short token. Anything else is logged as "-".
+func traceRequestID(id string) string {
+	if id == "" || len(id) > 64 {
+		return "-"
+	}
+	for _, r := range id {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' && r != '_' {
+			return "-"
+		}
+	}
+	return id
+}
+
+// traceTarget is the path plus the query, with secret values replaced.
+func traceTarget(u *url.URL) string {
+	p := strings.NewReplacer("\n", "", "\r", "").Replace(u.Path)
+	if u.RawQuery == "" {
+		return p
+	}
+	q := u.Query()
+	for key := range q {
+		if traceSecretKey(key) {
+			q.Set(key, "***")
+		}
+	}
+	return p + "?" + q.Encode()
+}
+
+// traceAPI writes one line for each HTTP request: id, method, path, status, milliseconds.
+// Bundled assets under /public/static/ are skipped. Every other path is logged, including /campaign, /subscription and /link.
+func traceAPI(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		req := c.Request()
+		if strings.HasPrefix(req.URL.Path, "/public/static/") {
+			return next(c)
+		}
+
+		start := time.Now()
+		err := next(c)
+		_, status := echo.ResolveResponseStatus(c.Response(), err)
+		lo.Printf("api %s %s %s %d %dms",
+			traceRequestID(req.Header.Get(echo.HeaderXRequestID)),
+			req.Method,
+			traceTarget(req.URL),
+			status,
+			time.Since(start).Milliseconds(),
+		)
+		return err
+	}
+}
+
 // initHTTPServer sets up and starts the app's main HTTP server.
 func initHTTPServer(cfg *Config, urlCfg *UrlConfig, i *i18n.I18n, fs stuffbin.FileSystem, app *App) *http.Server {
 	var srv = echo.New()
@@ -1028,6 +1092,9 @@ func initHTTPServer(cfg *Config, urlCfg *UrlConfig, i *i18n.I18n, fs stuffbin.Fi
 			return next(c)
 		}
 	})
+
+	// Log every request except bundled static assets.
+	srv.Use(traceAPI)
 
 	// Initialize the static file server.
 	fSrv := staticServer(fs)

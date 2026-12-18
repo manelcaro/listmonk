@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { toast, Toaster } from 'sonner';
 import { api } from './api.js';
+import { traceDocument } from './trace.js';
 import { locale, t, ts } from './i18n.js';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -279,10 +280,11 @@ export function Check({ label, checked, onChange, ...rest }) {
 export function HtmlFrame({ html, title = t('globals.buttons.preview'), className = 'frame', autoHeight }) {
   const ref = useRef(null);
   const onLoad = () => {
-    if (!autoHeight || !ref.current) return;
+    if (!ref.current) return;
     try {
       const doc = ref.current.contentDocument;
-      ref.current.style.height = `${doc.documentElement.scrollHeight + 20}px`;
+      traceDocument(doc);
+      if (autoHeight) ref.current.style.height = `${doc.documentElement.scrollHeight + 20}px`;
     } catch {
       // The frame is not readable. It keeps the CSS height.
     }
@@ -294,7 +296,7 @@ export function HtmlFrame({ html, title = t('globals.buttons.preview'), classNam
       className={className}
       srcDoc={html}
       onLoad={onLoad}
-      sandbox={autoHeight ? 'allow-same-origin allow-popups allow-popups-to-escape-sandbox' : 'allow-popups allow-popups-to-escape-sandbox'}
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
     />
   );
 }

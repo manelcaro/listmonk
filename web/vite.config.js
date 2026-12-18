@@ -9,6 +9,21 @@ const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 const goApp = 'http://127.0.0.1:9000';
 
+// Forwards a path to Go and prints the request. The React page does not see a document navigation.
+function forward() {
+  return {
+    target: goApp,
+    configure(proxy) {
+      proxy.on('proxyRes', (proxyRes, req) => {
+        console.info(`vite ${req.method} ${req.url} -> ${proxyRes.statusCode}`);
+      });
+      proxy.on('error', (err, req) => {
+        console.info(`vite ${req.method} ${req.url} error ${err.message}`);
+      });
+    },
+  };
+}
+
 // Subscription forms embedded on other sites load the ALTCHA widget from this path.
 const ALTCHA_PATH = 'public/static/altcha.umd.js';
 
@@ -35,17 +50,17 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': goApp,
-      '/link': goApp,
-      '/campaign': goApp,
-      '/archive.xml': goApp,
-      '^/archive/list/[^/]+\\.xml$': goApp,
-      '/webhooks': goApp,
-      '/health': goApp,
-      '/robots.txt': goApp,
-      '/auth': goApp,
-      '/public/static': goApp,
-      '/uploads': goApp,
+      '/api': forward(),
+      '/link': forward(),
+      '/campaign': forward(),
+      '/archive.xml': forward(),
+      '^/archive/list/[^/]+\\.xml$': forward(),
+      '/webhooks': forward(),
+      '/health': forward(),
+      '/robots.txt': forward(),
+      '/auth': forward(),
+      '/public/static': forward(),
+      '/uploads': forward(),
     },
   },
 });

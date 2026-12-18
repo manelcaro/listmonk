@@ -39,7 +39,7 @@ func initHTTPHandlers(e *echo.Echo, a *App) {
 			}
 			return middleware.CORSWithConfig(middleware.CORSConfig{
 				AllowOrigins: origins,
-				AllowHeaders: []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept, echo.HeaderAuthorization},
+				AllowHeaders: []string{echo.HeaderOrigin, echo.HeaderContentType, echo.HeaderAccept, echo.HeaderAuthorization, echo.HeaderXRequestID},
 			})(next)(c)
 		}
 	})
