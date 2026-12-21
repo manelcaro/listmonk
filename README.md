@@ -1,27 +1,40 @@
-<a href="https://zerodha.tech"><img src="https://zerodha.tech/static/images/github-badge.svg" align="right" /></a>
+# listmonk
 
-[![listmonk-logo](https://user-images.githubusercontent.com/547147/231084896-835dba66-2dfe-497c-ba0f-787564c0819e.png)](https://listmonk.app)
+This repository is a fork of [knadh/listmonk](https://github.com/knadh/listmonk): a self-hosted newsletter and mailing list manager. The data lives in PostgreSQL. The source of this fork is [manelcaro/listmonk](https://github.com/manelcaro/listmonk).
 
-listmonk is a standalone, self-hosted, newsletter and mailing list manager. It is fast, feature-rich, and packed into a single binary. It uses a PostgreSQL database as its data store.
+The program in this fork has two parts. Nginx serves a React frontend. The Go program answers JSON, composes the messages, and sends them. The database schema is created and upgraded by `install.py` in listmonk-deploy.
 
-[![listmonk-dashboard](https://github.com/user-attachments/assets/689b5fbb-dd25-4956-a36f-e3226a65f9c4)](https://listmonk.app)
+![listmonk dashboard](docs/images/dashboard.png)
 
-Visit [listmonk.app](https://listmonk.app) for more info. Check out the [**live demo**](https://demo.listmonk.app).
+## What it does
 
-## Installation
+- Lists, subscribers, and SQL segmentation on `listmonk.lm_subscribers`
+- Campaigns in rich text, HTML, Markdown, plain text, and a visual editor
+- Visual campaign and template editing with `@manelcaro/email-builder-js`
+- Public subscription forms, opt-in, unsubscribe, and a public archive
+- Transactional messages, media, bounces, users, roles, and OIDC
+- SMTP and other messengers, with open and click tracking
+- An outbound webhook for subscription, subscriber, bounce, and campaign events
+- Charts of lists and campaigns drawn with Recharts
 
-listmonk runs as two parts:
+Saving settings applies the new values in the running process. When a campaign is running, the new values wait until that campaign finishes. `POST /api/admin/reload` restarts the process when an operator asks for it.
+
+## Parts
 
 | Part | Contents |
 | --- | --- |
 | `web` | Nginx with the React build of `web/`: the admin panel, the login pages, and the public subscription and archive pages. It forwards the API, tracking, RSS, and webhooks to Go. Its configuration is [web/nginx.conf](web/nginx.conf) |
-| `app` | The Go program: JSON API, message composition, sending, tracking, RSS, webhooks, and OIDC. It has no HTML pages of its own |
+| `app` | The Go program in `cmd/` and `internal/`: JSON API, message composition, sending, tracking, RSS, webhooks, and OIDC |
 
-The Go program does not create or upgrade the database. `install.py` in listmonk-deploy does.
+The tables live in the `listmonk` schema, with names such as `listmonk.lm_subscribers` and `listmonk.lm_settings`. A subscriber query names those columns as `lm_subscribers.email`.
+
+`install.py` in listmonk-deploy creates and upgrades the database. `./listmonk --install` and `./listmonk --upgrade` stop with an error.
+
+## Installation
 
 ### Docker
 
-[docker-compose.yml](docker-compose.yml) builds both images from this source and connects to an existing PostgreSQL server.
+[docker-compose.yml](docker-compose.yml) builds both images from this source and connects to an existing PostgreSQL server. The database must already have this catalog installed.
 
 ```shell
 make dist
@@ -30,15 +43,32 @@ LISTMONK_DB_HOST=db.example.com docker compose up -d --build
 
 Visit `http://localhost:9000`. On an installed database without users, `/admin/login` asks for the first super admin.
 
+`app.root_url` in Settings > General must be the public address of Nginx, because the links in e-mails point there.
+
 ### Binary
 
-`make dist` builds `listmonk`, a binary with the SQL queries, the e-mail templates, and the language files. It serves the JSON API on `app.address`. The pages are the build of `web/` (`cd web && npm ci && npm run build`), served by Nginx with `web/nginx.conf` in front of the binary.
+`make dist` builds `listmonk`, a binary with the SQL queries, the e-mail templates, and the language files. It serves the JSON API on `app.address`.
 
-__________________
+The pages are the build of `web/`:
 
+```shell
+cd web && npm ci && npm run build
+```
 
-## Developers
-listmonk is free and open source software licensed under AGPLv3. If you are interested in contributing, refer to the [developer setup](docs/docs/content/developer-setup.md). The backend is written in Go. The frontend is React, built with Vite, in `web/`.
+Serve `web/dist` with Nginx and [web/nginx.conf](web/nginx.conf) in front of the binary. Outside Docker, set `$go_app` in that file to the address of the binary, for example `http://127.0.0.1:9000`, and remove the `resolver` line, which points to Docker's DNS.
+
+Copy `config.toml.sample` to `config.toml` and set `[db]`. The database must already have this catalog.
+
+## Development
+
+Requirements: Go 1.27.3 or newer (`go.mod`), Node.js and npm, and a PostgreSQL database with this catalog.
+
+1. Copy `config.toml.sample` as `config.toml` and set the `[db]` connection.
+2. Start the backend with `make run`. It listens on `app.address`, `localhost:9000` by default.
+3. Start the frontend: `cd web && npm ci && npm run dev`. Open `http://localhost:5173/admin`. Vite forwards `/api` and the other Go paths to `127.0.0.1:9000`.
+4. Set `app.root_url` in Settings > General to `http://localhost:5173`.
+
+The longer notes are in [docs/docs/content/developer-setup.md](docs/docs/content/developer-setup.md). The backend is written in Go. The frontend is React, built with Vite, in `web/`.
 
 ## Ramas y remotos
 
@@ -60,4 +90,5 @@ git push origin listmonk-original
 ```
 
 ## License
+
 listmonk is licensed under the AGPL v3 license.
