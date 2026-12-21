@@ -1,0 +1,14 @@
+---
+description: Redacción de las respuestas en castellano normativo
+alwaysApply: true
+---
+
+# Castellano de las respuestas
+
+Las respuestas al usuario van en castellano normativo. Cada frase tiene sujeto y predicado. Una palabra se usa con el sentido que recoge el diccionario de la RAE.
+
+- El estado de un fichero se dice con un hecho comprobable: «el fichero está modificado y no tiene commit», o «el commit ya contiene este cambio».
+- No se dice que un nombre «sigue» igual si el diff de trabajo ya lo ha cambiado.
+- No se mezclan el error de un commit anterior y el contenido actual del fichero. Primero el commit. Después lo que el fichero tiene ahora.
+- No se usan metáforas ni nombres colectivos inventados para hablar de ficheros o de cambios.
+- Lo que no forma parte de la pregunta va en un apartado distinto, con una frase que diga por qué está ahí.
