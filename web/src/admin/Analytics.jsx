@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, asRows, qs } from '../api.js';
 import {
   Check, Field, Loading, Notice, PageHead, Pager, Table, Tabs, formatDate, useLoad, Button } from '../ui.jsx';
@@ -98,43 +102,66 @@ function ItemPicker({ resource, items, onChange }) {
     setQ('');
   };
 
+  const searchLabel = resource === 'campaigns' ? t('analytics.searchCampaigns') : t('lists.searchLists');
+
   return (
     <div className="relative">
-      {items.length ? (
-        <div className="mb-1 flex flex-wrap gap-1">
-          {items.map((i) => (
-            <span key={i.id} className="inline-flex items-center gap-1 rounded-full border border-border bg-[#f7f9fb] px-2 py-0.5 text-sm">
-              #{i.id}: {i.name}
-              <Button type="button" aria-label={ts('globals.buttons.removeNamed', { name: i.name })} variant="link" onClick={() => onChange(items.filter((x) => x.id !== i.id))}>×</Button>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      <input 
-        type="search"
-        value={q}
-        placeholder={resource === 'campaigns' ? t('analytics.searchCampaigns') : t('lists.searchLists')}
-        aria-label={resource === 'campaigns' ? t('analytics.searchCampaigns') : t('lists.searchLists')}
-        className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') setOpen(false);
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            const first = results.find((r) => !chosen.has(r.id));
-            if (first) add(first);
-          }
-        }}
-      />
+      <div
+        className="flex min-h-8 flex-wrap items-center gap-1 rounded-lg border border-input bg-transparent px-1.5 py-1 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
+        onClick={(e) => e.currentTarget.querySelector('input')?.focus()}
+      >
+        {items.map((i) => (
+          <Badge key={i.id} variant="outline" className="h-6 max-w-full gap-1 bg-transparent px-2 text-xs font-medium">
+            <span className="min-w-0 truncate whitespace-nowrap" title={`${i.id}: ${i.name}`}>#{i.id}: {i.name}</span>
+            <Button
+              type="button"
+              aria-label={ts('globals.buttons.removeNamed', { name: i.name })}
+              variant="ghost"
+              size="icon-xs"
+              className="size-4 shrink-0 border-0 bg-transparent p-0 text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground focus-visible:bg-transparent active:translate-y-0"
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange(items.filter((x) => x.id !== i.id));
+              }}
+            >
+              <X className="size-3" aria-hidden="true" />
+            </Button>
+          </Badge>
+        ))}
+        <Input
+          type="search"
+          value={q}
+          placeholder={searchLabel}
+          aria-label={searchLabel}
+          className="h-7 min-w-32 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent"
+          onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOpen(false);
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              const first = results.find((r) => !chosen.has(r.id));
+              if (first) add(first);
+            }
+          }}
+        />
+      </div>
       {open && (results.length || error) ? (
-        <ul className="absolute left-0 right-0 top-full z-10 mt-1 max-h-72 list-none overflow-y-auto rounded-md border border-border bg-card py-1 shadow-md" role="listbox">
-          {error ? <li className="border-destructive bg-red-50 text-destructive text-sm" style={{ padding: '0.35rem 0.6rem' }}>{error}</li> : null}
+        <ul className="absolute left-0 right-0 top-full z-10 mt-1 max-h-72 list-none overflow-y-auto rounded-lg border border-border bg-popover py-1 text-popover-foreground shadow-md" role="listbox">
+          {error ? <li className="px-2 py-1 text-sm text-destructive" role="alert">{error}</li> : null}
           {results.map((r) => (
             <li key={r.id}>
-              <Button type="button" disabled={chosen.has(r.id)} variant="default" onMouseDown={(e) => e.preventDefault()} onClick={() => add(r)}>
-                #{r.id}: {r.name}
-                {r.status ? <span className="text-muted-foreground text-sm"> ({r.status})</span> : null}
+              <Button
+                type="button"
+                disabled={chosen.has(r.id)}
+                variant="ghost"
+                className="h-8 w-full justify-start bg-transparent px-2 font-normal hover:bg-muted"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => add(r)}
+              >
+                <span className="min-w-0 truncate">#{r.id}: {r.name}</span>
+                {r.status ? <span className="text-sm text-muted-foreground"> ({r.status})</span> : null}
               </Button>
             </li>
           ))}
@@ -326,7 +353,7 @@ function ActivityView({
       label: t('globals.terms.subscriber'),
       render: (r) => (
         <div>
-          <Button type="button" variant="link" onClick={() => onParams({ subscriber_id: r.id, page: '' })}>{r.email}</Button>
+          <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => onParams({ subscriber_id: r.id, page: '' })}>{r.email}</Button>
           {r.name ? <div className="text-muted-foreground text-sm">{r.name}</div> : null}
         </div>
       ),
@@ -335,7 +362,14 @@ function ActivityView({
     { key: 'clicks', label: t('globals.terms.clicks'), className: 'text-right', render: (r) => num(r.clicks) },
     { key: 'last_activity', label: t('analytics.lastActivity'), render: (r) => formatDate(r.last_activity) },
     {
-      key: 'actions', label: '', className: 'text-right whitespace-nowrap', render: (r) => <Link to={`/admin/subscribers/${r.id}`}>{t('globals.terms.subscriber')}</Link>,
+      key: 'actions',
+      label: '',
+      className: 'text-right whitespace-nowrap',
+      render: (r) => (
+        <Button asChild variant="outline" size="sm" className="no-underline">
+          <Link to={`/admin/subscribers/${r.id}`}>{t('globals.terms.subscriber')}</Link>
+        </Button>
+      ),
     },
   ];
   const eventColumns = [
@@ -443,56 +477,61 @@ function AnalyticsPage({ resource }) {
   return (
     <>
       <PageHead title={resource === 'lists' ? t('analytics.listAnalytics') : t('analytics.campaignAnalytics')}>
-        <Link to={resource === 'lists' ? '/admin/lists' : '/admin/campaigns'}>{resource === 'lists' ? t('menu.allLists') : t('menu.allCampaigns')}</Link>
+        <Button asChild variant="outline">
+          <Link to={resource === 'lists' ? '/admin/lists' : '/admin/campaigns'}>{resource === 'lists' ? t('menu.allLists') : t('menu.allCampaigns')}</Link>
+        </Button>
       </PageHead>
 
       <form className="rounded-md border border-border bg-card p-4" onSubmit={(e) => { e.preventDefault(); apply({}); }}>
-        <div className="grid items-start gap-4 lg:grid-cols-[2fr_2fr_1fr]">
-          <Field label={resource === 'lists' ? t('globals.terms.lists') : t('globals.terms.campaigns')}>
+        <div className="flex flex-col gap-4">
+          <Field className="!my-0" label={resource === 'lists' ? t('globals.terms.lists') : t('globals.terms.campaigns')}>
             <ItemPicker resource={resource} items={draft.items} onChange={(items) => setDraft((d) => ({ ...d, items }))} />
           </Field>
-          <div className="my-2 flex flex-col gap-1.5">
-            <span>{t('globals.terms.range')} <span className="text-muted-foreground text-sm">{rangeLabel(draft.from, draft.to)}</span></span>
-            <div className="mb-1 flex flex-wrap gap-1">
-              {presets().map((p) => (
-                <Button key={p.label} type="button" variant="outline" size="sm" onClick={() => {
-                    const r = presetRange(p);
-                    if (draft.items.length) apply(r);
-                    else setDraft((d) => ({ ...d, ...r }));
-                  }}
-                >
-                  {p.label}
-                </Button>
-              ))}
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-3">
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">{t('globals.terms.range')} <span className="font-normal text-muted-foreground">{rangeLabel(draft.from, draft.to)}</span></span>
+              <div className="flex h-8 flex-wrap items-center gap-1">
+                {presets().map((p) => (
+                  <Button key={p.label} type="button" variant="outline" size="sm" onClick={() => {
+                      const r = presetRange(p);
+                      if (draft.items.length) apply(r);
+                      else setDraft((d) => ({ ...d, ...r }));
+                    }}
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="text-sm">{t('globals.fields.fromDate')}
-                <input type="datetime-local" value={toLocalInput(draft.from)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setDraft((d) => ({ ...d, from: fromLocalInput(e.target.value) }))} required />
-              </label>
-              <label className="text-sm">{t('globals.fields.toDate')}
-                <input type="datetime-local" value={toLocalInput(draft.to)} min={toLocalInput(draft.from)} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setDraft((d) => ({ ...d, to: fromLocalInput(e.target.value) }))} required />
-              </label>
-            </div>
-            {config?.privacy?.disable_tracking ? (
-              <p className="text-sm" style={{ color: 'var(--warn)' }}>{t('analytics.trackingDisabled')}</p>
-            ) : null}
-            {tab !== 'activity' && canCampaignCharts && config?.privacy?.individual_tracking ? (
-              <Check label={t('analytics.showUnique')} checked={draft.unique} onChange={(v) => setDraft((d) => ({ ...d, unique: v }))} />
-            ) : null}
-          </div>
-          <div>
+            <Field className="!my-0 w-[13.5rem]" label={t('globals.fields.fromDate')}>
+              <Input type="datetime-local" value={toLocalInput(draft.from)} onChange={(e) => setDraft((d) => ({ ...d, from: fromLocalInput(e.target.value) }))} required />
+            </Field>
+            <Field className="!my-0 w-[13.5rem]" label={t('globals.fields.toDate')}>
+              <Input type="datetime-local" value={toLocalInput(draft.to)} min={toLocalInput(draft.from)} onChange={(e) => setDraft((d) => ({ ...d, to: fromLocalInput(e.target.value) }))} required />
+            </Field>
             {tab !== 'activity' ? (
-              <Field label={t('globals.fields.interval')}>
-                <select value={draft.interval} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setDraft((d) => ({ ...d, interval: e.target.value }))}>
-                  <option value="day">{tc('globals.terms.day', 1)}</option>
-                  <option value="hour">{tc('globals.terms.hour', 1)}</option>
-                  <option value="week">{tc('globals.terms.week', 1)}</option>
-                  <option value="month">{tc('globals.terms.month', 1)}</option>
-                </select>
+              <Field className="!my-0 w-32" label={t('globals.fields.interval')}>
+                <Select value={draft.interval} onValueChange={(value) => setDraft((d) => ({ ...d, interval: value }))}>
+                  <SelectTrigger className="w-full bg-transparent" aria-label={t('globals.fields.interval')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" align="start">
+                    <SelectItem value="day">{tc('globals.terms.day', 1)}</SelectItem>
+                    <SelectItem value="hour">{tc('globals.terms.hour', 1)}</SelectItem>
+                    <SelectItem value="week">{tc('globals.terms.week', 1)}</SelectItem>
+                    <SelectItem value="month">{tc('globals.terms.month', 1)}</SelectItem>
+                  </SelectContent>
+                </Select>
               </Field>
             ) : null}
-            <Button type="submit" disabled={!draft.items.length || !draft.from || !draft.to} variant="default">{t('globals.buttons.view')}</Button>
+            <Button type="submit" disabled={!draft.items.length || !draft.from || !draft.to} variant="default" className="h-8">{t('globals.buttons.view')}</Button>
           </div>
+          {config?.privacy?.disable_tracking ? (
+            <p className="text-sm text-amber-700 dark:text-amber-400">{t('analytics.trackingDisabled')}</p>
+          ) : null}
+          {tab !== 'activity' && canCampaignCharts && config?.privacy?.individual_tracking ? (
+            <Check label={t('analytics.showUnique')} checked={draft.unique} onChange={(v) => setDraft((d) => ({ ...d, unique: v }))} />
+          ) : null}
         </div>
       </form>
 
