@@ -40,6 +40,24 @@ __________________
 ## Developers
 listmonk is free and open source software licensed under AGPLv3. If you are interested in contributing, refer to the [developer setup](docs/docs/content/developer-setup.md). The backend is written in Go. The frontend is React, built with Vite, in `web/`.
 
+## Ramas y remotos
+
+El remoto `upstream` ya está añadido y actualizado. `listmonk-original` y `upstream/master` apuntan al mismo commit: `1c53af73`, el `master` actual de [knadh/listmonk](https://github.com/knadh/listmonk).
+
+El cambio de ramas queda así:
+
+- Trabajas en `master`. Esa rama tiene tu código y coincide con `origin/master`.
+- El proyecto original está en `listmonk-original`.
+- Git conoce dos remotos: `origin`, tu GitHub, y `upstream`, el listmonk original.
+
+Cuando el original avance:
+
+```bash
+git fetch upstream
+git checkout listmonk-original
+git merge --ff-only upstream/master
+git push origin listmonk-original
+```
 
 ## License
 listmonk is licensed under the AGPL v3 license.
