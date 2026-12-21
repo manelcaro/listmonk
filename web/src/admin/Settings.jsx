@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, asRows } from '../api.js';
 import { t, tc, ts } from '../i18n.js';
+import { Input } from '@/components/ui/input';
 import { Loading, Notice, PageHead, Tabs, useLoad, useToast , Button } from '../ui.jsx';
 import { useSession } from './session.jsx';
 import { AppearanceTab, GeneralTab, MediaTab, PerformanceTab, PrivacyTab } from './settings/BasicTabs.jsx';
@@ -266,12 +267,12 @@ export function Settings() {
       {form ? (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2 max-w-sm">
-            <input 
+            <Input
               type="search"
               placeholder={t('settings.page.search')}
               aria-label={t('settings.page.search')}
               value={search}
-              className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
             />
             {searching ? <span className="text-muted-foreground text-sm">{matches ? tc('settings.page.matching', matches) : t('settings.page.noMatch')}</span> : null}
           </div>

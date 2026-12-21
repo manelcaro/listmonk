@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api, asRows, qs } from '../api.js';
 import {
   Check, Field, Loading, Modal, Notice, PageHead, Table, Tag, confirmAction, formatDate, useAction, useLoad, useToast, Button } from '../ui.jsx';
 import { t, ts, tc } from '../i18n.js';
 import { useSession } from './session.jsx';
 
-const FILTERS = ['type', 'status', 'user_role_id', 'list_role_id'];
+const FILTERS = ['query', 'type', 'status', 'user_role_id', 'list_role_id'];
 
 function sortRows(rows, key, dir) {
   const val = (r) => {
@@ -36,6 +38,10 @@ export function Users() {
   const rows = useMemo(() => {
     let out = all;
     const f = Object.fromEntries(FILTERS.map((k) => [k, params.get(k)]));
+    const q = (f.query || '').trim().toLowerCase();
+    if (q) {
+      out = out.filter((u) => (u.username || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q));
+    }
     if (f.type) out = out.filter((u) => u.type === f.type);
     if (f.status) out = out.filter((u) => u.status === f.status);
     if (f.user_role_id) out = out.filter((u) => String(u.user_role?.id) === f.user_role_id);
@@ -59,7 +65,7 @@ export function Users() {
 
   const sortBy = (key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'asc' ? 'desc' : 'asc' }));
   const sortLabel = (key, label) => (
-    <Button type="button" variant="link" onClick={() => sortBy(key)}>
+    <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => sortBy(key)}>
       {label}{sort.key === key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
     </Button>
   );
@@ -96,8 +102,8 @@ export function Users() {
       render: (u) => (
         <>
           {canManage ? <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setEditor(u.id)}>{u.username}</Button> : <span>{u.username}</span>}{' '}
-          {u.type === 'api' ? <Button type="button" variant="link" onClick={() => setFilter('type', 'api')}><Tag kind="info">{t('users.type.api')}</Tag></Button> : null}
-          {u.status === 'disabled' ? <Button type="button" variant="link" onClick={() => setFilter('status', 'disabled')}><Tag kind="danger">{t('globals.terms.disabled')}</Tag></Button> : null}
+          {u.type === 'api' ? <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setFilter('type', 'api')}><Tag kind="info">{t('users.type.api')}</Tag></Button> : null}
+          {u.status === 'disabled' ? <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setFilter('status', 'disabled')}><Tag kind="danger">{t('globals.terms.disabled')}</Tag></Button> : null}
           {u.twofa_type === 'totp' ? <Tag kind="ok">2FA</Tag> : null}
           {u.name && u.name !== u.username ? <div className="text-muted-foreground text-sm">{u.name}</div> : null}
         </>
@@ -108,14 +114,14 @@ export function Users() {
       key: 'user_role',
       label: tc('users.userRole', 1),
       render: (u) => (u.user_role?.name ? (
-        <Button type="button" variant="link" onClick={() => setFilter('user_role_id', String(u.user_role.id))}>{u.user_role.name}</Button>
+        <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setFilter('user_role_id', String(u.user_role.id))}>{u.user_role.name}</Button>
       ) : '—'),
     },
     {
       key: 'list_role',
       label: tc('users.listRole', 1),
       render: (u) => (u.list_role ? (
-        <Button type="button" variant="link" onClick={() => setFilter('list_role_id', String(u.list_role.id))}>{u.list_role.name}</Button>
+        <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setFilter('list_role_id', String(u.list_role.id))}>{u.list_role.name}</Button>
       ) : <span className="text-muted-foreground">—</span>),
     },
     { key: 'created_at', label: sortLabel('created_at', t('globals.fields.createdAt')), render: (u) => formatDate(u.created_at) },
@@ -128,15 +134,18 @@ export function Users() {
       label: '',
       className: 'text-right whitespace-nowrap',
       render: (u) => (
-        <>
-          <Button type="button" variant="link" onClick={() => setEditor(u.id)}>{t('globals.buttons.edit')}</Button>
+        <div className="flex justify-end gap-1">
+          <Button type="button" variant="outline" size="sm" onClick={() => setEditor(u.id)}>{t('globals.buttons.edit')}</Button>
           <Button type="button" disabled={del.busy} variant="destructive" size="sm" onClick={() => deleteOne(u)}>{t('globals.buttons.delete')}</Button>
-        </>
+        </div>
       ),
     });
   }
 
   const active = FILTERS.filter((k) => params.get(k));
+  const queryPlaceholder = t('users.queryPlaceholder') === 'users.queryPlaceholder'
+    ? `${t('globals.fields.username')} / ${t('globals.fields.email')}`
+    : t('users.queryPlaceholder');
 
   return (
     <>
@@ -144,23 +153,41 @@ export function Users() {
         {canManage ? <Button type="button" variant="default" onClick={() => setEditor('new')}>{t('users.newUser')}</Button> : null}
       </PageHead>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <select value={params.get('type') || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter('type', e.target.value)} aria-label={t('globals.fields.type')}>
-          <option value="">{t('globals.terms.allTypes')}</option>
-          <option value="user">{t('users.type.user')}</option>
-          <option value="api">{t('users.type.api')}</option>
-        </select>
-        <select value={params.get('status') || ''} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setFilter('status', e.target.value)} aria-label={t('globals.fields.status')}>
-          <option value="">{t('globals.terms.allStatuses')}</option>
-          <option value="enabled">{t('globals.terms.enabled')}</option>
-          <option value="disabled">{t('globals.terms.disabled')}</option>
-        </select>
+        <Input
+          type="search"
+          value={params.get('query') || ''}
+          placeholder={queryPlaceholder}
+          aria-label={queryPlaceholder}
+          className="w-56"
+          onChange={(e) => setFilter('query', e.target.value)}
+        />
+        <Select value={params.get('type') || 'all'} onValueChange={(value) => setFilter('type', value === 'all' ? '' : value)}>
+          <SelectTrigger className="w-44 bg-background" aria-label={t('globals.fields.type')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            <SelectItem value="all">{t('globals.terms.allTypes')}</SelectItem>
+            <SelectItem value="user">{t('users.type.user')}</SelectItem>
+            <SelectItem value="api">{t('users.type.api')}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={params.get('status') || 'all'} onValueChange={(value) => setFilter('status', value === 'all' ? '' : value)}>
+          <SelectTrigger className="w-44 bg-background" aria-label={t('globals.fields.status')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            <SelectItem value="all">{t('globals.terms.allStatuses')}</SelectItem>
+            <SelectItem value="enabled">{t('globals.terms.enabled')}</SelectItem>
+            <SelectItem value="disabled">{t('globals.terms.disabled')}</SelectItem>
+          </SelectContent>
+        </Select>
         {active.filter((k) => k.endsWith('role_id')).map((k) => (
           <Tag key={k} kind="info">
             {k === 'user_role_id' ? tc('users.userRole', 1) : tc('users.listRole', 1)}: {filterName(k, params.get(k))}{' '}
-            <Button type="button" aria-label={t('globals.buttons.removeFilter')} variant="link" onClick={() => setFilter(k, '')}>×</Button>
+            <Button type="button" aria-label={t('globals.buttons.removeFilter')} variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setFilter(k, '')}>×</Button>
           </Tag>
         ))}
-        {active.length ? <Button type="button" variant="link" onClick={() => setParams(new URLSearchParams())}>{t('globals.buttons.clearFilters')}</Button> : null}
+        {active.length ? <Button type="button" variant="link" className="h-auto border-0 bg-transparent p-0 shadow-none hover:bg-transparent" onClick={() => setParams(new URLSearchParams())}>{t('globals.buttons.clearFilters')}</Button> : null}
       </div>
       <Loading state={state} />
       {state.data ? (
@@ -324,17 +351,22 @@ export function User({ embedded = false, userId = null, onSaved } = {}) {
           <fieldset className="m-0 min-w-0 border-0 p-0" disabled={!canManage || save.busy}>
             <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">
               <section className="rounded-md border border-border bg-card p-4">
-                <h3>{t('globals.terms.profile')}</h3>
+                <h3 className="m-0 mb-3 text-base font-medium">{t('globals.terms.profile')}</h3>
                 {!isNew && form.status === 'disabled' ? <Tag kind="danger">{t('globals.terms.disabled')}</Tag> : null}
                 {!isNew && form.twofa_type === 'totp' ? <Tag kind="ok">{t('users.twoFAOn')}</Tag> : null}
                 <Field label={t('globals.fields.type')}>
-                  <select value={form.type} onChange={onInput('type')} disabled={!isNew} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
-                    <option value="user">{t('users.type.user')}</option>
-                    <option value="api">{t('users.type.api')}</option>
-                  </select>
+                  <Select value={form.type} onValueChange={set('type')} disabled={!isNew}>
+                    <SelectTrigger className="w-full bg-background" aria-label={t('globals.fields.type')}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper" align="start">
+                      <SelectItem value="user">{t('users.type.user')}</SelectItem>
+                      <SelectItem value="api">{t('users.type.api')}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </Field>
                 <Field label={t('globals.fields.username')} help={t('users.usernameRules')}>
-                  <input 
+                  <Input
                     required
                     minLength={3}
                     maxLength={200}
@@ -342,31 +374,36 @@ export function User({ embedded = false, userId = null, onSaved } = {}) {
                     pattern="[a-zA-Z0-9_\-\.@]+"
                     value={form.username}
                     onChange={onInput('username')}
-                   className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
+                  />
                 </Field>
                 <Field label={t('globals.fields.name')}>
-                  <input maxLength={200} value={form.name} onChange={onInput('name')}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
+                  <Input maxLength={200} value={form.name} onChange={onInput('name')} />
                 </Field>
                 {form.type !== 'api' ? (
                   <Field label={t('globals.fields.email')}>
-                    <input type="email" required maxLength={200} value={form.email} onChange={onInput('email')}  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
+                    <Input type="email" required maxLength={200} value={form.email} onChange={onInput('email')} />
                   </Field>
                 ) : null}
                 <Field label={t('globals.fields.status')}>
-                  <select value={form.status} onChange={onInput('status')} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
-                    <option value="enabled">{t('globals.terms.enabled')}</option>
-                    <option value="disabled">{t('globals.terms.disabled')}</option>
-                  </select>
+                  <Select value={form.status} onValueChange={set('status')}>
+                    <SelectTrigger className="w-full bg-background" aria-label={t('globals.fields.status')}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper" align="start">
+                      <SelectItem value="enabled">{t('globals.terms.enabled')}</SelectItem>
+                      <SelectItem value="disabled">{t('globals.terms.disabled')}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </Field>
               </section>
 
               <div>
                 {form.type !== 'api' ? (
                   <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
-                    <h3>{t('globals.fields.password')}</h3>
+                    <h3 className="m-0 mb-3 text-base font-medium">{t('globals.fields.password')}</h3>
                     <Check label={t('users.passwordEnable')} checked={form.password_login} onChange={set('password_login')} />
                     <Field label={t('globals.fields.password')} help={isNew ? t('users.passwordMin') : t('users.passwordKeep')}>
-                      <input 
+                      <Input
                         type="password"
                         minLength={8}
                         maxLength={200}
@@ -375,10 +412,10 @@ export function User({ embedded = false, userId = null, onSaved } = {}) {
                         required={form.password_login && isNew}
                         value={form.password}
                         onChange={onInput('password')}
-                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
+                      />
                     </Field>
                     <Field label={t('globals.fields.passwordRepeat')}>
-                      <input 
+                      <Input
                         type="password"
                         minLength={8}
                         maxLength={200}
@@ -387,12 +424,12 @@ export function User({ embedded = false, userId = null, onSaved } = {}) {
                         required={form.password_login && Boolean(form.password)}
                         value={form.password2}
                         onChange={onInput('password2')}
-                       className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"/>
+                      />
                     </Field>
                   </section>
                 ) : (
                   <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
-                    <h3>{t('users.apiAccess')}</h3>
+                    <h3 className="m-0 mb-3 text-base font-medium">{t('users.apiAccess')}</h3>
                     <p className="text-muted-foreground text-sm">
                       {isNew
                         ? t('users.apiTokenNew')
@@ -402,18 +439,27 @@ export function User({ embedded = false, userId = null, onSaved } = {}) {
                 )}
 
                 <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
-                  <h3>{t('globals.terms.roles')}</h3>
+                  <h3 className="m-0 mb-3 text-base font-medium">{t('globals.terms.roles')}</h3>
                   <Field label={tc('users.userRole', 1)}>
-                    <select required value={String(form.user_role_id ?? '')} onChange={onInput('user_role_id')} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
-                      {!userRoleOpts.length ? <option value="">—</option> : null}
-                      {userRoleOpts.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
-                    </select>
+                    <Select value={String(form.user_role_id || '') || undefined} onValueChange={set('user_role_id')} required>
+                      <SelectTrigger className="w-full bg-background" aria-label={tc('users.userRole', 1)}>
+                        <SelectValue placeholder="—" />
+                      </SelectTrigger>
+                      <SelectContent position="popper" align="start">
+                        {userRoleOpts.map((r) => <SelectItem key={r.id} value={String(r.id)}>{r.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
                   </Field>
                   <Field label={tc('users.listRole', 1)}>
-                    <select value={String(form.list_role_id ?? '')} onChange={onInput('list_role_id')} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm">
-                      <option value="">— {t('globals.terms.none')} —</option>
-                      {listRoleOpts.map((r) => <option key={r.id} value={String(r.id)}>{r.name}</option>)}
-                    </select>
+                    <Select value={form.list_role_id ? String(form.list_role_id) : 'none'} onValueChange={(value) => set('list_role_id')(value === 'none' ? '' : value)}>
+                      <SelectTrigger className="w-full bg-background" aria-label={tc('users.listRole', 1)}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent position="popper" align="start">
+                        <SelectItem value="none">— {t('globals.terms.none')} —</SelectItem>
+                        {listRoleOpts.map((r) => <SelectItem key={r.id} value={String(r.id)}>{r.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
                   </Field>
                   {!canRoles ? <p className="text-muted-foreground text-sm">{t('users.rolesGetNeeded')}</p> : null}
                 </section>
@@ -433,7 +479,7 @@ export function User({ embedded = false, userId = null, onSaved } = {}) {
       {token ? (
         <Modal title={t('users.apiTokenTitle')} onClose={closeToken}>
           <p className="border-l-4 border-destructive bg-red-50 px-3 py-2 text-destructive">{t('users.apiOneTimeToken')}</p>
-          <p className="break-all rounded-md border border-[#f5d38a] bg-[#fffaeb] p-2 font-mono">{token.value}</p>
+          <p className="break-all rounded-md border border-border bg-muted p-2 font-mono text-sm">{token.value}</p>
           <div className="flex flex-wrap items-center gap-3 justify-end">
             <Button type="button" onClick={copyToken} variant="outline">{t('globals.buttons.copy')}</Button>
             <Button type="button" onClick={closeToken} variant="default">{t('globals.buttons.close')}</Button>

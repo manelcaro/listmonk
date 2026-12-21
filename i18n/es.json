@@ -1093,6 +1093,7 @@
     "users.passwordMismatch": "Las contraseñas no coinciden",
     "users.profilePasswordUpdated": "Perfil y contraseña actualizados. Se cerraron sus otras sesiones.",
     "users.profileUpdated": "Perfil actualizado.",
+    "users.queryPlaceholder": "Usuario o correo",
     "users.resetLinkSent": "Si la cuenta está activa, recibirás un correo de restablecimiento de contraseña.",
     "users.resetPassword": "Restablecer contraseña",
     "users.rolesGetNeeded": "Las listas completas de roles requieren el permiso roles:get.",

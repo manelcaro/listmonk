@@ -167,7 +167,7 @@ function placeDialog(el, x, y) {
   el.style.translate = x || y ? `calc(-50% + ${x}px) calc(-50% + ${y}px)` : '';
 }
 
-export function Modal({ title, onClose, children, wide, className = '' }) {
+export function Modal({ title, onClose, children, wide, className = '', actions }) {
   const size = wide
     ? 'max-h-[90vh] min-w-0 overflow-y-auto sm:max-w-5xl *:!min-w-0'
     : 'max-h-[90vh] min-w-0 overflow-y-auto sm:max-w-xl *:!min-w-0';
@@ -237,7 +237,11 @@ export function Modal({ title, onClose, children, wide, className = '' }) {
           className="cursor-grab touch-none select-none active:cursor-grabbing"
           onPointerDown={onPointerDown}
         >
-          <DialogTitle>{title}</DialogTitle>
+          <div className="flex min-w-0 items-center gap-2 pr-8">
+            <DialogTitle className="min-w-0">{title}</DialogTitle>
+            <span className="flex-1" />
+            {actions}
+          </div>
         </DialogHeader>
         {children}
       </DialogContent>
@@ -248,9 +252,15 @@ export function Modal({ title, onClose, children, wide, className = '' }) {
 export function Tabs({ tabs, active, onChange }) {
   return (
     <TabRoot value={active} onValueChange={onChange}>
-      <TabsList variant="line" className="mb-4 h-auto w-full justify-start">
+      <TabsList className="mb-4 h-auto w-full max-w-full flex-wrap justify-start gap-0.5 rounded-md border border-border bg-background p-0.5">
         {tabs.map((tab) => (
-          <TabsTrigger key={tab.id} value={tab.id}>{tab.label}</TabsTrigger>
+          <TabsTrigger
+            key={tab.id}
+            value={tab.id}
+            className="h-auto flex-none cursor-pointer rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-sm"
+          >
+            {tab.label}
+          </TabsTrigger>
         ))}
       </TabsList>
     </TabRoot>

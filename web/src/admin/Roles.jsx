@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { CircleHelp } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table as DataTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { api, asRows, qs } from '../api.js';
 import {
   Check, Field, Loading, Modal, Notice, PageHead, Table, confirmAction, formatDate, useAction, useLoad, useToast, Button } from '../ui.jsx';
@@ -19,6 +24,26 @@ const RISKY = {
 function isSuperAdminRole(id, config) {
   const superID = Number(config?.super_admin_role_id);
   return superID > 0 && Number(id) === superID;
+}
+
+function RoleHelpButton() {
+  return (
+    <Button asChild variant="outline" size="sm">
+      <a href="https://listmonk.app/docs/roles-and-permissions" target="_blank" rel="noopener noreferrer" aria-label={t('roles.learnMore')}>
+        <CircleHelp className="size-4" aria-hidden="true" />
+        {t('globals.buttons.help')}
+      </a>
+    </Button>
+  );
+}
+
+function RoleModalActions({ id }) {
+  return (
+    <div className="flex items-center gap-2">
+      {id ? <span className="text-sm text-muted-foreground">{t('globals.fields.id')} {id}</span> : null}
+      <RoleHelpButton />
+    </div>
+  );
 }
 
 function RolesList({ kind }) {
@@ -81,13 +106,13 @@ function RolesList({ kind }) {
       label: '',
       className: 'text-right whitespace-nowrap',
       render: (r) => (
-        <>
-          <Button type="button" variant="link" onClick={() => setEditor(r.id)}>{t('globals.buttons.edit')}</Button>
+        <div className="flex justify-end gap-1">
+          <Button type="button" variant="outline" size="sm" onClick={() => setEditor(r.id)}>{t('globals.buttons.edit')}</Button>
           <Button type="button" disabled={act.busy} variant="outline" size="sm" onClick={() => clone(r)}>{t('globals.buttons.clone')}</Button>
           {!isSuperAdminRole(r.id, config) ? (
             <Button type="button" disabled={act.busy} variant="destructive" size="sm" onClick={() => remove(r)}>{t('globals.buttons.delete')}</Button>
           ) : null}
-        </>
+        </div>
       ),
     });
   }
@@ -99,19 +124,23 @@ function RolesList({ kind }) {
         {canManage ? <Button type="button" variant="default" onClick={() => setEditor('new')}>{t('globals.buttons.new')}</Button> : null}
       </PageHead>
       <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); setSearch(query.trim()); }}>
-        <input type="search" placeholder={t('globals.buttons.search')} aria-label={t('globals.buttons.search')} value={query} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setQuery(e.target.value)} />
+        <Input type="search" placeholder={t('globals.buttons.search')} aria-label={t('globals.buttons.search')} value={query} className="w-56" onChange={(e) => setQuery(e.target.value)} />
         <Button type="submit" variant="outline">{t('globals.buttons.search')}</Button>
         <span className="flex-1" />
-        <Link to={kind === 'list' ? KINDS.user.base : KINDS.list.base}>{kind === 'list' ? t('users.userRoles') : t('users.listRoles')}</Link>
+        <Button asChild variant="outline">
+          <Link to={kind === 'list' ? KINDS.user.base : KINDS.list.base}>{kind === 'list' ? t('users.userRoles') : t('users.listRoles')}</Link>
+        </Button>
       </form>
       <Loading state={state} />
       {state.data ? <Table rows={rows} columns={columns} empty={t('globals.messages.emptyState')} /> : null}
       {editor != null ? (
         <Modal
           wide
+          className="gap-2"
           title={editor === 'new'
             ? t(kind === 'list' ? 'users.newListRole' : 'users.newUserRole')
             : t('globals.buttons.edit')}
+          actions={<RoleModalActions id={editor === 'new' ? null : editor} />}
           onClose={() => setEditor(null)}
         >
           {kind === 'list' ? (
@@ -151,13 +180,11 @@ function useRole(kind, id) {
   return { all, role, notFound };
 }
 
-function FormFooter({ isNew, id, disabled, busy }) {
+function FormFooter({ disabled, busy }) {
+  if (disabled) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      {!isNew ? <span className="text-muted-foreground text-sm">{t('globals.fields.id')} {id}</span> : null}
-      <a className="text-sm" href="https://listmonk.app/docs/roles-and-permissions" target="_blank" rel="noopener noreferrer">{t('roles.learnMore')}</a>
-      <span className="flex-1" />
-      {!disabled ? <Button type="submit" disabled={busy} variant="default">{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button> : null}
+    <div className="flex justify-end">
+      <Button type="submit" disabled={busy} variant="default">{busy ? t('globals.buttons.saving') : t('globals.buttons.save')}</Button>
     </div>
   );
 }
@@ -208,59 +235,62 @@ export function UserRole({ embedded = false, roleId = null, onSaved } = {}) {
     <>
       {embedded ? null : (
         <PageHead title={isNew ? t('users.newUserRole') : (role?.name || tc('users.userRole', 1))}>
+          {!isNew ? <span className="text-sm text-muted-foreground">{t('globals.fields.id')} {id}</span> : null}
+          <RoleHelpButton />
           <Link to={KINDS.user.base}>{t('roles.backToUserRoles')}</Link>
         </PageHead>
       )}
+      {isSuperAdminRole(id, config) ? <Notice>{t('roles.superAdminLocked')}</Notice> : null}
       {!isNew ? <Loading state={all} /> : null}
       {notFound ? <Notice error={ts('globals.messages.notFound', { name: tc('globals.terms.role', 1) })} /> : null}
-      {isSuperAdminRole(id, config) ? <Notice>{t('roles.superAdminLocked')}</Notice> : null}
       {isNew || role ? (
         <form onSubmit={onSubmit}>
           <fieldset className="m-0 min-w-0 border-0 p-0" disabled={disabled || save.busy}>
-            <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
+            <section className="mb-2 rounded-md border border-border bg-card p-4 [&_h3:first-child]:mt-0">
               <Field label={t('globals.fields.name')}>
-                <input required maxLength={200} value={name} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setName(e.target.value)} />
+                <Input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
-              <div className="flex flex-wrap items-center gap-3">
-                <h3>{t('globals.terms.permissions')}</h3>
+              <div className="mb-3 flex flex-wrap items-center gap-3">
+                <h3 className="m-0 text-base font-medium">{t('globals.terms.permissions')}</h3>
                 <span className="flex-1" />
                 <Button type="button" variant="outline" size="sm" onClick={() => setPerms(perms.size ? new Set() : new Set(allPerms))}
                 >
                   {t('roles.toggleAll')}
                 </Button>
               </div>
-              <div className="overflow-x-auto rounded-md border border-border bg-card">
-                <table className="[&_td:first-child]:w-48 [&_td:first-child]:font-semibold [&_td:first-child]:capitalize">
-                  <thead>
-                    <tr><th>{t('globals.fields.group')}</th><th>{t('globals.terms.permissions')}</th></tr>
-                  </thead>
-                  <tbody>
-                    {groups.map((g) => (
-                      <tr key={g.group}>
-                        <td>{g.group}</td>
-                        <td>
-                          <div className="flex flex-wrap gap-x-5 gap-y-1">
-                            {g.permissions.map((p) => (
-                              <label key={p} className="flex items-start gap-2">
-                                <input type="checkbox" checked={perms.has(p)} onChange={(e) => toggle(p, e.target.checked)} />
-                                {RISKY[p] ? (
-                                  <span className="text-destructive">
-                                    {p}{' '}
-                                    <a href={RISKY[p]} target="_blank" rel="noopener noreferrer" className="text-destructive" title={t('roles.highRiskTitle')}>{t('roles.highRisk')}</a>
-                                  </span>
-                                ) : <span>{p}</span>}
-                              </label>
-                            ))}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-48">{t('globals.fields.group')}</TableHead>
+                    <TableHead>{t('globals.terms.permissions')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {groups.map((g) => (
+                    <TableRow key={g.group}>
+                      <TableCell className="w-48 font-medium capitalize">{g.group}</TableCell>
+                      <TableCell className="whitespace-normal">
+                        <div className="flex flex-wrap gap-x-5 gap-y-2">
+                          {g.permissions.map((p) => (
+                            <label key={p} className="flex items-start gap-2">
+                              <Checkbox className="mt-0.5" checked={perms.has(p)} onCheckedChange={(on) => toggle(p, on === true)} />
+                              {RISKY[p] ? (
+                                <span className="text-destructive">
+                                  {p}{' '}
+                                  <a href={RISKY[p]} target="_blank" rel="noopener noreferrer" className="text-destructive" title={t('roles.highRiskTitle')}>{t('roles.highRisk')}</a>
+                                </span>
+                              ) : <span>{p}</span>}
+                            </label>
+                          ))}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </DataTable>
             </section>
             <Notice error={save.error} />
-            <FormFooter isNew={isNew} id={id} disabled={disabled} busy={save.busy} />
+            <FormFooter disabled={disabled} busy={save.busy} />
           </fieldset>
         </form>
       ) : null}
@@ -326,6 +356,8 @@ export function ListRole({ embedded = false, roleId = null, onSaved } = {}) {
     <>
       {embedded ? null : (
         <PageHead title={isNew ? t('users.newListRole') : (role?.name || tc('users.listRole', 1))}>
+          {!isNew ? <span className="text-sm text-muted-foreground">{t('globals.fields.id')} {id}</span> : null}
+          <RoleHelpButton />
           <Link to={KINDS.list.base}>{t('roles.backToListRoles')}</Link>
         </PageHead>
       )}
@@ -335,18 +367,22 @@ export function ListRole({ embedded = false, roleId = null, onSaved } = {}) {
       {isNew || role ? (
         <form onSubmit={onSubmit}>
           <fieldset className="m-0 min-w-0 border-0 p-0" disabled={disabled || save.busy}>
-            <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
+            <section className="mb-2 rounded-md border border-border bg-card p-4 [&_h3:first-child]:mt-0">
               <Field label={t('globals.fields.name')}>
-                <input required maxLength={200} value={name} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setName(e.target.value)} />
+                <Input required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
             </section>
-            <section className="rounded-md border border-border bg-card p-4 mb-4 [&_h3:first-child]:mt-0">
-              <h3>{t('globals.terms.lists')}</h3>
+            <section className="mb-2 rounded-md border border-border bg-card p-4 [&_h3:first-child]:mt-0">
+              <h3 className="m-0 mb-3 text-base font-medium">{t('globals.terms.lists')}</h3>
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <select aria-label={tc('globals.terms.list', 1)} value={curID} disabled={!available.length} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => setCur(e.target.value)}>
-                  {!available.length ? <option value="">{t('globals.messages.noMoreLists')}</option> : null}
-                  {available.map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
-                </select>
+                <Select value={curID || undefined} onValueChange={setCur} disabled={!available.length}>
+                  <SelectTrigger className="w-64 bg-background" aria-label={tc('globals.terms.list', 1)}>
+                    <SelectValue placeholder={t('globals.messages.noMoreLists')} />
+                  </SelectTrigger>
+                  <SelectContent position="popper" align="start">
+                    {available.map((l) => <SelectItem key={l.id} value={String(l.id)}>{l.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
                 <Button type="button" disabled={!curID} onClick={addList} variant="outline">{t('globals.buttons.add')}</Button>
               </div>
               <Table
@@ -376,7 +412,7 @@ export function ListRole({ embedded = false, roleId = null, onSaved } = {}) {
               />
             </section>
             <Notice error={save.error} />
-            <FormFooter isNew={isNew} id={id} disabled={disabled} busy={save.busy} />
+            <FormFooter disabled={disabled} busy={save.busy} />
           </fieldset>
         </form>
       ) : null}

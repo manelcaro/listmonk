@@ -1096,6 +1096,7 @@
     "users.passwordMismatch": "Passwords don't match",
     "users.profilePasswordUpdated": "Profile and password updated. Your other sessions were logged out.",
     "users.profileUpdated": "Profile updated.",
+    "users.queryPlaceholder": "Username or e-mail",
     "users.resetLinkSent": "If the account is active, you will receive a password reset email.",
     "users.resetPassword": "Reset password",
     "users.rolesGetNeeded": "The full role lists need the roles:get permission.",
