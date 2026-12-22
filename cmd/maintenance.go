@@ -24,6 +24,8 @@ func (a *App) GCSubscribers(c *echo.Context) error {
 	switch typ {
 	case "blocklisted":
 		n, err = a.core.DeleteBlocklistedSubscribers()
+	case "deleted":
+		n, err = a.core.DeleteDeletedSubscribers()
 	case "orphan":
 		n, err = a.core.DeleteOrphanSubscribers()
 	default:

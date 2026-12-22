@@ -13,19 +13,19 @@ num AS (
 -- block1 and block2 will run when $8 = 'blocklist' and the number of bounces exceed $8.
 block1 AS (
     UPDATE listmonk.lm_subscribers SET status='blocklisted'
-    WHERE $9 = 'blocklist' AND (SELECT num FROM num) >= $8 AND id = (SELECT id FROM sub) AND (SELECT status FROM sub) != 'blocklisted'
+    WHERE $9 = 'blocklist' AND (SELECT num FROM num) >= $8 AND id = (SELECT id FROM sub) AND (SELECT status FROM sub) NOT IN ('blocklisted', 'deleted')
     RETURNING id
 ),
 block2 AS (
     UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed'
-    WHERE $9 = 'unsubscribe' AND (SELECT num FROM num) >= $8 AND subscriber_id = (SELECT id FROM sub) AND (SELECT status FROM sub) != 'blocklisted'
+    WHERE $9 = 'unsubscribe' AND (SELECT num FROM num) >= $8 AND subscriber_id = (SELECT id FROM sub) AND (SELECT status FROM sub) NOT IN ('blocklisted', 'deleted')
     RETURNING subscriber_id, list_id
 ),
 bounce AS (
     -- Record the bounce if the subscriber is not already blocklisted;
     INSERT INTO listmonk.lm_bounces (subscriber_id, campaign_id, type, source, meta, created_at)
     SELECT (SELECT id FROM sub), (SELECT id FROM camp), $4, $5, $6, $7
-    WHERE NOT EXISTS (SELECT 1 WHERE (SELECT status FROM sub) = 'blocklisted' OR (SELECT num FROM num) > $8)
+    WHERE NOT EXISTS (SELECT 1 WHERE (SELECT status FROM sub) IN ('blocklisted', 'deleted') OR (SELECT num FROM num) > $8)
     RETURNING subscriber_id
 ),
 -- This delete will only run when $9 = 'delete' and the number of bounces exceed $8.
@@ -116,7 +116,7 @@ WITH subs AS (
 ),
 b AS (
     UPDATE listmonk.lm_subscribers SET status='blocklisted', updated_at=NOW()
-    WHERE id = ANY(SELECT subscriber_id FROM subs)
+    WHERE id = ANY(SELECT subscriber_id FROM subs) AND status <> 'deleted'
 )
 UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
     WHERE subscriber_id = ANY(SELECT subscriber_id FROM subs);

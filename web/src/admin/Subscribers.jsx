@@ -357,6 +357,7 @@ export function Subscribers() {
     enabled: t('globals.terms.enabled'),
     disabled: t('globals.terms.disabled'),
     blocklisted: t('globals.terms.blocklisted'),
+    deleted: t('globals.terms.deleted'),
     unconfirmed: t('globals.terms.unconfirmed'),
     confirmed: t('globals.terms.confirmed'),
     unsubscribed: t('globals.terms.unsubscribed'),
@@ -370,7 +371,7 @@ export function Subscribers() {
       label: sort(t('globals.fields.email'), 'email'),
       render: (s) => {
         const subs = parseLists(s.lists);
-        const blocked = s.status === 'blocklisted';
+        const blocked = s.status === 'blocklisted' || s.status === 'deleted';
         return (
           <div className="flex items-start gap-3">
             <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold text-white" style={{ background: avatarColor(s.name || s.email) }}>
@@ -402,7 +403,7 @@ export function Subscribers() {
         );
       },
     },
-    { key: 'name', label: sort(t('globals.fields.name'), 'name'), render: (s) => <Link to={`/admin/subscribers/${s.id}`} className={s.status === 'blocklisted' ? 'text-destructive line-through no-underline hover:text-destructive' : 'text-foreground no-underline hover:text-primary'}>{s.name}</Link> },
+    { key: 'name', label: sort(t('globals.fields.name'), 'name'), render: (s) => <Link to={`/admin/subscribers/${s.id}`} className={s.status === 'blocklisted' || s.status === 'deleted' ? 'text-destructive line-through no-underline hover:text-destructive' : 'text-foreground no-underline hover:text-primary'}>{s.name}</Link> },
     { key: 'created_at', label: sort(t('globals.fields.createdAt'), 'created_at'), className: 'text-sm text-muted-foreground', render: (s) => subDate(s.created_at) },
     { key: 'updated_at', label: sort(t('globals.fields.updatedAt'), 'updated_at'), className: 'text-sm text-muted-foreground', render: (s) => subDate(s.updated_at) },
     {
@@ -491,6 +492,7 @@ export function Subscribers() {
             { value: 'enabled', label: t('globals.terms.enabled') },
             { value: 'disabled', label: t('globals.terms.disabled') },
             { value: 'blocklisted', label: t('globals.terms.blocklisted') },
+            { value: 'deleted', label: t('globals.terms.deleted') },
           ]}
         />
         <FilterSelect

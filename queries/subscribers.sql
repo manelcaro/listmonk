@@ -99,12 +99,12 @@ subs AS (
     VALUES(
         (SELECT id FROM sub),
         UNNEST(ARRAY(SELECT id FROM listIDs)),
-        (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::listmonk.lm_subscription_status ELSE $8::listmonk.lm_subscription_status END)
+        (CASE WHEN $4 IN ('blocklisted', 'deleted') THEN 'unsubscribed'::listmonk.lm_subscription_status ELSE $8::listmonk.lm_subscription_status END)
     )
     ON CONFLICT (subscriber_id, list_id) DO UPDATE
         SET updated_at=NOW(),
             status=(
-                CASE WHEN $4='blocklisted' OR (SELECT status FROM sub)='blocklisted'
+                CASE WHEN $4 IN ('blocklisted', 'deleted') OR (SELECT status FROM sub) IN ('blocklisted', 'deleted')
                 THEN 'unsubscribed'::listmonk.lm_subscription_status
                 ELSE $8::listmonk.lm_subscription_status END
             )
@@ -131,7 +131,7 @@ WITH sub AS (
 ),
 subs AS (
     INSERT INTO listmonk.lm_subscriber_lists (subscriber_id, list_id, status)
-    SELECT sub.id, listID, CASE WHEN sub.status = 'blocklisted' THEN 'unsubscribed' ELSE $6::listmonk.lm_subscription_status END
+    SELECT sub.id, listID, CASE WHEN sub.status IN ('blocklisted', 'deleted') THEN 'unsubscribed' ELSE $6::listmonk.lm_subscription_status END
     FROM sub, UNNEST($5::INT[]) AS listID
     ON CONFLICT (subscriber_id, list_id) DO UPDATE
     SET updated_at = NOW(),
@@ -188,12 +188,12 @@ INSERT INTO listmonk.lm_subscriber_lists (subscriber_id, list_id, status)
     VALUES(
         (SELECT id FROM s),
         UNNEST(ARRAY(SELECT id FROM listIDs)),
-        (CASE WHEN $4='blocklisted' THEN 'unsubscribed'::listmonk.lm_subscription_status ELSE $8::listmonk.lm_subscription_status END)
+        (CASE WHEN $4 IN ('blocklisted', 'deleted') THEN 'unsubscribed'::listmonk.lm_subscription_status ELSE $8::listmonk.lm_subscription_status END)
     )
     ON CONFLICT (subscriber_id, list_id) DO UPDATE
     SET status = (
         CASE
-            WHEN $4='blocklisted' THEN 'unsubscribed'::listmonk.lm_subscription_status
+            WHEN $4 IN ('blocklisted', 'deleted') THEN 'unsubscribed'::listmonk.lm_subscription_status
             -- When $11 (allow resubscribe) is true, override existing statuses except confirmed (used by
             -- public subscription form).
             WHEN listmonk.lm_subscriber_lists.status = 'confirmed' THEN 'confirmed'
@@ -212,6 +212,20 @@ DELETE FROM listmonk.lm_subscribers WHERE CASE WHEN ARRAY_LENGTH($1::INT[], 1) >
 -- name: delete-blocklisted-subscribers
 DELETE FROM listmonk.lm_subscribers WHERE status = 'blocklisted';
 
+-- name: delete-deleted-subscribers
+DELETE FROM listmonk.lm_subscribers WHERE status = 'deleted';
+
+-- name: mark-subscribers-deleted
+-- Soft-delete: keep the row, set status to deleted, and unsubscribe every list.
+WITH d AS (
+    UPDATE listmonk.lm_subscribers SET status='deleted', updated_at=NOW()
+    WHERE CASE WHEN ARRAY_LENGTH($1::INT[], 1) > 0 THEN id = ANY($1) ELSE uuid = ANY($2::UUID[]) END
+      AND status <> 'deleted'
+    RETURNING id
+)
+UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW()
+WHERE subscriber_id = ANY(SELECT id FROM d) AND status <> 'unsubscribed';
+
 -- name: delete-orphan-subscribers
 DELETE FROM listmonk.lm_subscribers a WHERE NOT EXISTS
     (SELECT 1 FROM listmonk.lm_subscriber_lists b WHERE b.subscriber_id = a.id);
@@ -219,7 +233,7 @@ DELETE FROM listmonk.lm_subscribers a WHERE NOT EXISTS
 -- name: blocklist-subscribers
 WITH b AS (
     UPDATE listmonk.lm_subscribers SET status='blocklisted', updated_at=NOW()
-    WHERE id = ANY($1::INT[]) AND status <> 'blocklisted'
+    WHERE id = ANY($1::INT[]) AND status NOT IN ('blocklisted', 'deleted')
     RETURNING id, uuid, email
 ),
 u AS (
@@ -464,7 +478,7 @@ WITH subs AS (
 ),
 b AS (
     UPDATE listmonk.lm_subscribers SET status='blocklisted', updated_at=NOW()
-    WHERE id = ANY(SELECT id FROM subs) AND status <> 'blocklisted'
+    WHERE id = ANY(SELECT id FROM subs) AND status NOT IN ('blocklisted', 'deleted')
     RETURNING id, uuid, email
 ),
 u AS (

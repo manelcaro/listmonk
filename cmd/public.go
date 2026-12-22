@@ -170,6 +170,11 @@ func (a *App) SubscriptionPage(c *echo.Context) error {
 		AllowManage:      a.allowSubManage(),
 	}
 
+	// A deleted subscriber is treated as permanently gone on every public page.
+	if s.Status == models.SubscriberStatusDeleted {
+		return c.JSON(http.StatusOK, okResp{outcome{a.i18n.T("public.noSubTitle"), a.i18n.Ts("public.deleted")}})
+	}
+
 	// If the subscriber is blocklisted, throw an error.
 	if !showManage && s.Status == models.SubscriberStatusBlockListed {
 		return c.JSON(http.StatusOK, okResp{outcome{a.i18n.T("public.noSubTitle"), a.i18n.Ts("public.blocklisted")}})
@@ -237,6 +242,10 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 	)
 	if (manage || blocklist) && !a.hasManageAuth(c) {
 		return echo.NewHTTPError(http.StatusForbidden, a.i18n.T("users.invalidRequest"))
+	}
+
+	if sub := c.Get("subscriber").(models.Subscriber); sub.Status == models.SubscriberStatusDeleted {
+		return c.JSON(http.StatusOK, okResp{outcome{a.i18n.T("public.noSubTitle"), a.i18n.Ts("public.deleted")}})
 	}
 
 	if !manage || blocklist {
@@ -310,6 +319,10 @@ func (a *App) SubscriptionPrefs(c *echo.Context) error {
 // confirm, confirms them. The "Confirm subscription" link in double opt-in
 // notifications opens the React page that calls it.
 func (a *App) OptinPage(c *echo.Context) error {
+	if sub, ok := c.Get("subscriber").(models.Subscriber); ok && sub.Status == models.SubscriberStatusDeleted {
+		return c.JSON(http.StatusOK, okResp{outcome{a.i18n.T("public.noSubTitle"), a.i18n.Ts("public.deleted")}})
+	}
+
 	var (
 		subUUID = c.Param("subUUID")
 		confirm bool
@@ -537,6 +550,10 @@ func (a *App) SelfExportSubscriberData(c *echo.Context) error {
 	// Get the subscriber's data. A single query that gets the profile,
 	// list subscriptions, campaign views, and link clicks. Names of
 	// private lists are replaced with "Private list".
+	if sub, ok := c.Get("subscriber").(models.Subscriber); ok && sub.Status == models.SubscriberStatusDeleted {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("public.deleted"))
+	}
+
 	_, b, err := a.exportSubscriberData(0, c.Param("subUUID"), a.view().Privacy.Exportable, true, nil)
 	if err != nil {
 		a.log.Printf("error exporting subscriber data: %s", err)
@@ -547,9 +564,8 @@ func (a *App) SelfExportSubscriberData(c *echo.Context) error {
 	return c.Blob(http.StatusOK, "application/json", b)
 }
 
-// WipeSubscriberData allows a subscriber to delete their data. The
-// profile and subscriptions are deleted, while the campaign_views and link
-// clicks remain as orphan data unconnected to any subscriber.
+// WipeSubscriberData marks the subscriber as deleted and unsubscribes every list.
+// The row stays until an administrator permanently deletes it.
 func (a *App) WipeSubscriberData(c *echo.Context) error {
 	// Is wiping allowed?
 	if !a.view().Privacy.AllowWipe {
@@ -557,7 +573,7 @@ func (a *App) WipeSubscriberData(c *echo.Context) error {
 	}
 
 	subUUID := c.Param("subUUID")
-	if err := a.core.DeleteSubscribers(nil, []string{subUUID}); err != nil {
+	if err := a.core.MarkSubscribersDeleted(nil, []string{subUUID}); err != nil {
 		a.log.Printf("error wiping subscriber data: %s", err)
 		return echo.NewHTTPError(http.StatusInternalServerError, a.i18n.Ts("public.errorProcessingRequest"))
 	}
@@ -790,6 +806,11 @@ func (a *App) subscribe(req subFormReq) (bool, error) {
 			return false, err
 		}
 
+		// A deleted record is not reactivated by the public subscription form.
+		if sub.Status == models.SubscriberStatusDeleted {
+			return false, nil
+		}
+
 		// Update the subscriber's subscriptions in the DB.
 		_, _, err = a.core.UpdateSubscriberWithLists(sub.ID, sub, nil, listUUIDs, false, false, true, nil, true)
 		if err == nil {
@@ -812,6 +833,9 @@ func (a *App) sendSubManageLink(c *echo.Context) error {
 	}
 
 	sub := c.Get("subscriber").(models.Subscriber)
+	if sub.Status == models.SubscriberStatusDeleted {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("public.deleted"))
+	}
 
 	// Allow one e-mail per subscriber per throttled window.
 	if a.throttle.Set(strings.ToLower(sub.Email)) {

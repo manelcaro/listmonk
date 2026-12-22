@@ -209,10 +209,15 @@ export function DetailsForm({ sub, isNew, allLists, canSave, onSaved, formId, on
         </Field>
       </div>
       <Field className="!my-0 w-full" label={t('globals.fields.status')}>
-        <select value={form.status} title={t('subscribers.blocklistedHelp')} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('status')(e.target.value)} disabled={!canSave}>
-          <option value="enabled">{t('globals.terms.enabled')}</option>
-          <option value="disabled">{t('globals.terms.disabled')}</option>
-          <option value="blocklisted">{t('globals.terms.blocklisted')}</option>
+        <select value={form.status} title={form.status === 'deleted' ? t('subscribers.deletedHelp') : t('subscribers.blocklistedHelp')} className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" onChange={(e) => set('status')(e.target.value)} disabled={!canSave || form.status === 'deleted'}>
+          {form.status === 'deleted' ? <option value="deleted">{t('globals.terms.deleted')}</option> : (
+            <>
+              <option value="enabled">{t('globals.terms.enabled')}</option>
+              <option value="disabled">{t('globals.terms.disabled')}</option>
+              <option value="blocklisted">{t('globals.terms.blocklisted')}</option>
+              {!isNew ? <option value="deleted">{t('globals.terms.deleted')}</option> : null}
+            </>
+          )}
         </select>
       </Field>
       <div className="my-2 flex flex-col gap-1.5">

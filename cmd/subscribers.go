@@ -973,7 +973,7 @@ func makeOptinNotifyHook(unsub func() bool, u *UrlConfig, q *models.Queries, i *
 
 // validateSubscriberStatus sanity checks subscriber status.
 func (a *App) validateSubscriberStatus(status string) error {
-	if status != "" && status != models.SubscriberStatusEnabled && status != models.SubscriberStatusDisabled && status != models.SubscriberStatusBlockListed {
+	if status != "" && status != models.SubscriberStatusEnabled && status != models.SubscriberStatusDisabled && status != models.SubscriberStatusBlockListed && status != models.SubscriberStatusDeleted {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.Ts("globals.messages.invalidFields", "name", "status"))
 	}
 	return nil

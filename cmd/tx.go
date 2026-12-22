@@ -143,6 +143,11 @@ func (a *App) SendTxMessage(c *echo.Context) error {
 
 				maskRestrictedSubLists(user, &sub)
 			}
+
+			if sub.Status == models.SubscriberStatusDeleted {
+				notFound = append(notFound, sub.Email)
+				continue
+			}
 		}
 
 		// Render a copy so the next recipient still sees the original template.

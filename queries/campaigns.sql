@@ -246,7 +246,7 @@ counts AS (
                     ELSE sl.status != 'unsubscribed'
                 END
             )
-        JOIN listmonk.lm_subscribers s ON (s.id = sl.subscriber_id AND s.status != 'blocklisted')
+        JOIN listmonk.lm_subscribers s ON (s.id = sl.subscriber_id AND s.status NOT IN ('blocklisted', 'deleted'))
         GROUP BY camps.id, sl.subscriber_id, camps.list_match
         HAVING camps.list_match IS DISTINCT FROM 'all'
             OR COUNT(DISTINCT sl.list_id) = (SELECT COUNT(*) FROM campLists x WHERE x.campaign_id = camps.id)
@@ -375,7 +375,7 @@ subs AS (
              -- max_subscriber_id
             AND s.id <= $4
              -- Subscriber should not be blacklisted.
-            AND s.status != 'blocklisted'
+            AND s.status NOT IN ('blocklisted', 'deleted')
             AND (
                 -- If it's an optin campaign and the list is double-optin, only pick unconfirmed subscribers.
                 ($2 = 'optin' AND sl.status = 'unconfirmed' AND campLists.optin = 'double')
@@ -436,7 +436,8 @@ DELETE FROM listmonk.lm_link_clicks WHERE created_at < $1;
 -- name: get-one-campaign-subscriber
 SELECT * FROM listmonk.lm_subscribers
 LEFT JOIN listmonk.lm_subscriber_lists ON (listmonk.lm_subscribers.id = listmonk.lm_subscriber_lists.subscriber_id AND listmonk.lm_subscriber_lists.status != 'unsubscribed')
-WHERE listmonk.lm_subscriber_lists.list_id=ANY(
+WHERE listmonk.lm_subscribers.status NOT IN ('blocklisted', 'deleted')
+AND listmonk.lm_subscriber_lists.list_id=ANY(
     SELECT list_id FROM listmonk.lm_campaign_lists where campaign_id=$1 AND list_id IS NOT NULL
 )
 AND (

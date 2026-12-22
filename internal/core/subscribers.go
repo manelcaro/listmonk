@@ -382,7 +382,7 @@ func (c *Core) InsertSubscriber(sub models.Subscriber, listIDs []int, listUUIDs 
 	}
 
 	hasOptin := false
-	if !preconfirm && c.cnst().SendOptinConfirmation {
+	if out.Status != models.SubscriberStatusDeleted && !preconfirm && c.cnst().SendOptinConfirmation {
 		// Send a confirmation e-mail (if there are any double opt-in lists).
 		num, err := c.sendOptinConfirmation(out, listIDs, assertOptin)
 		if assertOptin && err != nil {
@@ -414,6 +414,9 @@ func (c *Core) UpdateSubscriber(id int, sub models.Subscriber) (models.Subscribe
 	if err != nil {
 		return models.Subscriber{}, err
 	}
+	if before.Status == models.SubscriberStatusDeleted && sub.Status != "" && sub.Status != models.SubscriberStatusDeleted {
+		return models.Subscriber{}, echo.NewHTTPError(http.StatusBadRequest, c.i18n.T("subscribers.deletedLocked"))
+	}
 
 	_, err = c.q.UpdateSubscriber.Exec(id,
 		sub.Email,
@@ -425,6 +428,12 @@ func (c *Core) UpdateSubscriber(id int, sub models.Subscriber) (models.Subscribe
 		c.log.Printf("error updating subscriber: %v", err)
 		return models.Subscriber{}, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscriber}", "error", pqErrMsg(err)))
+	}
+
+	if sub.Status == models.SubscriberStatusDeleted {
+		if err := c.MarkSubscribersDeleted([]int{id}, nil); err != nil {
+			return models.Subscriber{}, err
+		}
 	}
 
 	out, err := c.GetSubscriber(id, "", "")
@@ -461,6 +470,9 @@ func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs 
 	if err != nil {
 		return models.Subscriber{}, false, err
 	}
+	if before.Status == models.SubscriberStatusDeleted && sub.Status != "" && sub.Status != models.SubscriberStatusDeleted {
+		return models.Subscriber{}, false, echo.NewHTTPError(http.StatusBadRequest, c.i18n.T("subscribers.deletedLocked"))
+	}
 
 	_, err = c.q.UpdateSubscriberWithLists.Exec(id,
 		sub.Email,
@@ -477,6 +489,12 @@ func (c *Core) UpdateSubscriberWithLists(id int, sub models.Subscriber, listIDs 
 		c.log.Printf("error updating subscriber: %v", err)
 		return models.Subscriber{}, false, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscriber}", "error", pqErrMsg(err)))
+	}
+
+	if sub.Status == models.SubscriberStatusDeleted {
+		if err := c.MarkSubscribersDeleted([]int{id}, nil); err != nil {
+			return models.Subscriber{}, false, err
+		}
 	}
 
 	out, err := c.GetSubscriber(id, "", "")
@@ -515,6 +533,25 @@ func (c *Core) BlocklistSubscribersByQuery(searchStr, queryExp string, listIDs [
 		c.log.Printf("error blocklisting subscribers: %v", err)
 		return echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("subscribers.errorBlocklisting", "error", pqErrMsg(err)))
+	}
+
+	return nil
+}
+
+// MarkSubscribersDeleted sets status to deleted and unsubscribes every list.
+// The row stays until an administrator runs a permanent delete.
+func (c *Core) MarkSubscribersDeleted(subIDs []int, subUUIDs []string) error {
+	if subIDs == nil {
+		subIDs = []int{}
+	}
+	if subUUIDs == nil {
+		subUUIDs = []string{}
+	}
+
+	if _, err := c.q.MarkSubscribersDeleted.Exec(pq.Array(subIDs), pq.Array(subUUIDs)); err != nil {
+		c.log.Printf("error marking subscribers deleted: %v", err)
+		return echo.NewHTTPError(http.StatusInternalServerError,
+			c.i18n.Ts("globals.messages.errorUpdating", "name", "{globals.terms.subscribers}", "error", pqErrMsg(err)))
 	}
 
 	return nil
@@ -611,6 +648,19 @@ func (c *Core) DeleteBlocklistedSubscribers() (int, error) {
 	res, err := c.q.DeleteBlocklistedSubscribers.Exec()
 	if err != nil {
 		c.log.Printf("error deleting blocklisted subscribers: %v", err)
+		return 0, echo.NewHTTPError(http.StatusInternalServerError,
+			c.i18n.Ts("globals.messages.errorDeleting", "name", "{globals.terms.subscribers}", "error", pqErrMsg(err)))
+	}
+
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
+// DeleteDeletedSubscribers permanently deletes subscribers with status deleted.
+func (c *Core) DeleteDeletedSubscribers() (int, error) {
+	res, err := c.q.DeleteDeletedSubscribers.Exec()
+	if err != nil {
+		c.log.Printf("error deleting deleted subscribers: %v", err)
 		return 0, echo.NewHTTPError(http.StatusInternalServerError,
 			c.i18n.Ts("globals.messages.errorDeleting", "name", "{globals.terms.subscribers}", "error", pqErrMsg(err)))
 	}

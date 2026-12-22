@@ -55,12 +55,13 @@ function Subscribers() {
   const [result, setResult] = useState('');
 
   async function run() {
-    const orphan = type === 'orphan';
-    if (!confirmAction(t(orphan ? 'maintenance.confirmDeleteOrphans' : 'maintenance.confirmDeleteBlocklisted'))) return;
+    const confirmKey = { orphan: 'maintenance.confirmDeleteOrphans', blocklisted: 'maintenance.confirmDeleteBlocklisted', deleted: 'maintenance.confirmDeleteDeleted' }[type];
+    if (!confirmAction(t(confirmKey))) return;
     const out = await act.run(() => api(`/api/maintenance/subscribers/${type}`, { method: 'DELETE' }));
     if (out === undefined) return;
     const count = out?.count ?? 0;
-    const msg = tc(orphan ? 'maintenance.deletedOrphans' : 'maintenance.deletedBlocklisted', count === 1 ? 1 : 2, { num: count });
+    const doneKey = { orphan: 'maintenance.deletedOrphans', blocklisted: 'maintenance.deletedBlocklisted', deleted: 'maintenance.deletedDeleted' }[type];
+    const msg = tc(doneKey, count === 1 ? 1 : 2, { num: count });
     setResult(msg);
     toast(msg);
   }
@@ -78,6 +79,7 @@ function Subscribers() {
             options={[
               ['orphan', t('maintenance.orphanSubscribers')],
               ['blocklisted', t('maintenance.blocklistedSubscribers')],
+              ['deleted', t('maintenance.deletedSubscribers')],
             ]}
           />
         </div>
