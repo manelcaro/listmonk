@@ -262,7 +262,7 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
         </div>
         <div className="sm:col-span-2">
           <p className="mt-0 mb-1.5 text-sm font-medium leading-none">{t('globals.terms.lists')}</p>
-          <ListMatchPicker locked value={form.list_match} onChange={(list_match) => set({ list_match })} />
+          <ListMatchPicker value={form.list_match} onChange={(list_match) => set({ list_match })} />
           <ListPicker locked lists={lists} value={form.lists} onChange={(ids) => set({ lists: ids })} />
         </div>
           </div>
