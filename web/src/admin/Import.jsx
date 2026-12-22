@@ -292,7 +292,7 @@ function ImportStatus({ status, logs, onStatus }) {
       <p className="text-sm text-muted-foreground">{ts('import.progress', { num: status.imported || 0, total: status.total || 0, percent: progress })}</p>
       <progress value={progress} max="100" />
       <p className="mt-4 text-base font-medium">{t('globals.terms.logs')}</p>
-      <LogLines ref={logRef} className="mt-3 max-h-[50vh]" lines={(logs || '').split('\n').filter(Boolean)} empty={t('import.noLogs')} />
+      <LogLines ref={logRef} className="mt-3 min-h-48 max-h-[55vh] overflow-x-hidden break-words [overflow-wrap:anywhere]" lines={(logs || '').split('\n').filter(Boolean)} empty={t('import.noLogs')} />
     </div>
   );
 }
@@ -302,11 +302,11 @@ function ImportHelp() {
     <div className="flex flex-col gap-2 border-t border-border pt-4">
       <p className="m-0 text-base font-medium">{t('globals.terms.instructions')}</p>
       <p className="m-0 max-w-prose text-sm text-muted-foreground">{t('import.instructionsHelp')}</p>
-      <pre className="m-0 font-mono text-xs">email, name, attributes</pre>
+      <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs">email, name, attributes</pre>
       <p className="m-0 text-base font-medium">{t('import.csvExample')}</p>
-      <pre className="m-0 font-mono text-xs">{CSV_EXAMPLE}</pre>
+      <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs">{CSV_EXAMPLE}</pre>
       <p className="m-0 max-w-prose text-sm text-muted-foreground">{t('import.jsonHelp')}</p>
-      <pre className="m-0 font-mono text-xs">{`[{"email":"user@mail.com","name":"User","status":"enabled","lists":[1],"attribs":{"city":"Madrid"}}]`}</pre>
+      <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-words font-mono text-xs">{`[{"email":"user@mail.com","name":"User","status":"enabled","lists":[1],"attribs":{"city":"Madrid"}}]`}</pre>
     </div>
   );
 }

@@ -543,7 +543,7 @@ export function Subscribers() {
       ) : null}
 
       {importOpen ? (
-        <Modal className="bg-background !max-w-xl" title={t('import.title')} onClose={() => {
+        <Modal className="bg-background !max-w-[calc(100vw-2rem)] sm:!max-w-4xl max-h-[92vh] overflow-x-hidden" title={t('import.title')} onClose={() => {
           setImportOpen(false);
           if (params.get('import')) {
             const next = new URLSearchParams(params);
