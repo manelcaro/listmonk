@@ -7,6 +7,25 @@ import { t, ts, tc } from '../../i18n.js';
 import { useSession } from '../session.jsx';
 import { ListPicker, TagsInput, toLocalInput } from './shared.jsx';
 
+function ListMatchPicker({ value, onChange, locked }) {
+  return (
+    <div className="mb-3 flex flex-col gap-1.5">
+      <p className="m-0 text-sm font-medium leading-none">{t('campaigns.listMatch')}</p>
+      <div className="flex flex-wrap items-center gap-4">
+        <label className={`inline-flex items-center gap-2 text-sm ${locked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+          <input type="radio" name="list_match" checked={value !== 'any'} disabled={locked} className="size-4 accent-primary" onChange={() => onChange('all')} />
+          <span>{t('campaigns.listMatchAll')}</span>
+        </label>
+        <label className={`inline-flex items-center gap-2 text-sm ${locked ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+          <input type="radio" name="list_match" checked={value === 'any'} disabled={locked} className="size-4 accent-primary" onChange={() => onChange('any')} />
+          <span>{t('campaigns.listMatchAny')}</span>
+        </label>
+      </div>
+      <p className="m-0 text-sm text-muted-foreground">{t('campaigns.listMatchHelp')}</p>
+    </div>
+  );
+}
+
 // The label is read when rendering, after the language has loaded.
 export const FORMATS = ['richtext', 'html', 'markdown', 'plain', 'visual'].map((value) => ({
   value,
@@ -55,6 +74,7 @@ export function formFrom(c, config) {
     content_type: c.content_type || 'richtext',
     tags: c.tags || [],
     lists: (Array.isArray(c.lists) ? c.lists : []).map((l) => l.id).filter(Boolean),
+    list_match: c.list_match === 'any' ? 'any' : 'all',
     template_id: c.template_id ?? null,
     body: c.body || '',
     body_source: c.body_source || null,
@@ -104,6 +124,7 @@ export function buildPayload(f) {
     name: f.name,
     subject: f.subject,
     lists: f.lists,
+    list_match: f.list_match === 'any' ? 'any' : 'all',
     from_email: f.from_email,
     messenger: f.messenger,
     type: 'regular',
@@ -241,6 +262,7 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
         </div>
         <div className="sm:col-span-2">
           <p className="mt-0 mb-1.5 text-sm font-medium leading-none">{t('globals.terms.lists')}</p>
+          <ListMatchPicker locked value={form.list_match} onChange={(list_match) => set({ list_match })} />
           <ListPicker locked lists={lists} value={form.lists} onChange={(ids) => set({ lists: ids })} />
         </div>
           </div>
@@ -291,6 +313,7 @@ export function CampaignFields({ form, set, lists, templates, isNew, onContentTy
 
       <div className="rounded-md border border-border bg-card p-4">
         <h3>{t('globals.terms.lists')}</h3>
+        <ListMatchPicker value={form.list_match} onChange={(list_match) => set({ list_match })} />
         <ListPicker lists={lists} value={form.lists} onChange={(ids) => set({ lists: ids })} />
       </div>
 

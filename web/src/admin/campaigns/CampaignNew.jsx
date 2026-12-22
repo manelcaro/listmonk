@@ -51,6 +51,7 @@ export function CampaignCreateForm({ listIds = [], onCreated }) {
           name: payload.name,
           subject: payload.subject,
           lists: payload.lists,
+          list_match: payload.list_match,
           from_email: payload.from_email,
           content_type: payload.content_type,
           messenger: payload.messenger,

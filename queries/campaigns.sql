@@ -25,7 +25,7 @@ WITH tpl AS (
 camp AS (
     INSERT INTO listmonk.lm_campaigns (uuid, type, name, subject, from_email, body, altbody,
         content_type, send_at, headers, attribs, tags, messenger, template_id, to_send,
-        max_subscriber_id, archive, archive_slug, archive_template_id, archive_meta, body_source)
+        max_subscriber_id, archive, archive_slug, archive_template_id, archive_meta, body_source, list_match)
         SELECT $1, $2, $3, $4, $5,
             -- body
             COALESCE(NULLIF($6, ''), (SELECT body FROM tpl), ''),
@@ -40,7 +40,8 @@ camp AS (
             $18,
             $19,
             -- body_source
-            COALESCE($21, (SELECT body_source FROM tpl))
+            COALESCE($21, (SELECT body_source FROM tpl)),
+            $22
         RETURNING id
 ),
 med AS (
@@ -232,19 +233,25 @@ campMedia AS (
     GROUP BY campaign_id
 ),
 counts AS (
-    SELECT camps.id AS campaign_id, COUNT(DISTINCT sl.subscriber_id) AS to_send, COALESCE(MAX(sl.subscriber_id), 0) AS max_subscriber_id
-    FROM camps
-    JOIN campLists cl ON cl.campaign_id = camps.id
-    JOIN listmonk.lm_subscriber_lists sl ON sl.list_id = cl.list_id
-        AND (
-            CASE
-                WHEN camps.type = 'optin' THEN sl.status = 'unconfirmed' AND cl.optin = 'double'
-                WHEN cl.optin = 'double' THEN sl.status = 'confirmed'
-                ELSE sl.status != 'unsubscribed'
-            END
-        )
-    JOIN listmonk.lm_subscribers s ON (s.id = sl.subscriber_id AND s.status != 'blocklisted')
-    GROUP BY camps.id
+    SELECT matched.campaign_id, COUNT(*) AS to_send, COALESCE(MAX(matched.subscriber_id), 0) AS max_subscriber_id
+    FROM (
+        SELECT camps.id AS campaign_id, sl.subscriber_id
+        FROM camps
+        JOIN campLists cl ON cl.campaign_id = camps.id
+        JOIN listmonk.lm_subscriber_lists sl ON sl.list_id = cl.list_id
+            AND (
+                CASE
+                    WHEN camps.type = 'optin' THEN sl.status = 'unconfirmed' AND cl.optin = 'double'
+                    WHEN cl.optin = 'double' THEN sl.status = 'confirmed'
+                    ELSE sl.status != 'unsubscribed'
+                END
+            )
+        JOIN listmonk.lm_subscribers s ON (s.id = sl.subscriber_id AND s.status != 'blocklisted')
+        GROUP BY camps.id, sl.subscriber_id, camps.list_match
+        HAVING camps.list_match IS DISTINCT FROM 'all'
+            OR COUNT(DISTINCT sl.list_id) = (SELECT COUNT(*) FROM campLists x WHERE x.campaign_id = camps.id)
+    ) matched
+    GROUP BY matched.campaign_id
 ),
 updateCounts AS (
     WITH uc (campaign_id, sent_count, last_sub_id) AS (SELECT * FROM unnest($1::INT[], $2::INT[], $3::INT[]))
@@ -333,7 +340,7 @@ SELECT COALESCE(listmonk.lm_link_clicks.campaign_id, 0) AS campaign_id,
 -- name: get-running-campaign
 -- Returns the metadata for a running campaign that is required by next-campaign-subscribers to retrieve
 -- a batch of campaign subscribers for processing.
-SELECT listmonk.lm_campaigns.id AS campaign_id, listmonk.lm_campaigns.type as campaign_type, max_subscriber_id, listmonk.lm_lists.id AS list_id
+SELECT listmonk.lm_campaigns.id AS campaign_id, listmonk.lm_campaigns.type as campaign_type, max_subscriber_id, listmonk.lm_lists.id AS list_id, listmonk.lm_campaigns.list_match
     FROM listmonk.lm_campaigns
     JOIN listmonk.lm_campaign_lists ON (listmonk.lm_campaign_lists.campaign_id = listmonk.lm_campaigns.id)
     JOIN listmonk.lm_lists ON (listmonk.lm_lists.id = listmonk.lm_campaign_lists.list_id)
@@ -383,6 +390,25 @@ subs AS (
                     )
                 )
             )
+            -- all: the subscriber must have a valid membership on every campaign list.
+            AND (
+                $7 IS DISTINCT FROM 'all'
+                OR (
+                    SELECT COUNT(DISTINCT sl2.list_id)
+                    FROM listmonk.lm_subscriber_lists sl2
+                    JOIN campLists cl2 ON sl2.list_id = cl2.list_id
+                    WHERE sl2.subscriber_id = s.id
+                    AND (
+                        ($2 = 'optin' AND sl2.status = 'unconfirmed' AND cl2.optin = 'double')
+                        OR (
+                            $2 != 'optin' AND (
+                                (cl2.optin = 'double' AND sl2.status = 'confirmed') OR
+                                (cl2.optin != 'double' AND sl2.status != 'unsubscribed')
+                            )
+                        )
+                    )
+                ) = (SELECT COUNT(*) FROM campLists)
+            )
         ORDER BY s.id LIMIT $6
     ) subIDs JOIN listmonk.lm_subscribers s ON (s.id = subIDs.id) ORDER BY s.id
 )
@@ -413,6 +439,16 @@ LEFT JOIN listmonk.lm_subscriber_lists ON (listmonk.lm_subscribers.id = listmonk
 WHERE listmonk.lm_subscriber_lists.list_id=ANY(
     SELECT list_id FROM listmonk.lm_campaign_lists where campaign_id=$1 AND list_id IS NOT NULL
 )
+AND (
+    (SELECT list_match FROM listmonk.lm_campaigns WHERE id = $1) IS DISTINCT FROM 'all'
+    OR (
+        SELECT COUNT(DISTINCT sl2.list_id)
+        FROM listmonk.lm_subscriber_lists sl2
+        WHERE sl2.subscriber_id = listmonk.lm_subscribers.id
+          AND sl2.status != 'unsubscribed'
+          AND sl2.list_id IN (SELECT list_id FROM listmonk.lm_campaign_lists WHERE campaign_id = $1 AND list_id IS NOT NULL)
+    ) = (SELECT COUNT(*) FROM listmonk.lm_campaign_lists WHERE campaign_id = $1 AND list_id IS NOT NULL)
+)
 ORDER BY RANDOM() LIMIT 1;
 
 -- name: update-campaign
@@ -442,6 +478,7 @@ WITH camp AS (
         archive_template_id=(CASE WHEN $7::listmonk.lm_content_type = 'visual' THEN NULL ELSE $17::INT END),
         archive_meta=$18,
         body_source=$20,
+        list_match=$21,
         updated_at=NOW()
     WHERE id = $1 RETURNING id
 ),

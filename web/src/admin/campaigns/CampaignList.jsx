@@ -251,6 +251,7 @@ export function Campaigns() {
         name: name.trim(),
         subject: src.subject,
         lists: parseLists(src.lists).map((l) => l.id).filter(Boolean),
+        list_match: src.list_match === 'any' ? 'any' : 'all',
         type: src.type,
         from_email: src.from_email,
         content_type: src.content_type,

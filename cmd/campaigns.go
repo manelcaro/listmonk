@@ -690,6 +690,13 @@ func (a *App) validateCampaignFields(c campReq) (campReq, error) {
 		return c, errors.New(a.i18n.T("campaigns.fieldInvalidListIDs"))
 	}
 
+	if c.ListMatch == "" {
+		c.ListMatch = models.CampaignListMatchAll
+	}
+	if c.ListMatch != models.CampaignListMatchAll && c.ListMatch != models.CampaignListMatchAny {
+		return c, errors.New(a.i18n.T("campaigns.fieldInvalidListMatch"))
+	}
+
 	if !a.manager.HasMessenger(c.Messenger) {
 		// If it's a specific SMTP, but it's no longer available (removed/disabled), fall back to general email messenger.
 		if strings.HasPrefix(c.Messenger, "email-") {
