@@ -130,7 +130,10 @@ function ImportForm({ onStarted, listIds = [] }) {
     overwriteSubStatus: mode === 'subscribe' ? f.overwriteSubStatus : false,
   }));
 
-  const canUpload = Boolean(form.file) && form.delim.length === 1 && (form.mode === 'blocklist' || form.lists.length > 0);
+  const fileName = form.file?.name?.toLowerCase() || '';
+  const isJSON = fileName.endsWith('.json');
+  const needsDelim = fileName.endsWith('.csv') || fileName.endsWith('.zip') || fileName.endsWith('.xlsx') || !form.file;
+  const canUpload = Boolean(form.file) && (!needsDelim || form.delim.length === 1) && (form.mode === 'blocklist' || form.lists.length > 0 || isJSON);
 
   const submit = (e) => {
     e.preventDefault();
@@ -227,6 +230,7 @@ function ImportForm({ onStarted, listIds = [] }) {
           <CardContent className="flex flex-col gap-2">
             <ListPicker lists={allLists} value={form.lists} onChange={set('lists')} />
             <p className="m-0 text-sm text-muted-foreground">{t('import.listsHint')}</p>
+            <p className="m-0 text-sm text-muted-foreground">{t('import.jsonListsHint')}</p>
           </CardContent>
         </Card>
       ) : (
@@ -238,7 +242,7 @@ function ImportForm({ onStarted, listIds = [] }) {
           <CardTitle>{t('import.csvFile')}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          <Input id="import-file" type="file" accept=".csv,.zip" className="cursor-pointer file:cursor-pointer" onChange={(e) => set('file')(e.target.files[0] || null)} />
+          <Input id="import-file" type="file" accept=".csv,.zip,.json,.xlsx" className="cursor-pointer file:cursor-pointer" onChange={(e) => set('file')(e.target.files[0] || null)} />
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button type="button" variant="outline" className="h-8 active:translate-y-0" aria-expanded={help} onClick={() => setHelp((open) => !open)}>{t('globals.buttons.help') === 'globals.buttons.help' ? 'Help' : t('globals.buttons.help')}</Button>
             <Button type="submit" disabled={busy || !canUpload} variant="default" className="h-8 active:translate-y-0">{busy ? t('import.uploading') : t('import.uploadAndImport')}</Button>
@@ -301,6 +305,8 @@ function ImportHelp() {
       <pre className="m-0 font-mono text-xs">email, name, attributes</pre>
       <p className="m-0 text-base font-medium">{t('import.csvExample')}</p>
       <pre className="m-0 font-mono text-xs">{CSV_EXAMPLE}</pre>
+      <p className="m-0 max-w-prose text-sm text-muted-foreground">{t('import.jsonHelp')}</p>
+      <pre className="m-0 font-mono text-xs">{`[{"email":"user@mail.com","name":"User","status":"enabled","lists":[1],"attribs":{"city":"Madrid"}}]`}</pre>
     </div>
   );
 }

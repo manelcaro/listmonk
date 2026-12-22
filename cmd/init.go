@@ -723,9 +723,11 @@ func initImporter(q *models.Queries, db *sqlx.DB, core *core.Core, i *i18n.I18n,
 		subimporter.Options{
 			DomainBlocklist:    ko.Strings("privacy.domain_blocklist"),
 			DomainAllowlist:    ko.Strings("privacy.domain_allowlist"),
-			UpsertStmt:         q.UpsertSubscriber.Stmt,
-			BlocklistStmt:      q.UpsertBlocklistSubscriber.Stmt,
-			UpdateListDateStmt: q.UpdateListsDate.Stmt,
+			UpsertStmt:           q.UpsertSubscriber.Stmt,
+			UpsertImportStmt:     q.UpsertImportSubscriber.Stmt,
+			UpsertMembershipStmt: q.UpsertImportMembership.Stmt,
+			BlocklistStmt:        q.UpsertBlocklistSubscriber.Stmt,
+			UpdateListDateStmt:   q.UpdateListsDate.Stmt,
 
 			// Hook for triggering admin notifications and refreshing stats materialized
 			// views after a successful import.

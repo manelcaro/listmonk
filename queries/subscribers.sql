@@ -139,6 +139,36 @@ subs AS (
 )
 SELECT uuid, id from sub;
 
+-- name: upsert-import-subscriber
+-- JSON import: insert or update a subscriber and set status.
+-- A deleted subscriber is not restored to another status.
+WITH sub AS (
+    INSERT INTO listmonk.lm_subscribers AS s (uuid, email, name, attribs, status)
+    VALUES($1, $2, $3, $4, $5::listmonk.lm_subscriber_status)
+    ON CONFLICT (email)
+    DO UPDATE SET
+        name=(CASE WHEN $6 THEN $3 ELSE s.name END),
+        attribs=(CASE WHEN $6 THEN $4 ELSE s.attribs END),
+        status=(CASE
+            WHEN s.status = 'deleted' AND $5 <> 'deleted' THEN s.status
+            ELSE $5::listmonk.lm_subscriber_status
+        END),
+        updated_at=NOW()
+    WHERE $7::INT[] IS NULL OR EXISTS (
+        SELECT 1 FROM listmonk.lm_subscriber_lists
+        WHERE subscriber_id = s.id AND list_id = ANY($7::INT[])
+    )
+    RETURNING id, status
+)
+SELECT id, status FROM sub;
+
+-- name: upsert-import-membership
+INSERT INTO listmonk.lm_subscriber_lists (subscriber_id, list_id, status)
+VALUES ($1, $2, $3::listmonk.lm_subscription_status)
+ON CONFLICT (subscriber_id, list_id) DO UPDATE
+SET updated_at = NOW(),
+    status = CASE WHEN $4 THEN EXCLUDED.status ELSE listmonk.lm_subscriber_lists.status END;
+
 -- name: upsert-blocklist-subscriber
 -- Upserts a subscriber where the update will only set the status to blocklisted
 -- unlike upsert-subscribers where name and attributes are updated. In addition, all

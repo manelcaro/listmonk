@@ -41,10 +41,6 @@ func (a *App) ImportSubscribers(c *echo.Context) error {
 	}
 
 	opt.ListIDs = user.FilterListsByPerm(auth.PermTypeManage, opt.ListIDs)
-	if len(opt.ListIDs) == 0 && opt.Mode != subimporter.ModeBlocklist {
-		return echo.NewHTTPError(http.StatusForbidden,
-			a.i18n.Ts("globals.messages.permissionDenied", "name", "lists"))
-	}
 
 	// Validate mode.
 	if opt.Mode != subimporter.ModeSubscribe && opt.Mode != subimporter.ModeBlocklist {
@@ -67,15 +63,33 @@ func (a *App) ImportSubscribers(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("import.invalidSubStatus"))
 	}
 
-	if len(opt.Delim) != 1 {
-		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("import.invalidDelim"))
-	}
-
 	// Open the HTTP file.
 	file, err := c.FormFile("file")
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest,
 			a.i18n.Ts("globals.messages.invalidFile", "error", err.Error()))
+	}
+
+	name := strings.ToLower(file.Filename)
+	isJSON := strings.HasSuffix(name, ".json")
+	isCSV := strings.HasSuffix(name, ".csv")
+	isZIP := strings.HasSuffix(name, ".zip")
+	isXLSX := strings.HasSuffix(name, ".xlsx")
+	if !isJSON && !isCSV && !isZIP && !isXLSX {
+		return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("import.invalidFileType"))
+	}
+
+	if len(opt.ListIDs) == 0 && opt.Mode != subimporter.ModeBlocklist && !isJSON {
+		return echo.NewHTTPError(http.StatusForbidden,
+			a.i18n.Ts("globals.messages.permissionDenied", "name", "lists"))
+	}
+
+	if (isCSV || isZIP || isXLSX) && len(opt.Delim) != 1 {
+		if opt.Delim == "" {
+			opt.Delim = ","
+		} else {
+			return echo.NewHTTPError(http.StatusBadRequest, a.i18n.T("import.invalidDelim"))
+		}
 	}
 
 	src, err := file.Open()
@@ -119,13 +133,26 @@ func (a *App) ImportSubscribers(c *echo.Context) error {
 	}
 	go sess.Start()
 
-	if strings.HasSuffix(strings.ToLower(file.Filename), ".csv") {
+	switch {
+	case isCSV:
 		removeUpload = false
 		go func() {
 			defer os.Remove(out.Name())
 			sess.LoadCSV(out.Name(), rune(opt.Delim[0]))
 		}()
-	} else {
+	case isJSON:
+		removeUpload = false
+		go func() {
+			defer os.Remove(out.Name())
+			sess.LoadJSON(out.Name())
+		}()
+	case isXLSX:
+		removeUpload = false
+		go func() {
+			defer os.Remove(out.Name())
+			sess.LoadXLSX(out.Name(), rune(opt.Delim[0]))
+		}()
+	default:
 		// Only 1 CSV from the ZIP is considered. If multiple files have
 		// to be processed, counting the net number of lines (to track progress),
 		// keeping the global import state (failed / successful) etc. across

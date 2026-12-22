@@ -29,6 +29,7 @@ import (
 	"github.com/knadh/listmonk/internal/utils"
 	"github.com/knadh/listmonk/models"
 	"github.com/lib/pq"
+	"github.com/xuri/excelize/v2"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
 )
@@ -85,9 +86,11 @@ type Importer struct {
 
 // Options represents import options.
 type Options struct {
-	UpsertStmt         *sql.Stmt
-	BlocklistStmt      *sql.Stmt
-	UpdateListDateStmt *sql.Stmt
+	UpsertStmt           *sql.Stmt
+	UpsertImportStmt     *sql.Stmt
+	UpsertMembershipStmt *sql.Stmt
+	BlocklistStmt        *sql.Stmt
+	UpdateListDateStmt   *sql.Stmt
 	PostCB             func(subject string, data any) error
 
 	DomainBlocklist []string
@@ -130,12 +133,21 @@ type Status struct {
 	logBuf   *bytes.Buffer
 }
 
+// Membership is a list subscription supplied by a JSON import record.
+type Membership struct {
+	ListID int    `json:"list_id"`
+	ID     int    `json:"id"`
+	Status string `json:"status"`
+}
+
 // SubReq is a wrapper over the Subscriber model.
 type SubReq struct {
 	models.Subscriber
-	Lists          []int    `json:"lists"`
-	ListUUIDs      []string `json:"list_uuids"`
-	PreconfirmSubs bool     `json:"preconfirm_subscriptions"`
+	Lists          []int        `json:"lists"`
+	ListUUIDs      []string     `json:"list_uuids"`
+	PreconfirmSubs bool         `json:"preconfirm_subscriptions"`
+	Memberships    []Membership `json:"memberships"`
+	Subscriptions  []Membership `json:"subscriptions"`
 }
 
 type importStatusTpl struct {
@@ -355,7 +367,14 @@ func (s *Session) Start() {
 			break
 		}
 
-		if s.opt.Mode == ModeSubscribe {
+		if sub.Status != "" || len(sub.Lists) > 0 || len(sub.Memberships) > 0 || len(sub.Subscriptions) > 0 {
+			if err := s.importJSONRecord(tx, uu.String(), sub, listIDs); err != nil {
+				s.log.Printf("error executing insert: %v", err)
+				tx.Rollback()
+				break
+			}
+			res = nopResult(1)
+		} else if s.opt.Mode == ModeSubscribe {
 			res, err = stmt.Exec(uu, sub.Email, sub.Name, sub.Attribs, pq.Array(listIDs), s.opt.SubStatus, s.opt.OverwriteUserInfo, s.opt.OverwriteSubStatus, pq.Array(s.opt.PermittedListIDs))
 		} else if s.opt.Mode == ModeBlocklist {
 			res, err = stmt.Exec(uu, sub.Email, sub.Name, sub.Attribs)
@@ -905,4 +924,265 @@ func (r *rowReader) Read(p []byte) (int, error) {
 	r.read += int64(n)
 
 	return n, err
+}
+
+type nopResult int64
+
+func (n nopResult) LastInsertId() (int64, error) { return 0, nil }
+func (n nopResult) RowsAffected() (int64, error) { return int64(n), nil }
+
+type jsonImportRecord struct {
+	Email         string          `json:"email"`
+	Name          string          `json:"name"`
+	Status        string          `json:"status"`
+	Attribs       models.JSON     `json:"attribs"`
+	Attributes    models.JSON     `json:"attributes"`
+	Lists         json.RawMessage `json:"lists"`
+	Memberships   []Membership    `json:"memberships"`
+	Subscriptions []Membership    `json:"subscriptions"`
+}
+
+// LoadJSON loads a JSON array of subscribers. Each record may carry its own
+// lists, memberships, attributes, and status.
+func (s *Session) LoadJSON(srcPath string) error {
+	if s.im.isDone() {
+		return ErrIsImporting
+	}
+
+	failed := true
+	defer func() {
+		s.failed.Store(failed)
+		close(s.subQueue)
+	}()
+
+	b, err := os.ReadFile(srcPath)
+	if err != nil {
+		return err
+	}
+
+	var records []jsonImportRecord
+	if err := json.Unmarshal(b, &records); err != nil {
+		s.log.Printf("error reading JSON '%s': '%v'", srcPath, err)
+		return err
+	}
+
+	s.im.Lock()
+	s.im.status.Total = len(records)
+	s.im.Unlock()
+
+	for i, rec := range records {
+		select {
+		case <-s.im.stop:
+			failed = false
+			s.log.Println("stop request received")
+			return nil
+		default:
+		}
+
+		sub := SubReq{}
+		sub.Email = rec.Email
+		sub.Name = rec.Name
+		sub.Status = rec.Status
+		if sub.Status == "" {
+			sub.Status = models.SubscriberStatusEnabled
+		}
+		if sub.Status != models.SubscriberStatusEnabled &&
+			sub.Status != models.SubscriberStatusDisabled &&
+			sub.Status != models.SubscriberStatusBlockListed &&
+			sub.Status != models.SubscriberStatusDeleted {
+			s.log.Printf("skipping record %d: invalid status '%s'", i+1, rec.Status)
+			continue
+		}
+
+		sub, err = s.im.ValidateFields(sub)
+		if err != nil {
+			s.log.Printf("skipping record %d: %v", i+1, err)
+			continue
+		}
+
+		if len(rec.Attribs) > 0 {
+			sub.Attribs = rec.Attribs
+		} else if len(rec.Attributes) > 0 {
+			sub.Attribs = rec.Attributes
+		}
+
+		lists, memberships, err := parseJSONLists(rec.Lists)
+		if err != nil {
+			s.log.Printf("skipping record %d: invalid lists: %v", i+1, err)
+			continue
+		}
+		sub.Lists = lists
+		sub.Memberships = append(memberships, rec.Memberships...)
+		sub.Subscriptions = rec.Subscriptions
+
+		s.subQueue <- sub
+	}
+
+	failed = false
+	return nil
+}
+
+func parseJSONLists(raw json.RawMessage) ([]int, []Membership, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil, nil
+	}
+
+	var ids []int
+	if err := json.Unmarshal(raw, &ids); err == nil {
+		return ids, nil, nil
+	}
+
+	var memberships []Membership
+	if err := json.Unmarshal(raw, &memberships); err != nil {
+		return nil, nil, err
+	}
+	ids = make([]int, 0, len(memberships))
+	for _, m := range memberships {
+		id := m.ListID
+		if id == 0 {
+			id = m.ID
+		}
+		if id > 0 {
+			ids = append(ids, id)
+		}
+	}
+	return ids, memberships, nil
+}
+
+// LoadXLSX reads the first sheet of an Excel file with the same columns as CSV.
+func (s *Session) LoadXLSX(srcPath string, delim rune) error {
+	if s.im.isDone() {
+		return ErrIsImporting
+	}
+
+	f, err := excelize.OpenFile(srcPath)
+	if err != nil {
+		s.failed.Store(true)
+		close(s.subQueue)
+		return err
+	}
+	defer f.Close()
+
+	sheets := f.GetSheetList()
+	if len(sheets) == 0 {
+		s.failed.Store(true)
+		close(s.subQueue)
+		return errors.New("Excel file has no sheets")
+	}
+
+	rows, err := f.GetRows(sheets[0])
+	if err != nil {
+		s.failed.Store(true)
+		close(s.subQueue)
+		return err
+	}
+
+	tmp, err := os.CreateTemp("", "listmonk-xlsx-*.csv")
+	if err != nil {
+		s.failed.Store(true)
+		close(s.subQueue)
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+
+	w := csv.NewWriter(tmp)
+	w.Comma = delim
+	for _, row := range rows {
+		if err := w.Write(row); err != nil {
+			tmp.Close()
+			s.failed.Store(true)
+			close(s.subQueue)
+			return err
+		}
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		tmp.Close()
+		s.failed.Store(true)
+		close(s.subQueue)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		s.failed.Store(true)
+		close(s.subQueue)
+		return err
+	}
+
+	return s.LoadCSV(tmpName, delim)
+}
+
+func (s *Session) importJSONRecord(tx *sql.Tx, uu string, sub SubReq, sessionLists []int) error {
+	status := sub.Status
+	if status == "" {
+		status = models.SubscriberStatusEnabled
+	}
+
+	attribs := sub.Attribs
+	if len(attribs) == 0 {
+		attribs = models.JSON{}
+	}
+
+	stmt := tx.Stmt(s.im.opt.UpsertImportStmt)
+	var (
+		id        int
+		gotStatus string
+	)
+	if err := stmt.QueryRow(uu, sub.Email, sub.Name, attribs, status, s.opt.OverwriteUserInfo, pq.Array(s.opt.PermittedListIDs)).Scan(&id, &gotStatus); err != nil {
+		return err
+	}
+
+	lists := sub.Lists
+	if len(lists) == 0 {
+		lists = sessionLists
+	}
+	if s.opt.PermittedListIDs != nil {
+		allowed := make(map[int]struct{}, len(s.opt.PermittedListIDs))
+		for _, lid := range s.opt.PermittedListIDs {
+			allowed[lid] = struct{}{}
+		}
+		filtered := lists[:0]
+		for _, lid := range lists {
+			if _, ok := allowed[lid]; ok {
+				filtered = append(filtered, lid)
+			}
+		}
+		lists = filtered
+	}
+
+	membershipStatus := map[int]string{}
+	for _, m := range append(sub.Memberships, sub.Subscriptions...) {
+		lid := m.ListID
+		if lid == 0 {
+			lid = m.ID
+		}
+		if lid > 0 && m.Status != "" {
+			membershipStatus[lid] = m.Status
+		}
+	}
+
+	memStmt := tx.Stmt(s.im.opt.UpsertMembershipStmt)
+	for _, lid := range lists {
+		st := s.opt.SubStatus
+		if v, ok := membershipStatus[lid]; ok {
+			st = v
+		}
+		if gotStatus == models.SubscriberStatusBlockListed || gotStatus == models.SubscriberStatusDeleted {
+			st = models.SubscriptionStatusUnsubscribed
+		}
+		if st != models.SubscriptionStatusUnconfirmed && st != models.SubscriptionStatusConfirmed && st != models.SubscriptionStatusUnsubscribed {
+			st = s.opt.SubStatus
+		}
+		if _, err := memStmt.Exec(id, lid, st, s.opt.OverwriteSubStatus); err != nil {
+			return err
+		}
+	}
+
+	if gotStatus == models.SubscriberStatusDeleted || gotStatus == models.SubscriberStatusBlockListed {
+		if _, err := tx.Exec(`UPDATE listmonk.lm_subscriber_lists SET status='unsubscribed', updated_at=NOW() WHERE subscriber_id=$1 AND status <> 'unsubscribed'`, id); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
